@@ -99,4 +99,10 @@ public static class AudioOutput
 	public const int StatusPlugged = 53;
 
 	public static bool HeadphonesPlugged(ReadOnlySpan<byte> body) => body.Length > StatusPlugged && (body[StatusPlugged] & 0x01) != 0;
+
+	public static bool MicrophonePlugged(ReadOnlySpan<byte> body) => body.Length > StatusPlugged && (body[StatusPlugged] & 0x02) != 0;
+
+	// The jack line for the log: what the controller reports in its jack (headphones bit 0, microphone bit 1).
+	public static string JackDescription(bool headphones, bool microphone) =>
+		$"jack: headphones {(headphones ? "in" : "out")}, microphone {(microphone ? "in" : "out")}";
 }

@@ -52,5 +52,7 @@ public static partial class Text
 
 	public static string ControllerTabButtons(Language? l = null) => T(l, "Controller.TabButtons");
 
+	public static string ControllerTabTest(Language? l = null) => T(l, "Controller.TabTest");
+
 	public static string ControllerTabGyroSticks(Language? l = null) => T(l, "Controller.TabGyroSticks");
 }

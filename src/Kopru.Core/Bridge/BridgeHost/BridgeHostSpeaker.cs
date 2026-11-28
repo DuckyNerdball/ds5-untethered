@@ -20,6 +20,9 @@ public sealed partial class BridgeHost
 	// Headphones in the running controller's jack (false while the bridge is not running).
 	public bool HeadphonesPlugged => current?.Session.HeadphonesPlugged ?? false;
 
+	// A microphone in the running controller's jack, such as a headset's (false while the bridge is not running).
+	public bool MicrophonePlugged => current?.Session.MicrophonePlugged ?? false;
+
 	// Makes the encoder for a new speaker sender (tests replace it).
 	public Func<IOpusEncoder> SpeakerEncoderFactory { get; set; } = OpusEncoders.Create;
 

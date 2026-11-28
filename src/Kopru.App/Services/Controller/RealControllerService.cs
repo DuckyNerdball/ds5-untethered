@@ -84,7 +84,7 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		host.StatusUpdated += status =>
 		{
 			RecordBattery(status);
-			OnHostStatus(1, status, host.HeadphonesPlugged);
+			OnHostStatus(1, status, host.HeadphonesPlugged, host.MicrophonePlugged);
 		};
 		host.ControllerOpened = OnControllerOpenedAsync;
 		host.DetailsRead += OnDetailsRead;
@@ -174,6 +174,7 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 
 	public bool IsBridgeRunning => started;
 	public bool HeadphonesPlugged => host.HeadphonesPlugged;
+	public bool MicrophonePlugged => host.MicrophonePlugged;
 
 	public bool IsHapticsActive => Status.HapticsReportsPerSecond > 1;
 	public bool IsGameConnected => started && Selected.State == BridgeState.Running;
@@ -941,10 +942,10 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 	private readonly ShownStatusFilter shownStatus = new();
 
 	// A host reported its status (four times a second while it runs): StateChanged only when something shown changed.
-	// headphonesPlugged: the host's jack state (HeadphonesPlugged has no event of its own; it rides on the status).
-	public void OnHostStatus(int slot, BridgeStatus status, bool headphonesPlugged = false)
+	// headphonesPlugged / microphonePlugged: the host's jack state (no event of its own; it rides on the status).
+	public void OnHostStatus(int slot, BridgeStatus status, bool headphonesPlugged = false, bool microphonePlugged = false)
 	{
-		if (shownStatus.Changed(slot, status, headphonesPlugged))
+		if (shownStatus.Changed(slot, status, headphonesPlugged, microphonePlugged))
 		{
 			Raise();
 		}

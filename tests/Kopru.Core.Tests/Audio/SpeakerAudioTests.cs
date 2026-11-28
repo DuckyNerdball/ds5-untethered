@@ -340,6 +340,54 @@ public class SpeakerAudioTests
 	}
 
 	[Fact]
+	public void JackBitsAndTheirLogLine()
+	{
+		byte[] body = new byte[63];
+		Assert.False(AudioOutput.MicrophonePlugged(body));
+		body[53] = 0x03;
+		Assert.True(AudioOutput.MicrophonePlugged(body));
+		Assert.Equal("jack: headphones in, microphone in", AudioOutput.JackDescription(true, true));
+		Assert.Equal("jack: headphones out, microphone out", AudioOutput.JackDescription(false, false));
+	}
+
+	[Fact]
+	public void SessionLogsJackChangesOnce()
+	{
+		System.Collections.Concurrent.ConcurrentQueue<string> lines = new();
+		void OnLine(string line)
+		{
+			if (line.StartsWith("bt: jack:", StringComparison.Ordinal))
+			{
+				lines.Enqueue(line);
+			}
+		}
+		Kopru.Core.Diagnostics.AppLog.Written += OnLine;
+		try
+		{
+			FakeLink link = new();
+			using BluetoothSession session = new(link);
+			session.Start();
+			foreach (byte status in new byte[] { 0x00, 0x03, 0x03, 0x00 })
+			{
+				byte[] input = FakeLink.Input(0, 1);
+				input[2 + 53] = status;
+				BinaryPrimitives.WriteUInt32LittleEndian(input.AsSpan(74), Crc.Compute(Crc.InputSeed, input.AsSpan(0, 74)));
+				link.Feed(input);
+				bool want = status != 0;
+				SpinWait.SpinUntil(() => session.HeadphonesPlugged == want && session.MicrophonePlugged == want, 3000);
+			}
+			SpinWait.SpinUntil(() => lines.Count >= 2, 3000);
+		}
+		finally
+		{
+			Kopru.Core.Diagnostics.AppLog.Written -= OnLine;
+		}
+		// Other tests may log jack lines at the same time, so only presence is checked.
+		Assert.Contains(lines, l => l == "bt: jack: headphones in, microphone in");
+		Assert.Contains(lines, l => l == "bt: jack: headphones out, microphone out");
+	}
+
+	[Fact]
 	public void SpeakerIsOffByDefault()
 	{
 		FakeLink link = new();

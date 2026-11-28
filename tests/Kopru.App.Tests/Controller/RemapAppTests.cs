@@ -193,7 +193,7 @@ public class RemapAppTests
 					Text.GyroSmoothing(language), Text.GyroDeadzone(language), Text.GyroInvert(language), Text.GyroCalibration(language),
 					Text.StickSwapInvert(language), Text.SwapSticks(language), Text.InvertLeftStick(language), Text.InvertRightStick(language)];
 				string[] edge = [Text.EdgePaddlesTitle(language), Text.PresentAsEdge(language)];
-				Assert.Equal(["Test", Text.ControllerTabDeviceTests(language), Text.ControllerTabButtons(language), Text.ControllerTabGyroSticks(language), "Edge"],
+				Assert.Equal([Text.ControllerTabTest(language), Text.ControllerTabDeviceTests(language), Text.ControllerTabButtons(language), Text.ControllerTabGyroSticks(language), "Edge"],
 					vm.Controller.Tabs.Select(t => t.Name));
 				Assert.Equal(Text.RemapIntro(language), vm.Controller.Tabs[ControllerPageViewModel.ButtonsTab].Tip);
 				foreach ((int tab, string[] own) in new[] { (ControllerPageViewModel.ButtonsTab, buttons), (ControllerPageViewModel.GyroTab, gyro),

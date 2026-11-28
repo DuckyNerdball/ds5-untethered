@@ -98,6 +98,9 @@ public interface IControllerService
 	// Headphones in the controller's jack (known while the bridge runs).
 	bool HeadphonesPlugged { get; }
 
+	// A microphone in the controller's jack, such as a headset's (known while the bridge runs).
+	bool MicrophonePlugged { get; }
+
 	// True while a game has the virtual controller open (bridge running and in use).
 	bool IsGameConnected { get; }
 

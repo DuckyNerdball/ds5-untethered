@@ -242,6 +242,7 @@
   "Controller.TabButtons": "Кнопки",
   "Controller.TabDeviceTests": "Проверки и кабель",
   "Controller.TabGyroSticks": "Гироскоп и стики",
+  "Controller.TabTest": "Тест",
   "Controllers.Empty": "Ни один контроллер ещё не подключался.",
   "Controllers.Hint": "Здесь остаются все контроллеры, которые вы подключали. Любому можно дать имя, и оно будет видно во всём приложении.",
   "Controllers.Section": "Контроллеры",

@@ -6,6 +6,13 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 
 ## English
 
+### 0.2.5 — 2026-11-29
+
+- The app is now available in Russian. The translation was sent by a volunteer, @cat5e-inv, through the translation page.
+- While headphones are plugged into the controller, the sound output list names the controller's output Controller Headphones, and while a headset with a microphone is plugged in, the microphone list shows Headset Microphone. Only the names change.
+- The Test tab on the Controller page can now be translated.
+- The app log notes when headphones or a microphone are plugged into or pulled out of the controller.
+
 ### 0.2.4 — 2026-11-26
 
 - Use The Cable is no longer experimental: the cable mode was tested on real controllers, so the "(Experimental)" label and the tag on the Overview are gone.
@@ -124,6 +131,13 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 ## Türkçe
 
 Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/Midzer00/ds5-untethered/releases) sayfasında.
+
+### 0.2.5 — 29.11.2026
+
+- Uygulama artık Rusça da kullanılabiliyor. Gönüllü çevirmen @cat5e-inv, çeviriyi çeviri sayfası üzerinden gönderdi.
+- Kumandaya kulaklık takılıyken kumandanın ses çıkışı, listede "Kumanda Kulaklığı" adıyla görünüyor. Mikrofonlu bir kulaklık takılıyken mikrofon listesinde "Kulaklık Mikrofonu" görünüyor. Sadece adlar değişti.
+- "Kumanda" sayfasındaki "Test" sekmesi artık çevrilebiliyor.
+- Uygulama, kumandaya kulaklık veya mikrofon takıldığında ve çıkarıldığında bunu günlüğe kaydediyor.
 
 ### 0.2.4 — 26.11.2026
 

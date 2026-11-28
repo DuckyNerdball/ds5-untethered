@@ -30,6 +30,8 @@ public sealed partial class AudioDevicesViewModel : ViewModelBase
 	private AudioDeviceItem? _selectedOutput;
 	private AudioDeviceItem? _selectedInput;
 	private bool _syncing;
+	private bool _headphones;
+	private bool _headsetMic;
 	private string _errorText = string.Empty;
 
 	public AudioDevicesViewModel(IControllerService service)
@@ -44,6 +46,18 @@ public sealed partial class AudioDevicesViewModel : ViewModelBase
 		}
 		// The mic state words follow the language (SnapshotChanged); the lists stay, only the item names change.
 		Localizer.LanguageChanged += _ => RunOnUi(() => Apply(Snapshot, force: true));
+		// Headphones (and a headset's mic) in the controller's jack: the controller's endpoints are named for them.
+		_headphones = service.HeadphonesPlugged;
+		_headsetMic = service.MicrophonePlugged;
+		service.StateChanged += (_, _) => RunOnUi(() =>
+		{
+			if (_service.HeadphonesPlugged != _headphones || _service.MicrophonePlugged != _headsetMic)
+			{
+				_headphones = _service.HeadphonesPlugged;
+				_headsetMic = _service.MicrophonePlugged;
+				Apply(Snapshot, force: true);
+			}
+		});
 	}
 
 	// Raised on the UI thread after the devices, the defaults or the microphone's mute switch changed.
@@ -188,8 +202,12 @@ public sealed partial class AudioDevicesViewModel : ViewModelBase
 			}
 			ordinal++;
 			int? slot = pads > 1 ? (e.Port is int port ? _service.SlotOfAudioPort(port) : null) ?? ordinal : null;
-			Func<string> name = flow == AudioFlow.Render ? () => Text.ControllerSpeakerDevice(slot) : () => Text.ControllerMicDevice(slot);
-			list.Add(new AudioDeviceItem(e.Id, name, e.Name, true, $"{e.Id}|{e.Name}|pad|{slot}"));
+			// The jack state is known for the first controller only (the one the service reports on).
+			bool headset = (flow == AudioFlow.Render ? _headphones : _headsetMic) && slot is null or 1;
+			Func<string> name = flow == AudioFlow.Render
+				? headset ? () => Text.ControllerHeadphonesDevice(slot) : () => Text.ControllerSpeakerDevice(slot)
+				: headset ? () => Text.HeadsetMicDevice(slot) : () => Text.ControllerMicDevice(slot);
+			list.Add(new AudioDeviceItem(e.Id, name, e.Name, true, $"{e.Id}|{e.Name}|pad|{slot}|{(headset ? "headset" : "")}"));
 		}
 		// The controller first, then the PC's devices by name.
 		list.AddRange(entries.Where(e => !e.IsPad).Select(e => (Entry: e, Short: ShortName(e.Name)))

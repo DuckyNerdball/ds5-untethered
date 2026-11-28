@@ -11,13 +11,13 @@ namespace Kopru.App.Services;
 // second; a status whose shown values did not change raises no StateChanged (except while a weak link warning is due).
 public readonly record struct ShownStatus(BridgeState State, BridgeError LastError, string? LastErrorDetail, int? BatteryPercent,
 	ChargeState? Charge, long InputRate, bool HapticsActive, long? LinkP50, long? LinkP99, long? Relay, LinkQuality? Link, bool LinkWarningDue,
-	bool HeadphonesPlugged)
+	bool HeadphonesPlugged, bool MicrophonePlugged)
 {
-	public static ShownStatus Of(BridgeStatus s, bool headphonesPlugged = false) => new(s.State, s.LastError, s.LastErrorDetail,
+	public static ShownStatus Of(BridgeStatus s, bool headphonesPlugged = false, bool microphonePlugged = false) => new(s.State, s.LastError, s.LastErrorDetail,
 		s.Battery is { LevelKnown: true } b ? b.Percent : null, s.Battery?.State,
 		(long)Math.Round(s.InputRateHz), s.HapticsReportsPerSecond > 1,
 		Tenths(s.LinkLatencyP50Ms), Tenths(s.LinkLatencyP99Ms), s.RelayMs is { } r ? (long)Math.Round(r * 100) : null,
-		s.Link?.State, s.Link?.WarningDue == true, headphonesPlugged);
+		s.Link?.State, s.Link?.WarningDue == true, headphonesPlugged, microphonePlugged);
 
 	private static long? Tenths(double? ms) => ms is { } v ? (long)Math.Round(v * 10) : null;
 }
@@ -27,9 +27,9 @@ public sealed class ShownStatusFilter
 {
 	private readonly Dictionary<int, ShownStatus> last = [];
 
-	public bool Changed(int slot, BridgeStatus status, bool headphonesPlugged = false)
+	public bool Changed(int slot, BridgeStatus status, bool headphonesPlugged = false, bool microphonePlugged = false)
 	{
-		ShownStatus next = ShownStatus.Of(status, headphonesPlugged);
+		ShownStatus next = ShownStatus.Of(status, headphonesPlugged, microphonePlugged);
 		lock (last)
 		{
 			// A due weak link warning is looked at on every status (the toast may wait for the game to be left).

@@ -34,7 +34,7 @@ public class PageLayoutTests
 		Assert.Equal(Text.NavController(), vm.Controller.Title);
 		Assert.Same(vm.Sticks.Triggers, vm.Triggers);
 		Assert.Same(vm.Triggers, vm.Tester.Triggers);
-		Assert.Equal(["Test", Text.ControllerTabDeviceTests(), Text.ControllerTabButtons(), Text.ControllerTabGyroSticks(), "Edge"],
+		Assert.Equal([Text.ControllerTabTest(), Text.ControllerTabDeviceTests(), Text.ControllerTabButtons(), Text.ControllerTabGyroSticks(), "Edge"],
 			vm.Controller.Tabs.Select(t => t.Name));
 		// The Edge tab is there only with an Edge (this is a DualSense).
 		Assert.Equal([true, true, true, true, false], vm.Controller.Tabs.Select(t => t.IsVisible));

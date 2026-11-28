@@ -129,6 +129,11 @@ public class IdleCostAppTests
 		Assert.Equal(2, raised);
 		service.OnHostStatus(1, Running(), headphonesPlugged: false);
 		Assert.Equal(3, raised);
+		// A headset's mic on its own (the controller reports it in its own bit).
+		service.OnHostStatus(1, Running(), headphonesPlugged: false, microphonePlugged: true);
+		Assert.Equal(4, raised);
+		service.OnHostStatus(1, Running(), headphonesPlugged: false, microphonePlugged: true);
+		Assert.Equal(4, raised);
 	}
 
 	// How each value the UI (Overview, sidebar, tray, Settings) reads from the service reaches it now that the status
@@ -152,6 +157,7 @@ public class IdleCostAppTests
 		[nameof(IControllerService.IsBridgeRunning)] = "start/stop Raise",
 		[nameof(IControllerService.IsHapticsActive)] = "ShownStatus.HapticsActive",
 		[nameof(IControllerService.HeadphonesPlugged)] = "ShownStatus.HeadphonesPlugged (read beside each status)",
+		[nameof(IControllerService.MicrophonePlugged)] = "ShownStatus.MicrophonePlugged (read beside each status)",
 		[nameof(IControllerService.IsGameConnected)] = "ShownStatus.State",
 		[nameof(IControllerService.HapticsLeftLevel)] = "polled by the Overview live card's Signals view",
 		[nameof(IControllerService.HapticsRightLevel)] = "polled by the Overview live card's Signals view",
@@ -460,6 +466,7 @@ public class IdleCostAppTests
 		public bool IsBridgeRunning => inner.IsBridgeRunning;
 		public bool IsHapticsActive => inner.IsHapticsActive;
 		public bool HeadphonesPlugged => inner.HeadphonesPlugged;
+		public bool MicrophonePlugged => inner.MicrophonePlugged;
 		public bool IsGameConnected => inner.IsGameConnected;
 		public double HapticsLeftLevel => inner.HapticsLeftLevel;
 		public double HapticsRightLevel => inner.HapticsRightLevel;

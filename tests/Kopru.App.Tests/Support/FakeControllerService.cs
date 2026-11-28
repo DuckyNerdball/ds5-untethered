@@ -65,6 +65,7 @@ public sealed partial class FakeControllerService : IControllerService, ILiveInp
 	public bool IsBridgeRunning { get; private set; }
 	public bool IsHapticsActive => IsGameConnected;
 	public bool HeadphonesPlugged { get; set; }
+	public bool MicrophonePlugged { get; set; }
 	public bool IsGameConnected { get; private set; }
 	public double HapticsLeftLevel { get; private set; }
 	public double HapticsRightLevel { get; private set; }

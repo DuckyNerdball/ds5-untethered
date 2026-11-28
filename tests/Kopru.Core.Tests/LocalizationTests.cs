@@ -96,13 +96,17 @@ public class LocalizationTests
 		}
 	}
 
+	// Words Turkish uses as they are ("Test" is the Turkish word too).
+	private static readonly string[] SameInTurkish = [nameof(Text.ControllerTabTest)];
+
 	[Fact]
 	public void EveryText_DiffersBetweenLanguages()
 	{
-		foreach ((string name, Func<Language, string> get) in AllTexts())
+		foreach ((string name, Func<Language, string> get) in AllTexts().Where(t => !SameInTurkish.Contains(t.Name)))
 		{
 			Assert.NotEqual(get(Language.Turkish), get(Language.English));
 		}
+		Assert.All(SameInTurkish, name => Assert.Contains(AllTexts(), t => t.Name == name));
 	}
 
 	[Fact]

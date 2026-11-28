@@ -17,6 +17,16 @@ public static partial class Text
 		? T(l, "Controller.SpeakerDevice.Slot", A("slot", s))
 		: T(l, "Controller.SpeakerDevice");
 
+	// The same output while headphones are in the controller's jack (the sound goes to them, not the speaker).
+	public static string ControllerHeadphonesDevice(int? slot = null, Language? l = null) => slot is int s
+		? T(l, "Controller.HeadphonesDevice.Slot", A("slot", s))
+		: T(l, "Controller.HeadphonesDevice");
+
+	// The controller's microphone endpoint while a headset's mic is in the jack.
+	public static string HeadsetMicDevice(int? slot = null, Language? l = null) => slot is int s
+		? T(l, "Controller.HeadsetMicDevice.Slot", A("slot", s))
+		: T(l, "Controller.HeadsetMicDevice");
+
 	public static string ControllerMicDevice(int? slot = null, Language? l = null) => slot is int s
 		? T(l, "Controller.MicDevice.Slot", A("slot", s))
 		: T(l, "Controller.MicDevice");

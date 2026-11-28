@@ -339,6 +339,9 @@ public sealed class BluetoothSession : IDisposable
 	// Headphones in the controller's jack (input status bit), tracked whether or not the speaker is on.
 	public bool HeadphonesPlugged { get; private set; }
 
+	// Microphone in the controller's jack (input status bit 1; a headset with a mic sets it with the headphone bit).
+	public bool MicrophonePlugged { get; private set; }
+
 	public long InputReports => Interlocked.Read(ref inputReports);
 
 	private long inputReports;
@@ -1000,7 +1003,14 @@ public sealed class BluetoothSession : IDisposable
 		LastInput = InputState.Parse(body);
 		LastInputOverUsb = overUsb;
 		bool plugged = AudioOutput.HeadphonesPlugged(body);
+		bool mic = AudioOutput.MicrophonePlugged(body);
+		if (plugged != HeadphonesPlugged || mic != MicrophonePlugged)
+		{
+			// Rare (a plug or unplug), so one line each time shows whether the controller reports the jack at all.
+			Diagnostics.AppLog.Write($"bt: {AudioOutput.JackDescription(plugged, mic)}{(overUsb ? " (USB input)" : "")}");
+		}
 		HeadphonesPlugged = plugged;
+		MicrophonePlugged = mic;
 		SpeakerAudioSender? s = speaker;
 		if (s != null && plugged != s.Headset)
 		{

@@ -63,6 +63,42 @@ public class AudioPickersAppTests
 	}
 
 	[AvaloniaFact]
+	public void ControllerEndpoints_AreNamedForTheHeadset_WhileItIsPlugged_AndKeepTheSelection()
+	{
+		(MainWindowViewModel vm, FakeControllerService fake) = Create();
+		AudioDevicesViewModel a = vm.Overview.Quick.Audio;
+		Assert.Equal(Text.ControllerSpeakerDevice(), a.Outputs[0].Name);
+		fake.HeadphonesPlugged = true;
+		fake.RaiseStateChanged();
+		Settle();
+		Assert.Equal(Text.ControllerHeadphonesDevice(), a.Outputs[0].Name);
+		Assert.Equal("speaker", a.SelectedOutput!.Id);
+		// Headphones without a mic: the microphone keeps its name.
+		Assert.Equal(Text.ControllerMicDevice(), a.SelectedInput!.Name);
+		fake.MicrophonePlugged = true;
+		fake.RaiseStateChanged();
+		Settle();
+		Assert.Equal(Text.HeadsetMicDevice(), a.SelectedInput!.Name);
+		Assert.Equal(Text.ControllerHeadphonesDevice(), a.Outputs[0].Name);
+		fake.MicrophonePlugged = false;
+		fake.HeadphonesPlugged = false;
+		fake.RaiseStateChanged();
+		Settle();
+		Assert.Equal(Text.ControllerSpeakerDevice(), a.Outputs[0].Name);
+		Assert.Equal("speaker", a.SelectedOutput!.Id);
+	}
+
+	[Fact]
+	public void HeadsetDeviceNames_InBothLanguages()
+	{
+		Assert.Equal("Controller Headphones", Text.ControllerHeadphonesDevice(l: Language.English));
+		Assert.Equal("Kumanda Kulaklığı", Text.ControllerHeadphonesDevice(l: Language.Turkish));
+		Assert.Equal("Kumanda Kulaklığı 2", Text.ControllerHeadphonesDevice(2, Language.Turkish));
+		Assert.Equal("Headset Microphone", Text.HeadsetMicDevice(l: Language.English));
+		Assert.Equal("Kulaklık Mikrofonu", Text.HeadsetMicDevice(l: Language.Turkish));
+	}
+
+	[AvaloniaFact]
 	public void Lists_FollowArrivalsRemovalsAndDefaultChangesMadeElsewhere()
 	{
 		(MainWindowViewModel vm, FakeControllerService fake) = Create();

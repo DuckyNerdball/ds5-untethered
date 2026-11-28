@@ -49,7 +49,7 @@ public sealed partial class ControllerPageViewModel : PageViewModel
 			}
 		};
 		_edgeTabOption = new TabOption(() => "Edge", () => HasEdgeTab);
-		Tabs = [new(() => "Test"), new(() => Text.ControllerTabDeviceTests()), new(() => Text.ControllerTabButtons(), tip: () => Text.RemapIntro()), new(() => Text.ControllerTabGyroSticks()), _edgeTabOption];
+		Tabs = [new(() => Text.ControllerTabTest()), new(() => Text.ControllerTabDeviceTests()), new(() => Text.ControllerTabButtons(), tip: () => Text.RemapIntro()), new(() => Text.ControllerTabGyroSticks()), _edgeTabOption];
 		// The Edge tab comes and goes with the Edge; on its tab when the Edge leaves, the page shows Buttons.
 		Tuning.Remap.Edge.PropertyChanged += (_, e) =>
 		{

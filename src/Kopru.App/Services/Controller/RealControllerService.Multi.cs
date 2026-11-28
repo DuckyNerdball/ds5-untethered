@@ -31,7 +31,7 @@ public sealed partial class RealControllerService
 		{
 			int s = slotNumber;
 			BridgeHost other = manager.Host(s);
-			other.StatusUpdated += status => OnHostStatus(s, status, other.HeadphonesPlugged);
+			other.StatusUpdated += status => OnHostStatus(s, status, other.HeadphonesPlugged, other.MicrophonePlugged);
 			other.InputSink = host.InputSink;
 			other.PadTypeChanged += type => RaiseNotice(new ServiceNotice(ServiceNoticeKind.PadTypeChanged, type.ToString()));
 			other.XboxSeriesFailed += Games.ReportXboxSeriesFailed;
