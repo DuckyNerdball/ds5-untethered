@@ -1,8 +1,8 @@
 {
-  "version": "0.2.4",
-  "published": "2026-11-26",
-  "setup": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.4/DS5-Untethered-0.2.4-Update.exe", "sha256": "4AEFBB688832CD34320699A7C78489F9ED3FDE5F919E78FBEC406699B9F708E3", "size": 44040080 },
-  "zip": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.4/DS5-Untethered-0.2.4-win-x64-Portable.zip", "sha256": "E658B789C63378BA2FF9B07E5741A91CC40BA5B8BDF58B6ADA39E0ACE56B56A9", "size": 55402324 },
-  "page": "https://github.com/Midzer00/ds5-untethered/releases/tag/v0.2.4",
-  "notes": { "tr": "Kablo modu artık deneysel değil ve açıklaması seçtiğiniz seçeneği yansıtıyor.", "en": "The cable mode is no longer experimental, and its description now matches the selected option." }
+  "version": "0.2.5",
+  "published": "2026-11-28",
+  "setup": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.5/DS5-Untethered-0.2.5-Update.exe", "sha256": "7EF43CBEAEE1CE7B8674D3E4D2140A546EC28E81103857B5597199E9A7DF283D", "size": 44064704 },
+  "zip": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.5/DS5-Untethered-0.2.5-win-x64-Portable.zip", "sha256": "E3F45CAB445CBC0AC1B63FACD54F90635793EA1BD0C80961B0D82A081C2B861D", "size": 55427136 },
+  "page": "https://github.com/Midzer00/ds5-untethered/releases/tag/v0.2.5",
+  "notes": { "tr": "Uygulama artık Rusça da kullanılabiliyor ve ses listelerinde kumandaya takılı kulaklık ile kulaklık mikrofonu kendi adlarıyla görünüyor.", "en": "The app is now available in Russian, and the sound lists name the headphones and headset microphone plugged into the controller." }
 }
