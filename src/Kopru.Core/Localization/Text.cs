@@ -45,9 +45,9 @@ public static class Localizer
 
 	public static event Action<Language>? LanguageChanged;
 
-	// Shipped languages discovered from embedded strings/<code>.json resources.
+	// Shipped languages: embedded strings/<code>.json resources, volunteer ones only once nearly complete (ShippedCodes).
 	public static IReadOnlyList<Language> Available =>
-		StringCatalog.EmbeddedCodes().Select(c => new Language(c)).ToArray();
+		StringCatalog.ShippedCodes().Select(c => new Language(c)).ToArray();
 
 	// Explicit choice from settings; null means "follow the system".
 	public static Language? Chosen

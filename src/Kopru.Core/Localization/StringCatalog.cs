@@ -69,6 +69,38 @@ internal static class StringCatalog
 			.ToArray();
 	}
 
+	// A volunteer language ships (is offered in the app) once it covers this share of the English strings. Files below it
+	// stay embedded so the translation site and the next release pick them up when they are done, but are not offered.
+	public const double ShipShare = 0.95;
+
+	// en.json's strings this bundle translates (non-empty), as a share of all of them
+	public static double Coverage(LanguageBundle bundle)
+	{
+		LanguageBundle en = English;
+		if (en.Raw.Count == 0)
+		{
+			return 1;
+		}
+		int done = en.Raw.Keys.Count(k => bundle.Raw.TryGetValue(k, out string? v) && !string.IsNullOrWhiteSpace(v));
+		return (double)done / en.Raw.Count;
+	}
+
+	// The embedded languages the app offers: English, Turkish (maintained by the project), languages injected by tests,
+	// and volunteer languages at ShipShare or above.
+	public static IReadOnlyList<string> ShippedCodes() =>
+		EmbeddedCodes().Where(Ships).ToArray();
+
+	private static bool Ships(string code)
+	{
+		if (code.Equals("en", StringComparison.OrdinalIgnoreCase) || code.Equals("tr", StringComparison.OrdinalIgnoreCase)
+			|| (_testOverrides != null && _testOverrides.ContainsKey(code)))
+		{
+			return true;
+		}
+		LanguageBundle? bundle = GetBundle(code);
+		return bundle != null && Coverage(bundle) >= ShipShare;
+	}
+
 	public static LanguageBundle? GetBundle(string code)
 	{
 		if (string.IsNullOrWhiteSpace(code))

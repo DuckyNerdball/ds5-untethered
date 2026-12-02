@@ -6,6 +6,12 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 
 ## English
 
+### 0.2.6 — 2026-12-02
+
+- The app is now available in Simplified Chinese. The translation was sent by a volunteer, @chongchonghaoman, through the translation page.
+- A language translated by volunteers appears in the app once at least 95% of it is translated. Languages still in progress, such as Japanese, can be continued on the translation page.
+- Fixed: the Test tab on the Controller page needed a little scrolling with Chinese text.
+
 ### 0.2.5 — 2026-11-29
 
 - The app is now available in Russian. The translation was sent by a volunteer, @cat5e-inv, through the translation page.
@@ -131,6 +137,12 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 ## Türkçe
 
 Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/Midzer00/ds5-untethered/releases) sayfasında.
+
+### 0.2.6 — 02.12.2026
+
+- Uygulama artık Basitleştirilmiş Çince de kullanılabiliyor. Gönüllü çevirmen @chongchonghaoman, çeviriyi çeviri sayfası üzerinden gönderdi.
+- Gönüllülerin çevirdiği bir dil, çevirisi en az %95 tamamlandığında uygulamada kullanılabiliyor. Japonca gibi çevirisi devam eden dillerin çevirisine çeviri sayfası üzerinden devam edilebiliyor.
+- Düzeltildi: "Kumanda" sayfasındaki "Test" sekmesi Çince metinlerde biraz kaydırma gerektiriyordu.
 
 ### 0.2.5 — 29.11.2026
 

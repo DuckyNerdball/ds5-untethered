@@ -278,6 +278,29 @@ public class LocalizationTests
 	}
 
 	[Fact]
+	public void UnfinishedVolunteerLanguages_AreNotOffered_UntilNearlyComplete()
+	{
+		LanguageBundle en = StringCatalog.English;
+		string[] keys = en.Raw.Keys.ToArray();
+		int needed = (int)Math.Ceiling(keys.Length * StringCatalog.ShipShare);
+		string Json(int n) => "{\"@name\":\"Test\"," + string.Join(",", keys.Take(n).Select(k => System.Text.Json.JsonSerializer.Serialize(k) + ":" + System.Text.Json.JsonSerializer.Serialize(en.Raw[k]))) + "}";
+
+		Assert.True(StringCatalog.Coverage(StringCatalog.ParseBundle("xx", Json(needed - 1))!) < StringCatalog.ShipShare);
+		Assert.True(StringCatalog.Coverage(StringCatalog.ParseBundle("xx", Json(needed))!) >= StringCatalog.ShipShare);
+		Assert.Equal(1, StringCatalog.Coverage(en));
+
+		// Every embedded file below the share stays out of the list; English and Turkish are always in it
+		foreach (string code in StringCatalog.EmbeddedCodes())
+		{
+			bool offered = Localizer.Available.Any(l => l.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+			bool full = StringCatalog.Coverage(StringCatalog.GetBundle(code)!) >= StringCatalog.ShipShare;
+			Assert.Equal(full || code is "en" or "tr", offered);
+		}
+		Assert.Contains(Localizer.Available, l => l.Code == "en");
+		Assert.Contains(Localizer.Available, l => l.Code == "tr");
+	}
+
+	[Fact]
 	public void EveryShippedTranslation_MatchesEnglishKeysAndPlaceholders()
 	{
 		LanguageBundle en = StringCatalog.English;

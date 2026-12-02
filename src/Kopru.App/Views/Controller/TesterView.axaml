@@ -65,7 +65,7 @@
             <TextBlock Classes="h2" Text="{Binding Live.Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Live.ValueText}" TextWrapping="NoWrap" VerticalAlignment="Center" FontFamily="Consolas,Menlo,monospace" />
           </Grid>
-          <StackPanel Grid.Row="1" Spacing="10" VerticalAlignment="Center" Margin="0,10,0,12">
+          <StackPanel Grid.Row="1" Spacing="10" VerticalAlignment="Center" Margin="0,8,0,10">
           <!-- Above the sliders in a tall card, beside them otherwise (TesterLayout picks and sizes it) -->
           <c:StickPreview Classes="top" Width="96" Height="96" HorizontalAlignment="Center" Accent="{StaticResource AccentBrush}"
                           RawX="{Binding Live.RawX}" RawY="{Binding Live.RawY}" TunedX="{Binding Live.TunedX}" TunedY="{Binding Live.TunedY}"
