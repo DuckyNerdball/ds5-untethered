@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/Midzer00/ds5-untethered/releases/latest"><img src="https://img.shields.io/github/v/release/Midzer00/ds5-untethered?label=release&color=2ea44f" alt="Latest release"></a>
+  <a href="https://github.com/Midzer00/ds5-untethered/releases"><img src="https://img.shields.io/github/downloads/Midzer00/ds5-untethered/total?label=downloads&color=57606a" alt="Total downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/.NET-8-512BD4" alt=".NET 8">
@@ -33,7 +34,7 @@
 
 ## English
 
-Want to help translate the Windows app? See the [translation guide](docs/TRANSLATING.md).
+**App languages:** English, Türkçe, Русский, 简体中文. Want to add yours? See the [translation guide](docs/TRANSLATING.md).
 
 ### Quick Start
 
@@ -265,7 +266,7 @@ DS5 Untethered ile PC'de DualSense'in haptik titreşimlerini ve adaptif tetikler
 Uygulama, destekleyen oyunların kendi efektlerini Bluetooth üzerinden kumandaya aktarır. Ücretsiz ve açık kaynaklıdır;
 bilgisayarınızın Bluetooth'u veya standart bir USB Bluetooth adaptörü yeterlidir.
 
-Windows uygulamasının çevirisine katkıda bulunmak için [çeviri rehberine](docs/TRANSLATING.md) göz atabilirsiniz.
+**Arayüz dilleri:** English, Türkçe, Русский, 简体中文. Kendi dilinizi eklemek isterseniz [çeviri rehberine](docs/TRANSLATING.md) göz atabilirsiniz.
 
 ### Hızlı Başlangıç
 
