@@ -1,0 +1,41 @@
+{
+  "generated": "2026-12-10T12:31:02Z",
+  "languages": {
+    "ja": [
+      {
+        "login": "umaidango",
+        "commits": 1,
+        "first": "2026-11-29",
+        "last": "2026-11-29"
+      }
+    ],
+    "ru": [
+      {
+        "login": "Midzer00",
+        "commits": 2,
+        "first": "2026-11-28",
+        "last": "2026-12-10"
+      },
+      {
+        "login": "cat5e-inv",
+        "commits": 1,
+        "first": "2026-11-28",
+        "last": "2026-11-28"
+      }
+    ],
+    "zh-Hans": [
+      {
+        "login": "Midzer00",
+        "commits": 1,
+        "first": "2026-12-10",
+        "last": "2026-12-10"
+      },
+      {
+        "login": "chongchonghaoman",
+        "commits": 1,
+        "first": "2026-12-02",
+        "last": "2026-12-02"
+      }
+    ]
+  }
+}
