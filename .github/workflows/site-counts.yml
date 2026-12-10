@@ -1,10 +1,11 @@
-# Keeps the download and star counts under the hero pills of ds5untethered.com current.
+# Keeps the download and star counts under the hero pills of ds5untethered.com, and the release version in the hero
+# line and the JSON-LD softwareVersion, current.
 # Every two hours (and when a release is published) it reads the counts from the GitHub API, writes them into the two home
 # pages on gh-pages with the same markup as site/tools/stamp_counts.py, and commits only when the shown text changes
 # ("1.4k" moves every 100 downloads; stars are exact below 1,000). Visitors make no request: the numbers are in the HTML.
 #
 # Security: gh-pages is checked out without the app code; the only input is two numbers from the GitHub API, which the
-# script checks are integers before writing them. Nothing from the API reaches a shell.
+# script checks are integers (and an x.y.z version) before writing them. Nothing from the API reaches a shell.
 name: Site counts
 
 on:
@@ -49,6 +50,9 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as r:
                   return json.load(r)
           stars = get(f'https://api.github.com/repos/{REPO}')['stargazers_count']
+          version = get(f'https://api.github.com/repos/{REPO}/releases/latest')['tag_name'].lstrip('v')
+          if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+              sys.exit(f'unexpected release tag {version!r}')
           total, page = 0, 1
           while True:
               rel = get(f'https://api.github.com/repos/{REPO}/releases?per_page=100&page={page}')
@@ -76,18 +80,22 @@ jobs:
                   s, k = pat.subn(lambda m: m.group(1) + new + m.group(2), s, count=1)
                   if k != 1:
                       sys.exit(f'{page}: no {cls} pill found')
+              for vpat in (r'(<p class="hero-release"><a [^>]*>[^<]*?v)\d+\.\d+\.\d+', r'("softwareVersion": ")\d+\.\d+\.\d+'):
+                  s, k = re.subn(vpat, lambda m: m.group(1) + version, s, count=1)
+                  if k != 1:
+                      sys.exit(f'{page}: no version line for {vpat}')
               with open(page, 'wb') as f:
                   f.write(s.encode('utf-8'))
-          print(f"downloads {c['downloads']}, stars {c['stars']}")
+          print(f"downloads {c['downloads']}, stars {c['stars']}, version {version}")
 
       - name: Commit and publish if the shown text changed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet; then echo "Counts unchanged."; exit 0; fi
+          if git diff --quiet; then echo "Counts and version unchanged."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qam "Site counts: update download and star numbers"
+          git commit -qam "Site counts: update download, star and version numbers"
           # A manual publish may have landed since checkout: replay on top of it once.
           git push origin HEAD:gh-pages || { git pull --rebase -q origin gh-pages && git push origin HEAD:gh-pages; }
           # Pushes made with the workflow token may not start a Pages build on their own; ask for one.
