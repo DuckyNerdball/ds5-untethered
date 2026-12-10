@@ -665,8 +665,6 @@ public class NotificationTests
 		var h = new Harness();
 		h.Vm.Navigate(AppPage.SupportedGames);
 		Assert.Same(h.Vm.SupportedGames, h.Vm.CurrentPage);
-		h.Vm.Navigate(AppPage.OtherGames);
-		Assert.Same(h.Vm.OtherGames, h.Vm.CurrentPage);
 		h.Vm.SettingsPage.SelectedTab = SettingsViewModel.AudioTab;
 		h.Vm.Navigate(AppPage.SettingsShortcuts);
 		Assert.Same(h.Vm.SettingsPage, h.Vm.CurrentPage);

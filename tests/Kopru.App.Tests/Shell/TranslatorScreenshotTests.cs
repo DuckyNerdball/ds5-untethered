@@ -14,7 +14,7 @@ namespace Kopru.App.Tests;
 // (invoked via tools/i18n/screenshots.ps1). Does nothing unless KOPRU_I18N_SCREENSHOTS_DIR is set.
 public sealed class TranslatorScreenshotTests
 {
-	private static readonly string[] SettingsTabs = ["general", "controllers", "audio", "shortcuts", "mouse", "notifications"];
+	private static readonly string[] SettingsTabs = ["general", "controllers", "audio", "haptics", "shortcuts", "mouse", "notifications"];
 
 	[AvaloniaFact]
 	public async Task RenderTranslatorScreenshots()
@@ -61,14 +61,6 @@ public sealed class TranslatorScreenshotTests
 					fake.Health = health;
 					fake.RaiseStateChanged();
 
-					// Haptics & Triggers: both tabs (the game's own effects, then Xbox And DS4 Rumble).
-					vm.Navigate(vm.OtherGames);
-					vm.OtherGames.SelectedTab = OtherGamesViewModel.GameEffectsTab;
-					Save(window, langDir, "haptics-triggers.png");
-					vm.OtherGames.SelectedTab = OtherGamesViewModel.RumbleTab;
-					Save(window, langDir, "haptics-triggers-rumble.png");
-					vm.OtherGames.SelectedTab = OtherGamesViewModel.GameEffectsTab;
-
 					// Controller tabs + Look picker dialog
 					vm.OpenController(ControllerPageViewModel.TestTab);
 					fake.LiveHandler!(TesterTests.Sample);
@@ -106,6 +98,21 @@ public sealed class TranslatorScreenshotTests
 						vm.SettingsPage.SelectedTab = tab;
 						Save(window, langDir, $"settings-{SettingsTabs[tab]}.png");
 					}
+
+					// The profile editor (Settings > Profiles, a row's "Edit Settings") on the default profile: both segments.
+					vm.SettingsPage.SelectedTab = SettingsViewModel.ControllersTab;
+					GamePanelViewModel editor = vm.Settings.ProfilesPanel.Editor;
+					vm.Settings.ProfilesPanel.EditSettings(Kopru.Core.Profiles.ProfileBook.DefaultId);
+					editor.SelectedSegment = GamePanelViewModel.VibrationSegment;
+					Save(window, langDir, "profile-editor-vibration.png");
+					// Its other views (one shown at a time): classic rumble, sound to haptics.
+					editor.ShowVibration(VibrationView.Rumble);
+					Save(window, langDir, "profile-editor-vibration-classic.png");
+					editor.ShowVibration(VibrationView.Rumble);
+					Save(window, langDir, "profile-editor-vibration-audio.png");
+					editor.SelectedSegment = GamePanelViewModel.TriggersSegment;
+					Save(window, langDir, "profile-editor-triggers.png");
+					editor.CloseCommand.Execute(null);
 				}
 				finally
 				{
@@ -130,6 +137,8 @@ public sealed class TranslatorScreenshotTests
 
 					gamesVm.SupportedGames.Panel.SelectedSegment = GamePanelViewModel.VibrationSegment;
 					Save(gamesWindow, langDir, "dialog-game-panel-vibration.png");
+					gamesVm.SupportedGames.Panel.ShowVibration(VibrationView.Rumble);
+					Save(gamesWindow, langDir, "dialog-game-panel-vibration-audio.png");
 
 					gamesVm.SupportedGames.Panel.SelectedSegment = GamePanelViewModel.TriggersSegment;
 					Save(gamesWindow, langDir, "dialog-game-panel-triggers.png");

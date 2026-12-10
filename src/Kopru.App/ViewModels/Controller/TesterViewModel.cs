@@ -204,6 +204,8 @@ public sealed partial class TesterViewModel : ViewModelBase
 	public string HapticsLabel => Text.TesterHaptics();
 	public string LeftText => Text.TesterLeft();
 	public string RightText => Text.TesterRight();
+	public string RumbleText => Text.GamePanelClassicRumble();
+	public string RumbleHint => Text.TesterRumbleHint();
 	public string LightLabel => Text.TesterLightColour();
 	public string NoInputHint => Text.TesterNoInputHint();
 	public string MotionNeedsFull => Text.TesterMotionNeedsFull();
@@ -402,6 +404,10 @@ public sealed partial class TesterViewModel : ViewModelBase
 
 	[RelayCommand]
 	private void TestHaptics(HapticSide side) => _service.TestHaptics(side);
+
+	// The active profile's classic rumble (level and feel).
+	[RelayCommand]
+	private void TestRumble() => _service.TestRumble();
 
 	[RelayCommand]
 	private void TestLight(LightSwatch swatch) => _service.TestLight(swatch.Rgb);

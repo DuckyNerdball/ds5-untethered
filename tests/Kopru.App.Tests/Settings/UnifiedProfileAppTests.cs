@@ -199,6 +199,5 @@ public class UnifiedProfileAppTests
 		Assert.Equal("Oyun kumandayı görmüyorsa oyunu yeniden başlat.", Text.PadSwapRestartHint(Language.Turkish));
 		Assert.Equal("Use The Game's Light", Text.LightFromGame(Language.English));
 		Assert.Equal("Kumanda Hoparlörü", Text.GroupControllerSpeaker(Language.Turkish));
-		Assert.Equal("Titreşim ve Tetikler", Text.PageHapticsTriggers(Language.Turkish));
 	}
 }

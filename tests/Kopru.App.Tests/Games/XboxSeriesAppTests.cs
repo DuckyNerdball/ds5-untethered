@@ -142,7 +142,7 @@ public sealed class XboxSeriesAppTests
 	public async Task TriggerRumble_IsAProfileSetting_SavedAndSentToTheBridge()
 	{
 		(MainWindowViewModel vm, _, MemorySettingsStore store) = await OpenAsync();
-		ProfileFeelViewModel feel = vm.OtherGames.Feel;
+		ProfileFeelViewModel feel = new(vm.Settings);
 		Assert.True(feel.IsTriggerRumbleXboxLike);
 		Assert.Equal(1, feel.TriggerRumbleIndex);
 		WithLanguage(Language.Turkish, () =>
@@ -178,7 +178,7 @@ public sealed class XboxSeriesAppTests
 	}
 
 	[AvaloniaFact]
-	public async Task TriggerRumbleRow_InTheCardAndThePopUp_WithItsHint()
+	public async Task TriggerRumbleRow_InSettingsAndThePopUp_WithItsHint()
 	{
 		(MainWindowViewModel vm, _, _) = await OpenAsync();
 		Language? before = Localizer.Chosen;
@@ -187,15 +187,11 @@ public sealed class XboxSeriesAppTests
 		{
 			var window = new MainWindow { DataContext = vm, Width = 1152, Height = 700 };
 			window.Show();
-			vm.SelectedNav = vm.NavItems.Single(n => n.Page == vm.OtherGames);
-			vm.OtherGames.SelectedTab = OtherGamesViewModel.RumbleTab;
+			vm.OpenSettingsAt(SettingsViewModel.HapticsTab);
 			FitCheck.Settle(window);
-			// The card: one Xbox Trigger Rumble row, the setting and the feel together (its hint is the setting's).
-			Grid row = window.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "XboxTriggerRow");
-			Border card = row.GetVisualAncestors().OfType<Border>().First(b => b.Name == "ClassicRumbleCard");
-			Assert.NotNull(card);
-			ListBox choice = row.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "XboxTriggerChoice");
-			Assert.Equal(["Kapalı", "Xbox Gibi", "Yumuşak", "Keskin"], choice.ItemsSource!.Cast<LabelledChoice>().Select(c => c.Name));
+			// Settings > Haptics: the app-wide switch as the Haptics card's last row (its hint is the setting's).
+			Grid row = window.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "XboxTriggerRumbleRow");
+			Border card = row.GetVisualAncestors().OfType<Border>().First(b => b.Name == "HapticsPanel");
 			Assert.Equal(Text.XboxTriggerRumbleSettingHint(), ToolTip.GetTip(row));
 			Assert.Empty(FitCheck.Inside(card, window));
 			if (Environment.GetEnvironmentVariable("KOPRU_XBOX_PREVIEW_DIR") is { Length: > 0 } dir)

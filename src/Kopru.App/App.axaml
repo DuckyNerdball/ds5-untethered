@@ -571,7 +571,6 @@
   <Application.DataTemplates>
     <DataTemplate DataType="vm:OverviewViewModel"><views:OverviewView /></DataTemplate>
     <DataTemplate DataType="vm:SupportedGamesViewModel"><views:SupportedGamesView /></DataTemplate>
-    <DataTemplate DataType="vm:OtherGamesViewModel"><views:OtherGamesView /></DataTemplate>
     <DataTemplate DataType="vm:ControllerPageViewModel"><views:ControllerView /></DataTemplate>
     <DataTemplate DataType="vm:LightViewModel"><views:LightView /></DataTemplate>
     <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
@@ -583,6 +582,25 @@
 
   <Application.Styles>
     <semi:SemiTheme />
+
+    <!-- A settings pop-up over a page (a game's settings on Games, the profile editor on Settings): a dimmed backdrop over
+         the page and one opaque, rounded dialog card filling it -->
+    <Style Selector="Border.dialogBackdrop">
+      <Setter Property="Background" Value="#99000000" />
+    </Style>
+    <Style Selector="Border.dialog">
+      <Setter Property="Background" Value="{StaticResource ToastBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+      <Setter Property="Padding" Value="26,20,14,20" />
+      <!-- As big as the page with a margin around it (on very wide screens no wider than this, centred) -->
+      <Setter Property="MaxWidth" Value="1240" />
+      <Setter Property="Margin" Value="28" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <!-- As tall as its content (centred), up to the page with the margin: no empty sheet under a short panel -->
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
 
     <Style Selector="Window">
       <Setter Property="Background" Value="{StaticResource Bg0Brush}" />

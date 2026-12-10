@@ -21,47 +21,161 @@ public class QuickSettingsAppTests
 	private static void Settle() => Dispatcher.UIThread.RunJobs();
 
 	[AvaloniaFact]
-	public void Steps_EditTheSameSettingsAsTheDetailedPages()
+	public void Sliders_EditTheSameSettingsAsTheGamePanelAndTheLightPage()
 	{
 		(MainWindowViewModel vm, FakeControllerService fake) = Create();
 		QuickSettingsViewModel q = vm.Overview.Quick;
-		// Defaults: haptics 150 % (strong), triggers 100 % (strong), brightness 80 % (high).
-		Assert.Equal(2, q.HapticsIndex);
-		Assert.Equal(2, q.TriggerIndex);
-		Assert.Equal(2, q.LightIndex);
-		Assert.False(q.HasHapticsCustom);
+		// Defaults: haptics 150 %, triggers 100 %, brightness 80 %.
+		Assert.Equal(150, q.HapticsLevel);
+		Assert.Equal(100, q.TriggerLevel);
+		Assert.Equal(80, q.LightLevel);
 
-		q.HapticsIndex = 0;
-		q.TriggerIndex = 1;
-		q.LightIndex = 0;
-		Assert.Equal(QuickSteps.Haptics[0], vm.Settings.GameHapticsLevel);
-		Assert.Equal(QuickSteps.Trigger[1], vm.Settings.TriggerStrength);
-		Assert.Equal(0, vm.Settings.Brightness);
-		Assert.Equal(QuickSteps.Haptics[0], fake.Settings.GameHapticsLevel);
-		Assert.Equal(QuickSteps.Trigger[1], fake.Settings.TriggerStrength);
-
-		// A cleared selection leaves the value alone.
-		q.HapticsIndex = -1;
-		Assert.Equal(QuickSteps.Haptics[0], vm.Settings.GameHapticsLevel);
+		q.HapticsLevel = 230;
+		q.TriggerLevel = 45;
+		q.LightLevel = 35;
+		Assert.Equal(230, vm.Settings.GameHapticsLevel);
+		Assert.Equal(45, vm.Settings.TriggerStrength);
+		Assert.Equal(35, vm.Settings.Brightness);
+		Assert.Equal(230, fake.Settings.GameHapticsLevel);
+		Assert.Equal(45, fake.Settings.TriggerStrength);
+		Assert.Equal(35, fake.Settings.Brightness);
+		// 0 % is the light off.
+		q.LightLevel = 0;
+		Assert.Equal(0, fake.Settings.Brightness);
 	}
 
+	// The value beside each slider, in the language's percent form.
 	[AvaloniaFact]
-	public void ValueBetweenSteps_SelectsNoneAndShowsCustom()
+	public void Sliders_ShowTheirValue_InTheLanguagesPercentForm()
 	{
-		WithLanguage(Language.English, () =>
+		foreach ((Language language, string haptics, string trigger, string light) in new[] { (Language.Turkish, "%130", "%45", "%35"), (Language.English, "130%", "45%", "35%") })
 		{
-			(MainWindowViewModel vm, _) = Create();
-			QuickSettingsViewModel q = vm.Overview.Quick;
-			var changed = new List<string?>();
-			q.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-			// Changed on another page (the haptics slider).
-			vm.Settings.GameHapticsLevel = 130;
-			Assert.Contains(nameof(QuickSettingsViewModel.HapticsIndex), changed);
-			Assert.Equal(-1, q.HapticsIndex);
-			Assert.True(q.HasHapticsCustom);
-			Assert.Equal("Custom · 130%", q.HapticsCustom);
-			Assert.Equal("Özel · %130", Text.QuickCustom(130, Language.Turkish));
+			WithLanguage(language, () =>
+			{
+				(MainWindowViewModel vm, _) = Create();
+				QuickSettingsViewModel q = vm.Overview.Quick;
+				var changed = new List<string?>();
+				q.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+				// Changed elsewhere (the game panel's sliders, the Light page's brightness): the quick slider and its value follow.
+				vm.Settings.GameHapticsLevel = 130;
+				vm.Settings.TriggerStrength = 45;
+				vm.Settings.Brightness = 35;
+				Assert.Contains(nameof(QuickSettingsViewModel.HapticsLevel), changed);
+				Assert.Contains(nameof(QuickSettingsViewModel.HapticsText), changed);
+				Assert.Contains(nameof(QuickSettingsViewModel.TriggerLevel), changed);
+				Assert.Contains(nameof(QuickSettingsViewModel.TriggerText), changed);
+				Assert.Contains(nameof(QuickSettingsViewModel.LightLevel), changed);
+				Assert.Contains(nameof(QuickSettingsViewModel.LightText), changed);
+				Assert.Equal(haptics, q.HapticsText);
+				Assert.Equal(trigger, q.TriggerText);
+				Assert.Equal(light, q.LightText);
+			});
+		}
+	}
+
+	// The real sliders on the Overview: same range and steps as the game panel's and the Light page's; dragging one moves the
+	// setting, a value changed by a controller shortcut, the Light page or a profile switch moves the slider; Low Power locks
+	// the three rows.
+	[AvaloniaFact]
+	public void OverviewSliders_FollowTheSetting_BothWays_AndLowPowerLocksThem()
+	{
+		WithLanguage(Language.Turkish, () =>
+		{
+			(MainWindowViewModel vm, FakeControllerService fake) = Create();
+			var racing = vm.Settings.Profiles.Create("Racing", vm.Settings.CaptureValues() with { GameHapticsLevel = 60, TriggerStrength = 25, Brightness = 45 })!;
+			var window = new Kopru.App.Views.MainWindow { DataContext = vm, Width = 1100, Height = 700 };
+			window.Show();
+			vm.SelectedNav = vm.NavItems[0];
+			Settle();
+			try
+			{
+				(Avalonia.Controls.Slider haptics, Avalonia.Controls.TextBlock hapticsValue) = SliderOf(window, "QuickHapticsSlider");
+				(Avalonia.Controls.Slider trigger, Avalonia.Controls.TextBlock triggerValue) = SliderOf(window, "QuickTriggerSlider");
+				(Avalonia.Controls.Slider light, Avalonia.Controls.TextBlock lightValue) = SliderOf(window, "QuickLightSlider");
+				Assert.Equal((0, 300, 10), (haptics.Minimum, haptics.Maximum, haptics.TickFrequency));
+				Assert.Equal((0, 100, 5), (trigger.Minimum, trigger.Maximum, trigger.TickFrequency));
+				Assert.Equal((0, 100, 5), (light.Minimum, light.Maximum, light.TickFrequency));
+				Assert.True(haptics.IsSnapToTickEnabled && trigger.IsSnapToTickEnabled && light.IsSnapToTickEnabled);
+				Assert.Equal("%80", lightValue.Text);
+				Assert.Equal(150, haptics.Value);
+				Assert.Equal("%150", hapticsValue.Text);
+				Assert.Equal("%100", triggerValue.Text);
+
+				// The slider moves the setting.
+				haptics.Value = 200;
+				trigger.Value = 35;
+				light.Value = 20;
+				Settle();
+				Assert.Equal(20, vm.Settings.Brightness);
+				Assert.Equal("%20", lightValue.Text);
+				Assert.Equal(200, vm.Settings.GameHapticsLevel);
+				Assert.Equal(35, vm.Settings.TriggerStrength);
+				Assert.Equal("%200", hapticsValue.Text);
+
+				// A controller shortcut step (ø + up) moves the slider.
+				fake.RaiseShortcut(Kopru.Core.Input.ShortcutAction.HapticsUp);
+				Settle();
+				Assert.Equal(210, haptics.Value);
+				Assert.Equal("%210", hapticsValue.Text);
+				fake.RaiseShortcut(Kopru.Core.Input.ShortcutAction.HapticsDown);
+				fake.RaiseShortcut(Kopru.Core.Input.ShortcutAction.HapticsDown);
+				Settle();
+				Assert.Equal(190, haptics.Value);
+
+				// The Light page's brightness slider moves it.
+				vm.Settings.Brightness = 65;
+				Settle();
+				Assert.Equal(65, light.Value);
+				Assert.Equal("%65", lightValue.Text);
+
+				// A profile switch moves all three.
+				vm.Overview.SelectedProfile = vm.Overview.Profiles.Single(p => p.Id == racing.Id);
+				Settle();
+				Assert.Equal(60, haptics.Value);
+				Assert.Equal(25, trigger.Value);
+				Assert.Equal("%25", triggerValue.Text);
+				Assert.Equal(45, light.Value);
+
+				// Low Power locks the three rows (disabled, the tooltip says why) and they keep showing the user's values.
+				vm.Settings.LowPowerOn = true;
+				Settle();
+				foreach (Avalonia.Controls.Slider s in new[] { haptics, trigger, light })
+				{
+					Assert.False(s.IsEffectivelyEnabled);
+					Avalonia.Controls.Grid row = (Avalonia.Controls.Grid)s.Parent!.Parent!;
+					Assert.Contains("quickRow", row.Classes);
+					Assert.False(row.IsEnabled);
+					Assert.Contains(Text.QuickOverriddenByLowPower(), Avalonia.Controls.ToolTip.GetTip(row) as string);
+				}
+				Assert.Equal(60, haptics.Value);
+				Assert.Equal(45, light.Value);
+				vm.Settings.LowPowerOn = false;
+				Settle();
+				Assert.True(haptics.IsEffectivelyEnabled && trigger.IsEffectivelyEnabled && light.IsEffectivelyEnabled);
+
+				// The Xbox 360 type has no light of its own; the quick row is not locked by it (as before the slider: only Low
+				// Power locks it, and the controller's light bar still follows the brightness).
+				fake.Watcher.Exit("Cyberpunk2077.exe");
+				fake.Games.Tick();
+				fake.Games.SetForcedPadType(Kopru.Core.Virtual.VirtualPadType.Xbox360);
+				Settle();
+				Assert.Equal(Kopru.Core.Virtual.VirtualPadType.Xbox360, vm.Settings.CurrentPadType);
+				Assert.True(light.IsEffectivelyEnabled);
+				light.Value = 50;
+				Settle();
+				Assert.Equal(50, fake.Settings.Brightness);
+			}
+			finally
+			{
+				window.Close();
+			}
 		});
+	}
+
+	private static (Avalonia.Controls.Slider Slider, Avalonia.Controls.TextBlock Value) SliderOf(Avalonia.Controls.Window window, string name)
+	{
+		Avalonia.Controls.Grid box = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Grid>().Single(g => g.Name == name);
+		return (box.Children.OfType<Avalonia.Controls.Slider>().Single(), box.Children.OfType<Avalonia.Controls.TextBlock>().Single(t => t.Classes.Contains("value")));
 	}
 
 	[AvaloniaFact]
@@ -350,7 +464,7 @@ public class QuickSettingsAppTests
 		Settle();
 		vm.Overview.SelectedProfile = vm.Overview.Profiles.Single(p => p.Id == racing.Id);
 		Assert.Equal(racing.Id, vm.Settings.Profiles.Active.Id);
-		Assert.Equal(1, vm.Overview.Quick.HapticsIndex);
+		Assert.Equal(100, vm.Overview.Quick.HapticsLevel);
 	}
 
 	[AvaloniaFact]
@@ -370,7 +484,7 @@ public class QuickSettingsAppTests
 		fake.RaiseStateChanged();
 		Settle();
 		Assert.True(vm.Overview.Quick.ShowsDisconnectedNote);
-		vm.Overview.Quick.HapticsIndex = 1;
+		vm.Overview.Quick.HapticsLevel = 100;
 		Assert.Equal(100, vm.Settings.GameHapticsLevel);
 	}
 
@@ -405,7 +519,7 @@ public class QuickSettingsAppTests
 		Assert.True(vm.Settings.MicEnabled);
 		Assert.False(q.MicTile);
 		Assert.False(q.CanPressMic);
-		Assert.Equal(-1, q.HapticsIndex);
+		Assert.Equal(130, q.HapticsLevel);
 		Assert.Equal(profileBefore, vm.Settings.Profiles.Active.Values);
 		Assert.Equal(0, vm.Overview.ArtLightIntensity);
 

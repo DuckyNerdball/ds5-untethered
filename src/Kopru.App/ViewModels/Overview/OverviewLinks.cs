@@ -41,6 +41,10 @@ public sealed partial class OverviewViewModel
 	// Header: Turn Off Controller (with a controller), out of the way while Close Game asks whether to end the game.
 	public bool ShowsPowerOff => _service.IsConnected && BackToGame?.ConfirmsForceClose != true;
 
+	// Header: Switch To Game Mode (GameReturn.ShowsGameMode), except while the virtual controller is off: Start Virtual
+	// Controller is then the way to give games the controller (and four buttons would leave the title no room).
+	public bool ShowsGameMode => BackToGame?.ShowsGameMode == true && !ShowsPrimary;
+
 	// Hero: under "Oyun Şunu Görüyor" what the type lacks, or a type held back for the running game.
 	public bool ShowsHeroPadLoss => ShowsPadStatus && ShowsPadLoss;
 	public bool ShowsHeroPendingPadType => ShowsPadStatus && HasPendingPadType;

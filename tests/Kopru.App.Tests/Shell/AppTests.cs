@@ -54,7 +54,7 @@ public class AppTests
 			WithLanguage(language, () =>
 			{
 				MainWindowViewModel vm = NewViewModel();
-				Assert.Equal(6, vm.Pages.Count);
+				Assert.Equal(5, vm.Pages.Count);
 				Assert.Equal(vm.Pages.Count, vm.Pages.Select(p => p.Title).Distinct().Count());
 				foreach (object o in vm.Pages.Cast<object>().Append(vm).Append(vm.Settings).Append(vm.Sticks).Append(vm.Tester))
 				{

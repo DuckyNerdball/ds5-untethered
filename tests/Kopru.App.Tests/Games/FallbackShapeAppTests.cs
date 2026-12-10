@@ -12,7 +12,7 @@ using Kopru.Core.Protocol;
 
 namespace Kopru.App.Tests;
 
-// The fallback trigger effect's shape on Haptics And Triggers and in a game's pop-up: percent of the trigger's travel
+// The fallback trigger effect's shape (kept in the profile; a game's pop-up shows no shape rows): percent of the trigger's travel
 // (a zone is 10 %), the weapon's start and end pushing each other, per profile, saved and loaded, played by Try Trigger
 // Effect, and the row shown only while an effect is chosen.
 public class FallbackShapeAppTests
@@ -32,7 +32,7 @@ public class FallbackShapeAppTests
 	}
 
 	[AvaloniaFact]
-	public void Sliders_EditTheActiveProfile_PushTheShape_AndTheTryButtonPlaysIt()
+	public void Sliders_EditTheActiveProfile_AndPushTheShape()
 	{
 		var fake = new FakeControllerService(animate: false);
 		var state = new SettingsState(fake);
@@ -45,19 +45,18 @@ public class FallbackShapeAppTests
 		Assert.Equal(state.FallbackShape, fake.Settings.FallbackShape);
 		Assert.Equal(state.FallbackShape, state.Profiles.Default.Values.FallbackShape);
 		Assert.Equal("45 Hz", feel.VibrationFrequencyText);
-		Assert.Equal(TriggerEffects.Vibration(5, 8, 45), RealControllerService.FallbackTestEffect(fake.Settings));
 		Assert.Equal(TriggerEffects.Vibration(5, 8, 45), fake.Settings.Game.TriggerEffect);
 
 		feel.FallbackIndex = 1;
 		feel.FeedbackStart = 90;
-		Assert.Equal(TriggerEffects.Feedback(9, 8), RealControllerService.FallbackTestEffect(fake.Settings));
+		Assert.Equal(TriggerEffects.Feedback(9, 8), fake.Settings.Game.TriggerEffect);
 		// The controller's output tests stay the fixed presets.
 		Assert.Equal(TriggerEffects.Feedback(2, 8), RealControllerService.TriggerEffect(TriggerTestEffect.Feedback, 100));
 
 		feel.FallbackIndex = 2;
 		feel.WeaponStart = 40;
 		feel.WeaponEnd = 70;
-		Assert.Equal(TriggerEffects.Weapon(4, 7, 8), RealControllerService.FallbackTestEffect(fake.Settings));
+		Assert.Equal(TriggerEffects.Weapon(4, 7, 8), fake.Settings.Game.TriggerEffect);
 		// Each effect keeps its own shape.
 		Assert.Equal((90, 50), (feel.FeedbackStart, feel.VibrationStart));
 	}
@@ -146,47 +145,29 @@ public class FallbackShapeAppTests
 		Assert.Equal(TriggerEffects.Feedback(2, 4), older.ToSettings().Game.TriggerEffect);
 	}
 
-	// The fallback's shape has no sliders: Haptics And Triggers shows none whatever the effect (the page as tall as with Off),
-	// the pop-up's right column is Custom Trigger now (the profile keeps its fallback shape).
+	// The fallback's shape has no sliders: the pop-up's fallback rows are the effect and its strength whatever the effect (the
+	// profile keeps its fallback shape).
 	[AvaloniaFact]
-	public async Task Shape_IsNotOnTheGeneralPage_NorInThePopUp()
+	public async Task Shape_IsNotInThePopUp()
 	{
-		var fake = new FakeControllerService(animate: false);
-		var vm = new MainWindowViewModel(fake, new AppEnvironment(new MemorySettingsStore(new AppSettings { GameListCheckedAt = DateTimeOffset.Now, Language = "en" })));
-		var window = new MainWindow { DataContext = vm, Width = 1100, Height = 700 };
-		window.Show();
-		vm.Navigate(vm.OtherGames);
-		vm.OtherGames.SelectedTab = OtherGamesViewModel.RumbleTab;
-		FitCheck.Settle(window);
-		OtherGamesView page = window.GetVisualDescendants().OfType<OtherGamesView>().Single();
-		ScrollViewer scroll = page.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Name == "PageScroll");
-		Grid tryRow = page.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "TryRow");
-		double offHeight = scroll.Extent.Height - tryRow.Bounds.Height;
-		foreach (int effect in new[] { 1, 2, 3 })
-		{
-			vm.OtherGames.Feel.FallbackIndex = effect;
-			FitCheck.Settle(window);
-			Assert.Equal(2, page.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ClassicRumbleCard").GetVisualDescendants().OfType<Slider>().Count());
-			// No rows come or go (the Try row's hint is its label's tooltip, so it keeps one line beside the fourth button).
-			Assert.Equal(offHeight, scroll.Extent.Height - tryRow.Bounds.Height, 1);
-		}
-		window.Close();
-
-		// The game's pop-up has Custom Trigger instead: no fallback rows there any more.
 		(MainWindowViewModel games, MainWindow gamesWindow) = await AuditRenderTests.OpenGames("en", 1100, 700);
 		games.SupportedGames.OpenGameCommand.Execute(games.SupportedGames.Games.First(g => !g.IsRunning && g.CanLaunch));
 		GamePanelViewModel panel = games.SupportedGames.Panel;
 		panel.UseOwnSettingsCommand.Execute(null);
 		panel.SaveProfileNameCommand.Execute(null);
 		panel.SelectedSegment = GamePanelViewModel.TriggersSegment;
-		panel.Feel.FallbackIndex = 2;
-		FitCheck.Settle(gamesWindow);
 		GamePanelView view = gamesWindow.GetVisualDescendants().OfType<GamePanelView>().Single();
-		Assert.DoesNotContain(view.GetVisualDescendants().OfType<Control>(), c => c.Name?.StartsWith("PanelFallback", StringComparison.Ordinal) == true
-			|| c.Name is "PanelFeedbackStartRow" or "PanelWeaponStartRow" or "PanelVibrationStartRow" or "PanelShapeSpacer");
+		foreach (int effect in new[] { 1, 2, 3 })
+		{
+			panel.Feel.FallbackIndex = effect;
+			FitCheck.Settle(gamesWindow);
+			Assert.Single(view.GetVisualDescendants().OfType<Grid>().Single(s => s.Name == "PanelFallbackRow").GetVisualDescendants().OfType<Slider>());
+			Assert.DoesNotContain(view.GetVisualDescendants().OfType<Control>(), c => c.Name is "PanelFeedbackStartRow" or "PanelWeaponStartRow" or "PanelVibrationStartRow" or "PanelShapeSpacer");
+		}
 		Assert.Contains(view.GetVisualDescendants().OfType<Control>(), c => c.Name == "PanelCustomTrigger" && c.IsEffectivelyVisible);
 		// The profile's fallback (and its shape) is still kept and played where the game sends nothing.
 		panel.Feel.WeaponEnd = 80;
 		Assert.Equal(8, games.Settings.Profiles.Find(panel.Feel.ProfileId)!.Values.FallbackShape.WeaponEnd);
-		gamesWindow.Close();	}
+		gamesWindow.Close();
+	}
 }

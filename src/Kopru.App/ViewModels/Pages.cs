@@ -39,6 +39,7 @@ public sealed partial class OverviewViewModel : PageViewModel
 					if (e.PropertyName is nameof(GameReturn.ConfirmsForceClose) or "" or null)
 					{
 						OnPropertyChanged(nameof(ShowsPowerOff));
+						OnPropertyChanged(nameof(ShowsGameMode));
 					}
 				};
 			}
@@ -127,6 +128,10 @@ public sealed partial class OverviewViewModel : PageViewModel
 		: !_service.IsConnected
 		? (IsBridgeRunning && Blocking == null ? Text.OverviewWaitingController() : Connection.Label())
 		: StatusState + " · " + ConnectionLabel;
+
+	// The status line's tooltip: the whole line (it is cut short with an ellipsis beside the header's buttons) and the
+	// warning, if any.
+	public string StatusTip => HasWarning ? StatusLine + Environment.NewLine + Warning : StatusLine;
 
 	// The one connection label (Bluetooth / Bluetooth · Cable Plugged In / USB Cable), the same words as the sidebar's.
 	public string ConnectionLabel => _service.IsWired || _service.IsCableOnly ? Text.ConnectionWired()
@@ -635,9 +640,14 @@ public sealed partial class LightViewModel : PageViewModel
 		Custom = new CustomColourSwatch(() => Text.ColourCustom());
 		Swatches = [.. Presets, Custom];
 		_selectedPreset = Presets[0];
+		Look = new ControllerLookViewModel(service, settings);
 		InitCustomColour();
 		InitEffects();
 	}
+
+	// The controller colour tile in the preview's corner and its picker: the same choice as the Controller page's tile (the
+	// same setting; a picker of its own, so each page opens and closes only its own).
+	public ControllerLookViewModel Look { get; }
 
 	public SettingsState Settings { get; }
 	// The six preset colours; Swatches: the presets and Custom after them (what the page shows).
@@ -717,7 +727,6 @@ public sealed partial class SettingsViewModel : PageViewModel
 	public string ExportActionText => Text.ActionExport();
 	public string PowerOffWhenIdleLabel => Text.PowerOffWhenIdleSetting();
 	public string PowerOffWhenIdleHint => Text.PowerOffWhenIdleHint();
-	public string HapticsGroupLabel => Text.CardHaptics();
 	public string PauseHapticsLabel => Text.PauseHapticsInSilence();
 	public string PauseHapticsHint => Text.PauseHapticsInSilenceHint();
 	public string AutoLowPowerLabel => Text.AutoLowPower();
@@ -746,6 +755,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 	public string NotifyLinkLabel => Text.NotifyLinkSetting();
 	public string NotifyLinkHint => Text.NotifyLinkHint();
 	public string SpeakerGroupLabel => Text.GroupControllerSpeaker();
+	// The Haptics tab's card and the tab's name (Pause Haptics In Silence, Xbox Trigger Rumble).
+	public string HapticsGroupLabel => Text.CardHaptics();
 	public string SpeakerSendLabel => Text.SpeakerSendGameAudio();
 	public string SpeakerSendHint => Text.SpeakerSendGameAudioHint();
 	public string SpeakerVolumeLabel => Text.SpeakerVolume();

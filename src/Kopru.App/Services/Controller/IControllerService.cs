@@ -186,10 +186,8 @@ public interface IControllerService
 	Task StopBridgeAsync();
 	void ApplySettings(ControllerSettings settings);
 	void TestHaptics(HapticSide side);
-	// Rumble with the other games profile (level and feel).
+	// Rumble with the active profile's classic rumble (level and feel).
 	void TestRumble();
-	// The other games profile's fallback trigger effect.
-	void TestFallbackTrigger();
 	// An effect per trigger for a moment (a game's Custom Trigger), then the triggers go back to what they were.
 	void TestTriggers(byte[] right, byte[] left);
 	void TestTrigger(TriggerTestEffect effect);

@@ -56,6 +56,59 @@ public class GameReturnAppTests
 		Assert.False(back.IsGameRunning);
 	}
 
+	// Switch To Game Mode: always in the header (the app cannot know every game), the header's one way back to the game. It
+	// turns Mouse Mode off and hides the window; with a known game running it brings that game back. Beside Turn Off
+	// Controller, whole; out of the way only while Close Game asks whether to end the game.
+	[AvaloniaFact]
+	public void GameModeButton_IsAlwaysThere_AndGoesBackToTheGame()
+	{
+		// A known game runs (the fake starts with Cyberpunk 2077): Mouse Mode off, that game brought back.
+		var run = new Run();
+		run.Fake.StartBridgeAsync().GetAwaiter().GetResult();
+		GameReturn back = run.Vm.BackToGame;
+		var window = new MainWindow { DataContext = run.Vm, Width = 1100, Height = 700 };
+		window.Show();
+		FitCheck.Settle(window);
+		Button button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "GameModeButton");
+		Button powerOff = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PowerOffButton");
+		Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => b.Name == "BackToGame");
+		Assert.True(button.IsEffectivelyVisible);
+		Assert.Equal(Text.SwitchToGameMode(), back.SwitchGameModeText);
+		Assert.Contains("Cyberpunk 2077", back.SwitchGameModeTip);
+		Assert.True(FitCheck.Bounds(button, window).Right <= FitCheck.Bounds(powerOff, window).Left);
+		Assert.Empty(FitCheck.CutText(button));
+		run.Vm.Settings.SetDesktopMode(true, "tray menu");
+		button.Command!.Execute(null);
+		Assert.False(run.Vm.Settings.DesktopModeOn);
+		(string reason, int game) = Assert.Single(run.Returned);
+		Assert.Equal("game mode button", reason);
+		Assert.True(game > 0);
+
+		// No known game, Mouse Mode on or off: still there; the window hides, the window before comes back.
+		run.Fake.Watcher.Exit("Cyberpunk2077.exe");
+		run.Fake.Games.Tick();
+		FitCheck.Settle(window);
+		Assert.True(button.IsEffectivelyVisible);
+		Assert.Equal(Text.SwitchToGameModeTip(), back.SwitchGameModeTip);
+		button.Command!.Execute(null);
+		Assert.Equal(("game mode button", 0), run.Returned[1]);
+		run.Vm.Settings.SetDesktopMode(true, "tray menu");
+		FitCheck.Settle(window);
+		Assert.True(button.IsEffectivelyVisible);
+		button.Command!.Execute(null);
+		Assert.False(run.Vm.Settings.DesktopModeOn);
+		Assert.Equal(3, run.Returned.Count);
+
+		// The virtual controller off: Start Virtual Controller is the way to the games, no Switch To Game Mode beside it.
+		Assert.True(run.Vm.Overview.ShowsGameMode);
+		run.Fake.StopBridgeAsync().GetAwaiter().GetResult();
+		FitCheck.Settle(window);
+		Assert.True(run.Vm.Overview.ShowsPrimary);
+		Assert.False(run.Vm.Overview.ShowsGameMode);
+		Assert.False(button.IsEffectivelyVisible);
+		window.Close();
+	}
+
 	// PS + Options turning Mouse Mode off while the window PS brought up over the game is in front: back to the game, like the
 	// PS tap. Not from the Settings switch, nor when the window was not brought up over a game.
 	[AvaloniaFact]
@@ -141,7 +194,7 @@ public class GameReturnAppTests
 		Assert.Equal("Back To Game", Text.BackToGame(Language.English));
 	}
 
-	// "Back To Game" beside "Turn Off Controller" in the Overview's header, from the smallest to the largest window in both
+	// "Switch To Game Mode" (the header's way back to the game) beside "Turn Off Controller" in the Overview's header, from the smallest to the largest window in both
 	// languages: as tall as that button, on its left on the same line, whole, inside the page column, clear of the title and
 	// status line; the sidebar logo stays. Saves main-back-to-game-overview-{size}-{lang}.png to KOPRU_FIT_RENDER_DIR.
 	[AvaloniaFact]
@@ -165,7 +218,7 @@ public class GameReturnAppTests
 					string at = $"{code} {width}x{height} (scale {window.ContentScale:F2})";
 					Visual root = window.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "Root");
 					OverviewView view = window.GetVisualDescendants().OfType<OverviewView>().Single();
-					Button back = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BackToGame");
+					Button back = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "GameModeButton");
 					Button off = view.GetVisualDescendants().OfType<Button>().Single(b => b.Command == vm.Overview.PowerOffCommand);
 					Grid header = view.GetVisualDescendants().OfType<Grid>().First(g => g.Classes.Contains("pageHeader"));
 					Rect r = FitCheck.Bounds(back, root);

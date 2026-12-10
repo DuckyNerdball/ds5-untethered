@@ -9,7 +9,7 @@ using Kopru.Core.Localization;
 
 namespace Kopru.App.Tests;
 
-// For a visual review of the feel settings: Haptics And Triggers with the weapon effect (no shape row there), Light in Static
+// For a visual review of the feel settings: Light in Static
 // with a preset and with the custom colour (its colour disc pop-up closed and open), and a game's pop-up with classic
 // rumble's shape rows per effect, at 1152x700 and 1100x700, Turkish and English. Only with KOPRU_FEEL_RENDER_DIR set;
 // otherwise it does nothing.
@@ -39,13 +39,6 @@ public sealed class FeelSlidersRenderTests
 					(MainWindowViewModel vm, FakeControllerService _) = SettingsFitTests.FullCase(code);
 					var window = new MainWindow { DataContext = vm, Width = width, Height = height };
 					window.Show();
-
-					// Haptics And Triggers with an effect chosen: no shape row (the shape is set per game).
-					vm.Navigate(vm.OtherGames);
-					vm.OtherGames.Feel.FallbackIndex = 2;
-					Show(window, "FallbackRow");
-					Save(window, outDir, $"haptics-weapon-{size}-{code}.png");
-					vm.OtherGames.Feel.FallbackIndex = 0;
 
 					// Light, Static: a preset, then Custom with its pop-up closed and open.
 					vm.Navigate(vm.Light);

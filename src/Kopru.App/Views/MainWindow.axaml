@@ -164,11 +164,12 @@
           </Button>
         </Grid>
 
-        <!-- One row per page; the rows share the height between the logo and the controller (40 px rows centred in cells of up to 59 px) -->
+        <!-- One row per page; the rows share the height between the logo and the controller (40 px rows centred in cells of up to
+             about 69 px: the cap is 69 px times the number of pages, so it changes with them) -->
         <!-- The first row takes the height up to its cap; whatever is left stays empty above the controller card -->
         <Grid>
           <Grid.RowDefinitions>
-            <RowDefinition Height="1000*" MaxHeight="413" />
+            <RowDefinition Height="1000*" MaxHeight="344" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
           <ListBox Classes="plain" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}" ItemContainerTheme="{StaticResource NavItem}"

@@ -19,8 +19,8 @@ namespace Kopru.App.Views;
 // segments anywhere in the pop-up; the keyboard then stays on the switch.
 public partial class GamePanelView : UserControl
 {
-	// From this width Vibration shows its two cards side by side (and nothing scrolls); below it they stack and the
-	// segments scroll.
+	// From this width Triggers shows its two cards side by side (and nothing scrolls); below it they stack and the segments
+	// scroll. Vibration keeps its drawing and its rows side by side at every width.
 	public const double TwoColumnWidth = 640;
 	public const double ColumnGap = 12;
 	// The one-column segments (Game, Sound And Light) and the default profile's offer: this wide at most, from the left.
@@ -28,6 +28,7 @@ public partial class GamePanelView : UserControl
 
 	private GamePanelViewModel? _model;
 	private bool _heightQueued;
+	private bool _arranged;
 
 	public GamePanelView()
 	{
@@ -111,14 +112,14 @@ public partial class GamePanelView : UserControl
 		}
 	}
 
-	// Vibration and Triggers in two columns side by side or stacked; the Game segment and the default profile's offer up to
+	// Triggers in two columns side by side or stacked; the Game segment and the default profile's offer up to
 	// SingleColumnWidth wide; the picture's size; scrolling (and room for its bar) only where the columns stack.
 	private void Arrange(bool wide, double width)
 	{
-		if (IsTwoColumns != wide || VibrationColumns.ColumnDefinitions.Count + VibrationColumns.RowDefinitions.Count == 0)
+		if (IsTwoColumns != wide || !_arranged)
 		{
+			_arranged = true;
 			IsTwoColumns = wide;
-			Columns(VibrationColumns, VibrationRight, wide);
 			ArrangeTriggers();
 			PanelScroll.VerticalScrollBarVisibility = wide ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
 			SegmentHost.Margin = wide ? default : new Thickness(0, 0, NarrowScrollRoom, 0);
@@ -132,39 +133,64 @@ public partial class GamePanelView : UserControl
 		}
 	}
 
-	// Triggers' footer: with nothing for its left card (an unsupported game), Try takes the whole width instead of leaving
-	// a hole; otherwise it is the right card.
+	// Triggers: in the Trigger Rumble card the fallback effect takes the strength's place when the game's effects do not
+	// show, else (the profile editor) a row of its own under it.
 	private void ArrangeTriggers()
 	{
-		bool left = _model?.IsSupported ?? true;
-		Grid.SetColumn(TryCard, left ? 1 : 0);
-		Grid.SetColumnSpan(TryCard, left ? 1 : 2);
+		int row = _model?.ShowsGameEffects ?? true ? 1 : 0;
+		Grid.SetRow(RumbleFallbackLabel, row);
+		Grid.SetRow(RumbleFallbackControls, row);
 	}
 
 	// Room right of the segments for the scroll bar, where they stack and scroll.
 	public const double NarrowScrollRoom = 12;
 
-	// Two equal columns side by side, or the second under the first.
-	private static void Columns(Grid grid, Control second, bool wide)
+	// The Vibration card keeps the height of its tallest view (each shown for the measure only, with its "In Use" chip
+	// outside the profile editor, as any of them can be the one in use), so picking another view or a change of what is in
+	// use never moves the card's edge.
+	private void UpdateVibrationRoom(double hostWidth)
 	{
-		grid.ColumnDefinitions.Clear();
-		grid.RowDefinitions.Clear();
-		if (wide)
+		Control[] views = [PanelGameEffects, PanelRumbleAndAudio];
+		Dictionary<Control, bool> shown = views.ToDictionary(v => v, v => v.IsVisible);
+		bool withChip = _model?.IsProfileEditor != true;
+		double tallest = 0;
+		VibrationViewsHost.MinHeight = 0;
+		void Measure()
 		{
-			grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
-			grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
-			grid.ColumnSpacing = ColumnGap;
-			grid.RowSpacing = 0;
+			foreach (Layoutable part in VibrationCard.GetVisualDescendants().OfType<Layoutable>())
+			{
+				part.InvalidateMeasure();
+			}
+			VibrationCard.InvalidateMeasure();
+			// A little narrower than it will be: a line that only just fits when measured can wrap once arranged.
+			VibrationCard.Measure(new Size(Math.Max(0, hostWidth - 2), double.PositiveInfinity));
 		}
-		else
+		foreach (Control view in views)
 		{
-			grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-			grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-			grid.ColumnSpacing = 0;
-			grid.RowSpacing = 16;
+			foreach (Control other in views)
+			{
+				other.SetCurrentValue(IsVisibleProperty, other == view);
+			}
+			// The first measure of a view never shown builds its parts (the chip's template among them).
+			Measure();
+			List<Control> chips = withChip ? view.GetVisualDescendants().OfType<Control>().Where(c => c.Name == "PanelActiveChip").ToList() : [];
+			Dictionary<Control, bool> chipShown = chips.ToDictionary(c => c, c => c.IsVisible);
+			foreach (Control chip in chips)
+			{
+				chip.SetCurrentValue(IsVisibleProperty, true);
+			}
+			Measure();
+			tallest = Math.Max(tallest, VibrationViewsHost.DesiredSize.Height);
+			foreach (Control chip in chips)
+			{
+				chip.SetCurrentValue(IsVisibleProperty, chipShown[chip]);
+			}
 		}
-		Grid.SetColumn(second, wide ? 1 : 0);
-		Grid.SetRow(second, wide ? 0 : 1);
+		foreach (Control view in views)
+		{
+			view.SetCurrentValue(IsVisibleProperty, shown[view]);
+		}
+		VibrationViewsHost.MinHeight = Math.Ceiling(tallest);
 	}
 	private void QueueHeight()
 	{
@@ -200,6 +226,10 @@ public partial class GamePanelView : UserControl
 			if (segment == TriggersSegment)
 			{
 				UpdateCustomTriggerRoom(width);
+			}
+			if (segment == VibrationSegment)
+			{
+				UpdateVibrationRoom(width);
 			}
 			// Twice: the first measure of a segment never shown builds its parts (templates, list items), the second one
 			// measures them as they will be.

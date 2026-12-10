@@ -10,9 +10,10 @@ public sealed partial class SettingsViewModel
 	public const int GeneralTab = 0;
 	public const int ControllersTab = 1;
 	public const int AudioTab = 2;
-	public const int ShortcutsTab = 3;
-	public const int MouseTab = 4;
-	public const int NotificationsTab = 5;
+	public const int HapticsTab = 3;
+	public const int ShortcutsTab = 4;
+	public const int MouseTab = 5;
+	public const int NotificationsTab = 6;
 
 	private int _selectedTab = GeneralTab;
 
@@ -21,7 +22,7 @@ public sealed partial class SettingsViewModel
 	public IReadOnlyList<TabOption> Tabs { get; } =
 	[
 		new(() => Text.General()), new(() => Text.SettingsTabDevices()), new(() => Text.SettingsTabAudio()),
-		new(() => Text.SettingsTabShortcuts()), new(() => Text.DesktopModeSection()), new(() => Text.GroupNotifications()),
+		new(() => Text.CardHaptics()), new(() => Text.SettingsTabShortcuts()), new(() => Text.DesktopModeSection()), new(() => Text.GroupNotifications()),
 	];
 
 	// The shown tab; out of range values (-1: nothing selected) are ignored.
@@ -39,6 +40,7 @@ public sealed partial class SettingsViewModel
 			OnPropertyChanged(nameof(IsGeneralTab));
 			OnPropertyChanged(nameof(IsControllersTab));
 			OnPropertyChanged(nameof(IsAudioTab));
+			OnPropertyChanged(nameof(IsHapticsTab));
 			OnPropertyChanged(nameof(IsShortcutsTab));
 			OnPropertyChanged(nameof(IsMouseTab));
 			OnPropertyChanged(nameof(IsNotificationsTab));
@@ -48,6 +50,7 @@ public sealed partial class SettingsViewModel
 	public bool IsGeneralTab => SelectedTab == GeneralTab;
 	public bool IsControllersTab => SelectedTab == ControllersTab;
 	public bool IsAudioTab => SelectedTab == AudioTab;
+	public bool IsHapticsTab => SelectedTab == HapticsTab;
 	public bool IsShortcutsTab => SelectedTab == ShortcutsTab;
 	public bool IsMouseTab => SelectedTab == MouseTab;
 	public bool IsNotificationsTab => SelectedTab == NotificationsTab;

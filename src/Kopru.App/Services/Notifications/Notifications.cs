@@ -49,7 +49,6 @@ public enum AppPage
 {
 	Overview,
 	SupportedGames,
-	OtherGames,
 	// Settings on its General tab (power, running in the background) and on its Shortcuts tab.
 	SettingsGeneral,
 	SettingsShortcuts

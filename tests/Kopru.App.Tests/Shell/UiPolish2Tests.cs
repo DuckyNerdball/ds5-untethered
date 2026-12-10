@@ -25,7 +25,7 @@ namespace Kopru.App.Tests;
 public sealed class UiPolish2Tests
 {
 	private static readonly (double Width, double Height)[] Sizes = [(1152, 700), (1100, 700)];
-	private static readonly string[] SettingsTabs = ["general", "controllers", "audio", "shortcuts", "mouse", "notifications"];
+	private static readonly string[] SettingsTabs = ["general", "controllers", "audio", "haptics", "shortcuts", "mouse", "notifications"];
 
 	[AvaloniaFact]
 	public async Task EveryControl_HasOneOfTheHeightTokens_OnEveryPage()
@@ -176,19 +176,19 @@ public sealed class UiPolish2Tests
 			vm.SupportedGames.OpenGameCommand.Execute(vm.SupportedGames.Games.Single(g => g.Name == AuditRenderTests.MadeUpGame));
 			vm.SupportedGames.Panel.UseOwnSettingsCommand.Execute(null); vm.SupportedGames.Panel.SaveProfileNameCommand.Execute(null);
 			vm.SupportedGames.Panel.SelectedSegment = GamePanelViewModel.VibrationSegment;
+			vm.SupportedGames.Panel.ShowVibration(VibrationView.Rumble);
 			Settle(window);
 			GamePanelView panel = window.GetVisualDescendants().OfType<GamePanelView>().Single();
-			StackPanel audio = panel.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Name == "PanelAudio");
+			Grid audio = panel.GetVisualDescendants().OfType<Grid>().Single(s => s.Name == "PanelAudio");
 			Grid row = audio.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "PanelAudioRow");
 			ToggleSwitch toggle = row.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "PanelAudioSwitch");
 			TextBlock label = row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PanelAudioLabel");
 			TextBlock status = row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PanelAudioStatus");
 			Assert.Equal(Text.AudioHapticsLabel(), label.Text);
-			// A section title like the Light group beside it, then the row.
-			TextBlock title = Assert.Single(audio.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Classes.Contains("section"));
-			Assert.Equal(Text.AudioHapticsSection(), title.Text);
-			// The title first; after the drawing and its sentence the switch's row is the card's first row.
-			Assert.Equal([title, row], audio.Children.Where(c => c.IsVisible && (c == title || c is Grid)).Take(2));
+			// The picker above names the view (no section title in it); the switch's row is the first row of its rows column.
+			Assert.DoesNotContain(audio.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Classes.Contains("section"));
+			StackPanel rows = audio.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Name == "PanelAudioRows");
+			Assert.Same(row, rows.Children.OfType<Grid>().First(g => g.IsVisible));
 			// Off: the switch shows it, no status line.
 			Assert.False(toggle.IsChecked);
 			Assert.False(status.IsEffectivelyVisible);

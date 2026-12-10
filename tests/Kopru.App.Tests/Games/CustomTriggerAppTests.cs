@@ -13,8 +13,8 @@ using Kopru.Core.Protocol;
 namespace Kopru.App.Tests;
 
 // Custom Trigger in a game's pop-up: per profile and per trigger (L2 and R2 apart), Game's Effect by default, each effect's
-// sliders, Try playing both triggers, saved and loaded (older settings: Game's Effect); Haptics And Triggers keeps its
-// fallback effect as it was.
+// sliders, Try playing both triggers, saved and loaded (older settings: Game's Effect); the profile's fallback effect
+// stays as it was.
 public class CustomTriggerAppTests
 {
 	[AvaloniaFact]
@@ -84,19 +84,19 @@ public class CustomTriggerAppTests
 		panel.UseOwnSettingsCommand.Execute(null);
 		panel.SaveProfileNameCommand.Execute(null);
 		Assert.False(panel.Feel.IsLive);
-		Assert.False(panel.CanTryCustomTriggers);
-		panel.TryCustomTriggersCommand.Execute(null);
+		Assert.False(panel.CanTryTriggers);
+		panel.TryTriggersCommand.Execute(null);
 		Assert.Null(fake.TestedTriggers);
 
 		panel.Feel.RightTrigger.EffectIndex = 2;
-		Assert.True(panel.CanTryCustomTriggers);
+		Assert.True(panel.CanTryTriggers);
 		ProfileValues own = vm.Settings.Profiles.Find(panel.Feel.ProfileId)!.Values;
 		Assert.Equal(FallbackTrigger.Weapon, own.RightCustomTrigger.Effect);
 		Assert.Equal(CustomTrigger.Default, own.LeftCustomTrigger);
 		// The active (default) profile is untouched.
 		Assert.Equal(CustomTrigger.Default, vm.Settings.RightCustomTrigger);
 
-		panel.TryCustomTriggersCommand.Execute(null);
+		panel.TryTriggersCommand.Execute(null);
 		Assert.Equal(TriggerEffects.Weapon(2, 6, 4), fake.TestedTriggers!.Value.Right);
 		Assert.Equal(TriggerEffects.Off(), fake.TestedTriggers!.Value.Left);
 	}
@@ -134,10 +134,9 @@ public class CustomTriggerAppTests
 		Assert.Equal(TriggerEffects.Weapon(2, 6, 6), old.ToSettings().Game.TriggerEffect);
 	}
 
-	// The pop-up: one header row per trigger and only its effect's rows; Haptics And Triggers keeps its fallback rows and no
-	// Custom Trigger.
+	// The pop-up: one header row per trigger and only its effect's rows.
 	[AvaloniaFact]
-	public async Task PopUp_ShowsEachEffectsRows_TheGeneralPageKeepsTheFallback()
+	public async Task PopUp_ShowsEachEffectsRows()
 	{
 		(MainWindowViewModel vm, MainWindow window) = await GamePanelTests.OpenPanel("supported", "en", 1100, 700);
 		GamePanelViewModel panel = vm.SupportedGames.Panel;
@@ -182,23 +181,5 @@ public class CustomTriggerAppTests
 		Assert.True(RectOf("PanelCustomTrigger").Bottom - RectOf("PanelRightTriggerBlock").Bottom < 16, "the tallest state fills the kept room");
 		Assert.True(view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TryCustomTriggerButton").IsEffectivelyEnabled);
 		window.Close();
-
-		var main = new MainWindowViewModel(new FakeControllerService(animate: false), new AppEnvironment(new MemorySettingsStore(new AppSettings { GameListCheckedAt = DateTimeOffset.Now, Language = "en" })));
-		var page = new MainWindow { DataContext = main, Width = 1100, Height = 700 };
-		page.Show();
-		try
-		{
-			main.Navigate(main.OtherGames);
-			main.OtherGames.SelectedTab = OtherGamesViewModel.RumbleTab;
-			FitCheck.Settle(page);
-			OtherGamesView haptics = page.GetVisualDescendants().OfType<OtherGamesView>().Single();
-			Assert.Contains(haptics.GetVisualDescendants().OfType<Control>(), c => c.Name == "FallbackPicker" && c.IsEffectivelyVisible);
-			Assert.Contains(haptics.GetVisualDescendants().OfType<Control>(), c => c.Name == "FallbackStrengthSlider");
-			Assert.DoesNotContain(haptics.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Text.CustomTriggerSection());
-		}
-		finally
-		{
-			page.Close();
-		}
 	}
 }

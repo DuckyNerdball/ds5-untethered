@@ -19,21 +19,6 @@ public static partial class Text
 
 	public static string QuickMicrophone(Language? l = null) => T(l, "Quick.Microphone");
 
-	public static string StepLight(Language? l = null) => T(l, "Step.Light");
-
-	public static string StepNormal(Language? l = null) => T(l, "Step.Normal");
-
-	public static string StepStrong(Language? l = null) => T(l, "Step.Strong");
-
-	public static string StepOff(Language? l = null) => T(l, "Step.Off");
-
-	public static string StepLow(Language? l = null) => T(l, "Step.Low");
-
-	public static string StepHigh(Language? l = null) => T(l, "Step.High");
-
-	// A value between the steps.
-	public static string QuickCustom(double percent, Language? l = null) => T(l, "Quick.Custom", A("percent", percent, "F0"));
-
 	public static string AdvancedSettings(Language? l = null) => T(l, "Advanced.Settings");
 
 	public static string AppliedWhenConnected(Language? l = null) => T(l, "Applied.WhenConnected");

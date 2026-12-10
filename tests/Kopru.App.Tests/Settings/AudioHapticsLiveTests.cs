@@ -142,12 +142,13 @@ public sealed class AudioHapticsLivePanelTests
 		panel.AudioHaptics.On = true;
 		fake.AudioHapticsStatus = new AudioHapticsStatus(AudioHapticsStatusKind.Unavailable, "Cyberpunk 2077");
 		panel.SelectedSegment = GamePanelViewModel.VibrationSegment;
+		panel.ShowVibration(VibrationView.Rumble);
 		FitCheck.Settle(window);
 
 		ToggleSwitch toggle = window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "PanelAudioSwitch");
 		Assert.True(toggle.IsEffectivelyEnabled);
 		Assert.True(toggle.IsChecked);
-		Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Text.AudioHapticsRumbleNote() && t.IsEffectivelyVisible);
+		Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Text.AudioHapticsMutedNote() && t.IsEffectivelyVisible);
 
 		toggle.IsChecked = false;
 		Assert.False(vm.Settings.AudioHapticsOn);
@@ -194,7 +195,7 @@ public sealed class AudioHapticsLivePanelTests
 	[Fact]
 	public void RumbleNote_InBothLanguages()
 	{
-		Assert.Equal("Oyunun kendi titreşimi bu ayardan etkilenmez; soldan ayarlanır.", Text.AudioHapticsRumbleNote(Language.Turkish));
-		Assert.Equal("The game's own rumble still comes through; it is set on the left.", Text.AudioHapticsRumbleNote(Language.English));
+		Assert.Equal("Oyunun titreşimi sürer. Klasik Titreşim’den ayarla.", Text.AudioHapticsRumbleNote(Language.Turkish));
+		Assert.Equal("The game's own rumble still plays; adjust it under Classic Rumble.", Text.AudioHapticsRumbleNote(Language.English));
 	}
 }

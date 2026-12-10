@@ -62,6 +62,7 @@ public sealed class OverviewCloseGameTests
 		Assert.False(back.ShowsCloseGame);
 		// Turn Off Controller steps aside while the question is shown.
 		Assert.False(vm.Overview.ShowsPowerOff);
+		Assert.False(back.ShowsGameMode);
 		Assert.Single(fake.Watcher.Source.CloseRequests);
 		Assert.Empty(fake.Watcher.Source.Ended);
 

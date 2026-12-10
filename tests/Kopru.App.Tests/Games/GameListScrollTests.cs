@@ -126,20 +126,20 @@ public sealed class GameListScrollTests(ITestOutputHelper output)
 			{
 				// "Installed" lists the catalog games found here (few in this made-up list); "Desteklenmeyen" has the same lines
 				// around the rows (the hint above, the line under them) and many games.
-				foreach (string page in new[] { "supported-all", "unsupported", "other" })
+				foreach (string page in new[] { "supported-all", "unsupported" })
 				{
 					MainWindowViewModel vm = Open(installedOnly: page == "supported-installed", unsupported: page == "unsupported");
 					await vm.SupportedGames.ScanTask;
 					var window = new MainWindow { DataContext = vm, Width = width, Height = height };
 					window.Show();
-					vm.SelectedNav = vm.NavItems.Single(n => n.Page == (page == "other" ? (PageViewModel)vm.OtherGames : vm.SupportedGames));
+					vm.SelectedNav = vm.NavItems.Single(n => n.Page == vm.SupportedGames);
 					Settle();
 					window.UpdateLayout();
 
 					int rows = VisibleRows(window);
 					report.Add($"{width}x{height} {page}: {rows} rows");
 					output.WriteLine(report[^1]);
-					int min = page switch { "supported-all" => minAll, "unsupported" => minInstalled, _ => 0 };
+					int min = page == "supported-all" ? minAll : minInstalled;
 					Assert.True(rows >= min, $"{report[^1]}, at least {min} expected");
 
 					using var frame = window.CaptureRenderedFrame();

@@ -14,6 +14,10 @@ namespace Kopru.App.ViewModels;
 //   while the page is shown), with small ticks under seconds that lost reports or paused, and the input rate in one muted line.
 // - Signals: the last 10 seconds of the triggers, the haptic motors and (while it is live) the microphone as small scrolling
 //   traces, sampled every SignalInterval into rings by a timer that runs only while this view is shown on a shown page.
+// Motion (IsAnimating): only while the page is shown, the window is in front (never while a game is) and Windows'
+// animation effects are on, the chart slides between samples and the numbers and gauge move to new values (the Signals
+// traces step with their 33 ms samples as before; their numbers are told about 10 times a second); the sampling itself is
+// the same either way.
 public sealed partial class LivePanelViewModel : ViewModelBase
 {
 	public const int HistoryLength = LinkHistory.Seconds;
@@ -27,7 +31,13 @@ public sealed partial class LivePanelViewModel : ViewModelBase
 	private readonly Func<bool> _micLive;
 	private DispatcherTimer? _signalTimer;
 	private bool _shown;
+	private bool _inFront;
+	private bool _motionAllowed = true;
 	private int _flatSamples;
+	private IReadOnlyList<LinkSecondPoint>? _lastSeconds;
+	// The lane numbers are told every TextEvery samples (about 10 times a second), so they do not flicker.
+	private const int TextEvery = 3;
+	private int _sinceText;
 
 	public LivePanelViewModel(IControllerService service, Func<bool>? micLive = null)
 	{
@@ -70,6 +80,19 @@ public sealed partial class LivePanelViewModel : ViewModelBase
 
 	// The headline: the typical delay ("1,2 ms"); a dash while there is no reading yet.
 	public string DelayValue => _service.Latency is { } r ? Text.DelayMs(r.LinkP50Ms) : "—";
+
+	// The same as numbers for the headline and rate that count to a new value (NaN: no reading), and how a number between
+	// two readings reads.
+	public double DelayNumber => _service.Latency is { } r ? r.LinkP50Ms : double.NaN;
+	public Func<double, string> DelayFormat { get; } = v => double.IsFinite(v) ? Text.DelayMs(v) : "—";
+	public double RateNumber => _service.InputRateHz;
+	public Func<double, string> RateFormat { get; } = v => Text.InputRate(Math.Round(v));
+
+	// Whether the live card moves (see Motion above).
+	public bool IsAnimating => _shown && _inFront && _motionAllowed && IsLive;
+
+	// Samples the chart has received since the app started (each new one slides in from the right).
+	public long HistoryHead { get; private set; }
 
 	// Input rate now, one muted line under the chart ("718 rapor/sn").
 	public string RateValue => Text.InputRate(Math.Round(_service.InputRateHz));
@@ -136,6 +159,19 @@ public sealed partial class LivePanelViewModel : ViewModelBase
 			Sample();
 		}
 		UpdateSignalTimer();
+		OnPropertyChanged(nameof(IsAnimating));
+	}
+
+	// The window became the foreground window or left it (set by the main window; false while a game or another app is in
+	// front, hidden or minimised). Windows' animation setting is read again here.
+	public void SetInFront(bool inFront)
+	{
+		_inFront = inFront;
+		if (inFront)
+		{
+			_motionAllowed = SystemMotion.Allowed();
+		}
+		OnPropertyChanged(nameof(IsAnimating));
 	}
 
 	// Called on every state change: the headline follows the reading; the history is cleared when the bridge stops.
@@ -145,9 +181,12 @@ public sealed partial class LivePanelViewModel : ViewModelBase
 		{
 			Publish([]);
 		}
+		OnPropertyChanged(nameof(DelayNumber));
 		OnPropertyChanged(nameof(DelayValue));
+		OnPropertyChanged(nameof(RateNumber));
 		OnPropertyChanged(nameof(RateValue));
 		OnPropertyChanged(nameof(HasRate));
+		OnPropertyChanged(nameof(IsAnimating));
 		HasMic = IsLive && _micLive() && _service is IMicLevelSource;
 		UpdateSignalTimer();
 	}
@@ -176,12 +215,18 @@ public sealed partial class LivePanelViewModel : ViewModelBase
 		if (_flatSamples < SignalSamples)
 		{
 			SignalRevision++;
-			foreach (string p in new[] { nameof(L2Text), nameof(R2Text), nameof(HapticsLeftText), nameof(HapticsRightText), nameof(MicText) })
+			if (++_sinceText >= TextEvery || _flatSamples == 1)
 			{
-				OnPropertyChanged(p);
+				_sinceText = 0;
+				foreach (string p in LaneTexts)
+				{
+					OnPropertyChanged(p);
+				}
 			}
 		}
 	}
+
+	private static readonly string[] LaneTexts = [nameof(L2Text), nameof(R2Text), nameof(HapticsLeftText), nameof(HapticsRightText), nameof(MicText)];
 
 	private static bool Same(SignalRing ring, double value) => ring.Latest == (float)Math.Clamp(value, 0, 1);
 
@@ -209,12 +254,18 @@ public sealed partial class LivePanelViewModel : ViewModelBase
 
 	private void Publish(IReadOnlyList<LinkSecondPoint> seconds)
 	{
+		// A new snapshot from the bridge is one new second (or more, when the history grew by more).
+		if (seconds.Count > 0 && !ReferenceEquals(seconds, _lastSeconds))
+		{
+			HistoryHead += Math.Max(1, seconds.Count - (_lastSeconds?.Count ?? 0));
+		}
+		_lastSeconds = seconds;
 		WorstHistory = [.. seconds.Select(s => s.WorstMs)];
 		TypicalHistory = [.. seconds.Select(s => s.TypicalMs)];
 		TroubleMarks = [.. seconds.Select(s => s.HasTrouble)];
 		ChartTop = ChartTopFor([.. WorstHistory, .. TypicalHistory], _service.IsWired);
-		foreach (string p in new[] { nameof(WorstHistory), nameof(TypicalHistory), nameof(TroubleMarks), nameof(ChartTop), nameof(ChartTopText), nameof(ShownLimitMs),
-			nameof(RateValue), nameof(HasRate), nameof(DelayValue), nameof(DelayCaption) })
+		foreach (string p in new[] { nameof(HistoryHead), nameof(WorstHistory), nameof(TypicalHistory), nameof(TroubleMarks), nameof(ChartTop), nameof(ChartTopText), nameof(ShownLimitMs),
+			nameof(RateNumber), nameof(RateValue), nameof(HasRate), nameof(DelayNumber), nameof(DelayValue), nameof(DelayCaption) })
 		{
 			OnPropertyChanged(p);
 		}

@@ -147,10 +147,12 @@
     <Style Selector="ListBox#SettingsTabs ListBoxItem">
       <Setter Property="Height" Value="NaN" />
       <Setter Property="MinHeight" Value="{StaticResource SegmentItemHeight}" />
-      <Setter Property="Padding" Value="6,2" />
+      <!-- 1 above and below: a two-line name (seven tabs) still leaves every tab its room -->
+      <Setter Property="Padding" Value="6,1" />
     </Style>
   </UserControl.Styles>
-  <ScrollViewer Classes="page">
+  <Panel>
+  <ScrollViewer Classes="page" Name="PageScroll">
     <StackPanel Spacing="{StaticResource GapLarge}" Classes="page">
       <TextBlock Classes="h1" Text="{Binding Title}" />
 
@@ -528,6 +530,40 @@
           </DockPanel>
         </c:SettingsLayout>
 
+        <!-- Haptics (app-wide): Pause Haptics In Silence (no haptics are sent while the game is silent) and Xbox Trigger Rumble
+             (experimental) -->
+        <c:SettingsLayout IsVisible="{Binding IsHapticsTab}">
+          <DockPanel Classes="card">
+            <TextBlock Classes="section" Text="{Binding HapticsGroupLabel}" />
+            <Border Classes="panel" Padding="20,0" Name="HapticsPanel">
+              <StackPanel>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Name="PauseHapticsRow" ToolTip.Tip="{Binding PauseHapticsHint}">
+                  <StackPanel Classes="text">
+                    <TextBlock Classes="label" Text="{Binding PauseHapticsLabel}" />
+                    <TextBlock Classes="body" Text="{Binding PauseHapticsShort, Converter={x:Static v:KeepLastWords.Instance}}" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" Name="PauseHapticsSwitch" IsChecked="{Binding Settings.PauseHapticsInSilence}" OnContent="{x:Null}" OffContent="{x:Null}"
+                                AutomationProperties.Name="{Binding PauseHapticsLabel}" AutomationProperties.HelpText="{Binding PauseHapticsHint}" />
+                </Grid>
+                <!-- Xbox Trigger Rumble (experimental, app-wide; the Games page's Xbox view has a switch for the same setting): the
+                     title with the muted Experimental tag; how it feels is each profile's Trigger Rumble (a game's pop-up) -->
+                <Border Classes="divider" />
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Name="XboxTriggerRumbleRow" ToolTip.Tip="{Binding XboxTriggerRumbleHint}">
+                  <StackPanel Classes="text">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="label" Name="XboxTriggerRumbleTitle" Text="{Binding XboxTriggerRumbleTitle}" />
+                      <TextBlock Classes="caption" Name="XboxTriggerRumbleTag" Text="{Binding ExperimentalTag}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Classes="body" Name="XboxTriggerRumbleLine" Text="{Binding XboxTriggerRumbleShort, Converter={x:Static v:KeepLastWords.Instance}}" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" Name="XboxTriggerRumbleSwitch" IsChecked="{Binding Settings.XboxTriggerRumbleOn}" OnContent="{x:Null}" OffContent="{x:Null}"
+                                AutomationProperties.Name="{Binding XboxTriggerRumbleLabel}" AutomationProperties.HelpText="{Binding XboxTriggerRumbleHint}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </DockPanel>
+        </c:SettingsLayout>
+
         <!-- Shortcuts: the switches, the button combinations beside them -->
         <c:SettingsLayout IsVisible="{Binding IsShortcutsTab}">
           <v:ShortcutsPanel DataContext="{Binding Settings.ShortcutsPanel}" />
@@ -662,4 +698,13 @@
       </Panel>
     </StackPanel>
   </ScrollViewer>
+  <!-- The profile editor (Settings > Profiles, a row's "Edit Settings") as a pop-up over the page: Esc, Close or a click on
+       the backdrop closes it -->
+  <Panel Name="ProfileEditorLayer" IsVisible="{Binding Settings.ProfilesPanel.Editor.IsOpen}">
+    <Border Name="ProfileEditorBackdrop" Classes="dialogBackdrop" />
+    <Border Name="ProfileEditorDialog" Classes="dialog">
+      <v:GamePanelView Name="ProfileEditor" DataContext="{Binding Settings.ProfilesPanel.Editor}" />
+    </Border>
+  </Panel>
+  </Panel>
 </UserControl>

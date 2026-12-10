@@ -64,6 +64,7 @@
                         </StackPanel>
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="{Binding EditSettingsText}" Command="{Binding EditSettingsCommand}" />
                             <MenuItem Header="{Binding RenameText}" Command="{Binding BeginRenameCommand}" IsEnabled="{Binding CanEdit}" />
                             <MenuItem Header="{Binding DuplicateText}" Command="{Binding DuplicateCommand}" />
                             <MenuItem Header="{Binding ExportText}" Command="{Binding ExportCommand}" />

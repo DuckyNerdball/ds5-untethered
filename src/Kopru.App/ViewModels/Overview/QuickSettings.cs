@@ -8,7 +8,7 @@ using Kopru.Core.Virtual;
 namespace Kopru.App.ViewModels;
 
 // The Overview's quick settings card: Low Power, Mouse Mode, controller shortcuts, speaker and microphone, the default
-// controller type, three-step haptics / trigger / light choices and the profile.
+// controller type, the haptics, trigger strength and light sliders and the profile.
 // Every row edits the same settings the detailed pages edit. While Low Power is on the rows it overrides are disabled
 // but keep showing the user's own values.
 public sealed partial class QuickSettingsViewModel : ViewModelBase
@@ -32,19 +32,16 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 					OnPropertyChanged(nameof(MicTip));
 					break;
 				case nameof(SettingsState.GameHapticsLevel):
-					OnPropertyChanged(nameof(HapticsIndex));
-					OnPropertyChanged(nameof(HapticsCustom));
-					OnPropertyChanged(nameof(HasHapticsCustom));
+					OnPropertyChanged(nameof(HapticsLevel));
+					OnPropertyChanged(nameof(HapticsText));
 					break;
 				case nameof(SettingsState.TriggerStrength):
-					OnPropertyChanged(nameof(TriggerIndex));
-					OnPropertyChanged(nameof(TriggerCustom));
-					OnPropertyChanged(nameof(HasTriggerCustom));
+					OnPropertyChanged(nameof(TriggerLevel));
+					OnPropertyChanged(nameof(TriggerText));
 					break;
 				case nameof(SettingsState.Brightness):
-					OnPropertyChanged(nameof(LightIndex));
-					OnPropertyChanged(nameof(LightCustom));
-					OnPropertyChanged(nameof(HasLightCustom));
+					OnPropertyChanged(nameof(LightLevel));
+					OnPropertyChanged(nameof(LightText));
 					break;
 				case nameof(SettingsState.SpeakerEnabled):
 				case nameof(SettingsState.CurrentPadType):
@@ -94,11 +91,6 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 	public string AdvancedText => Text.AdvancedSettings();
 	public string DisconnectedNote => Text.AppliedWhenConnected();
 
-	// Step names: the same lists for good (only the names follow the language), so neither a re-read of the bindings (every
-	// StateChanged refreshes the Overview) nor a language switch resets the selection.
-	public IReadOnlyList<LabelledChoice> StrengthSteps { get; } = [new(() => Text.StepLight()), new(() => Text.StepNormal()), new(() => Text.StepStrong())];
-	public IReadOnlyList<LabelledChoice> LightSteps { get; } = [new(() => Text.StepOff()), new(() => Text.StepLow()), new(() => Text.StepHigh())];
-
 	// Without a controller the card stays usable; the values go to it when it connects.
 	public bool ShowsDisconnectedNote => !_service.IsConnected;
 
@@ -111,31 +103,30 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 	// The rows Low Power overrides (haptics, triggers, light, speaker, microphone).
 	public bool CanEditOverridden => !Settings.LowPowerOn;
 
-	// The step of each value, or -1 between the steps (then a muted "Custom · 130%" shows instead of a selection).
-	public int HapticsIndex
+	// Haptics, trigger strength and light: percentage sliders over the same values the game panel's and the Light page's
+	// sliders edit (haptics 0-300 %, triggers 0-100 %, light 0-100 % with 0 as off, in their steps), the value beside them
+	// ("%150"). Changed elsewhere (the game panel, the Light page, a profile switch, a controller shortcut), the slider follows.
+	public double HapticsLevel
 	{
-		get => QuickSteps.IndexOf(QuickSteps.Haptics, Settings.GameHapticsLevel);
-		set => Pick(QuickSteps.Haptics, value, v => Settings.GameHapticsLevel = v);
+		get => Settings.GameHapticsLevel;
+		set => Settings.GameHapticsLevel = value;
 	}
 
-	public int TriggerIndex
+	public double TriggerLevel
 	{
-		get => QuickSteps.IndexOf(QuickSteps.Trigger, Settings.TriggerStrength);
-		set => Pick(QuickSteps.Trigger, value, v => Settings.TriggerStrength = v);
+		get => Settings.TriggerStrength;
+		set => Settings.TriggerStrength = value;
 	}
 
-	public int LightIndex
+	public double LightLevel
 	{
-		get => QuickSteps.IndexOf(QuickSteps.Light, Settings.Brightness);
-		set => Pick(QuickSteps.Light, value, v => Settings.Brightness = v);
+		get => Settings.Brightness;
+		set => Settings.Brightness = value;
 	}
 
-	public string HapticsCustom => HasHapticsCustom ? Text.QuickCustom(Math.Round(Settings.GameHapticsLevel)) : string.Empty;
-	public bool HasHapticsCustom => HapticsIndex < 0;
-	public string TriggerCustom => HasTriggerCustom ? Text.QuickCustom(Math.Round(Settings.TriggerStrength)) : string.Empty;
-	public bool HasTriggerCustom => TriggerIndex < 0;
-	public string LightCustom => HasLightCustom ? Text.QuickCustom(Math.Round(Settings.Brightness)) : string.Empty;
-	public bool HasLightCustom => LightIndex < 0;
+	public string HapticsText => Settings.GameHapticsText;
+	public string TriggerText => Settings.TriggerStrengthText;
+	public string LightText => Settings.BrightnessText;
 
 	// The Speaker tile: the one speaker switch (SpeakerEnabled). It can play only with the DualSense type and outside Low
 	// Power; otherwise the tile is off and disabled with the reason as its state word, and the saved switch stays as set.
@@ -277,15 +268,6 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 			{
 				OnPropertyChanged(p);
 			}
-		}
-	}
-
-	// A cleared selection (-1, e.g. while the segments are rebuilt) leaves the value alone.
-	private static void Pick(IReadOnlyList<double> steps, int index, Action<double> set)
-	{
-		if (index >= 0 && index < steps.Count)
-		{
-			set(steps[index]);
 		}
 	}
 }

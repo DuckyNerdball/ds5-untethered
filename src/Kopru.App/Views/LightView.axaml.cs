@@ -14,7 +14,8 @@ namespace Kopru.App.Views;
 // Ticks the light preview about 30 times a second while the page is shown in a shown window (the view model skips static
 // modes; MainWindowViewModel.IsWindowShown says whether the window is on screen), and opens the custom colour's pop-up (the
 // colour disc and the hex code) when the Custom swatch is clicked, also while it is already chosen, or Enter or Space is
-// pressed on it.
+// pressed on it. The controller colour tile in the preview's corner and a click on the drawing open the controller colour
+// picker.
 public partial class LightView : UserControl
 {
 	private readonly DispatcherTimer _preview = new() { Interval = TimeSpan.FromSeconds(1.0 / 30) };
@@ -36,6 +37,17 @@ public partial class LightView : UserControl
 				OpenCustomColour(item);
 			}
 		};
+		// The controller colour: a click on the drawing opens the picker too (the tile in its corner is the keyboard's way);
+		// the keyboard goes back to the tile when the picker closes.
+		LightArt.Tapped += (_, e) =>
+		{
+			if (DataContext is LightViewModel { Look.IsAvailable: true } vm)
+			{
+				vm.Look.OpenCommand.Execute(null);
+				e.Handled = true;
+			}
+		};
+		LightLookPicker.ReturnFocus = () => LightLookCard.Button;
 		ColourSwatches.KeyDown += (_, e) =>
 		{
 			if (e.Key is Key.Enter or Key.Space && DataContext is LightViewModel { IsCustomSelected: true })

@@ -28,11 +28,7 @@ public static partial class Text
 
 	public static string XboxTriggerGamesHint(Language? l = null) => T(l, "Xbox.TriggerGamesHint");
 
-	// The experimental switch (Settings > Controllers, the Triggers card): off by default; on, the game's trigger rumble
-	// plays on the DualSense triggers with the Xbox Series type and Automatic gives Xbox trigger rumble games Xbox Series. The card's title with a muted Experimental tag beside it; the full name (with the tag) is the
-	// switch's accessible name.
-	public static string TriggersGroup(Language? l = null) => T(l, "Triggers.Group");
-
+	// The muted Experimental tag beside the Xbox Trigger Rumble switch's title (Settings > Haptics, the Games page's Xbox view).
 	public static string ExperimentalTag(Language? l = null) => T(l, "Experimental.Tag");
 
 	public static string XboxTriggerRumbleTitle(Language? l = null) => T(l, "Xbox.TriggerRumbleTitle");

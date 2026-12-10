@@ -11,7 +11,10 @@ namespace Kopru.App.ViewModels;
 // Hide or Remove, its controller type and profile, and its feel. "Settings For This Game" gives the game a profile of its own
 // (named after it, made once) and shows that profile's settings here; "Back To Default" puts it back on the default profile.
 // One instance per page: it shows the game in Game (null: closed). Its settings are in three segments (Game,
-// Vibration, Triggers); the one shown is kept while the app runs (opening another game keeps it), not saved.
+// Vibration, Triggers); the one shown is kept while the app runs (opening another game keeps it), not saved. Vibration
+// shows one of its views at a time (GamePanel.Vibration.cs).
+// The same view model also edits one profile without a game (Settings > Profiles, "Edit Settings": EditProfile): only the
+// Vibration and Triggers segments, every row shown, titled with the profile's name.
 // Closing the running game, in two steps (GameModeController checks the key and that a close was asked before ending).
 public interface IGameCloser
 {
@@ -51,28 +54,36 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 		_closer = closer;
 		_delay = delay ?? Task.Delay;
 		Feel = new ProfileFeelViewModel(settings, () => ProfileId);
-		Feel.LeftTrigger.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanTryCustomTriggers));
+		Feel.LeftTrigger.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanTryTriggers));
 		Feel.PropertyChanged += (_, e) =>
 		{
 			if (e.PropertyName is nameof(ProfileFeelViewModel.ShowsTriggerRumble) or "" or null)
 			{
 				OnPropertyChanged(nameof(HasGameTriggerSettings));
+				OnPropertyChanged(nameof(ShowsTriggersFooter));
+				OnPropertyChanged(nameof(ShowsFallbackCard));
+			}
+			if (e.PropertyName is nameof(ProfileFeelViewModel.HasFallback) or "" or null)
+			{
+				OnPropertyChanged(nameof(CanTryTriggers));
 			}
 			if (e.PropertyName is nameof(ProfileFeelViewModel.LightFromGame) or "" or null)
 			{
 				OnPropertyChanged(nameof(LightChipText));
 			}
 		};
-		Feel.RightTrigger.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanTryCustomTriggers));
+		Feel.RightTrigger.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanTryTriggers));
 		AudioHaptics = new ProfileAudioHapticsViewModel(settings, () => ProfileId);
 		AudioHaptics.PropertyChanged += (_, e) =>
 		{
 			if (e.PropertyName is nameof(IAudioHapticsSettings.On) or nameof(IAudioHapticsSettings.Available) or "" or null)
 			{
 				OnPropertyChanged(nameof(AudioGateOn));
+				RefreshActiveVibration();
 			}
 		};
 		settings.ProfilesChanged += () => RunOnUi(RefreshProfile);
+		RefreshVibrationViews(reset: true);
 	}
 
 	// The game shown (null: the panel is closed).
@@ -102,7 +113,38 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 		{
 			_watchedPadType.PropertyChanged += OnWatchedPadTypeChanged;
 		}
+		// Another game: the Vibration segment opens on what is in effect for it.
+		_selectedVibrationView = null;
 		RefreshProfile();
+	}
+
+	// The profile edited without a game (Settings > Profiles, "Edit Settings"); null: the panel shows a game (or is closed).
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsProfileEditor))]
+	private string? _editedProfileId;
+
+	partial void OnEditedProfileIdChanged(string? value)
+	{
+		if (value != null && SelectedSegment == GameSegment)
+		{
+			SelectedSegment = VibrationSegment;
+		}
+		_selectedVibrationView = null;
+		RefreshProfile();
+	}
+
+	// The profile editor: the Vibration and Triggers segments of one profile, no game, no Play, no scope.
+	public bool IsProfileEditor => EditedProfileId != null;
+
+	// Opens the panel as the editor of that profile (a game shown before is closed).
+	public void EditProfile(string profileId)
+	{
+		if (_settings.Profiles.Find(profileId) == null)
+		{
+			return;
+		}
+		Game = null;
+		EditedProfileId = profileId;
 	}
 
 	private void OnWatchedGameChanged(object? sender, PropertyChangedEventArgs e)
@@ -117,6 +159,8 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 			OnPropertyChanged(nameof(IsGameRunning));
 			OnPropertyChanged(nameof(ShowsCloseGame));
 			OnPropertyChanged(nameof(StateText));
+			OnPropertyChanged(nameof(HeaderStateText));
+			OnPropertyChanged(nameof(IsStateOn));
 			OnPropertyChanged(nameof(ApplyStateText));
 		}
 	}
@@ -128,9 +172,18 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 		{
 			OnPropertyChanged(nameof(SeenPadName));
 		}
+		if (e.PropertyName is nameof(GamePadTypePicker.GetsDualSense) or "" or null)
+		{
+			OnPropertyChanged(nameof(ShowsGameEffects));
+			OnPropertyChanged(nameof(ShowsFallback));
+			OnPropertyChanged(nameof(HasGameTriggerSettings));
+			OnPropertyChanged(nameof(ShowsTriggersFooter));
+			OnPropertyChanged(nameof(ShowsFallbackCard));
+			RefreshVibrationViews(reset: false);
+		}
 	}
 
-	public bool IsOpen => Game != null;
+	public bool IsOpen => Game != null || IsProfileEditor;
 
 	// The segments, by what they set: the game (start file, type, profile, the game's light), vibration (the game's haptics,
 	// classic rumble, sound to haptics), triggers (the game's trigger strength, trigger rumble, Custom Trigger).
@@ -167,8 +220,14 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 	public bool IsVibrationSegment => SelectedSegment == VibrationSegment;
 	public bool IsTriggersSegment => SelectedSegment == TriggersSegment;
 
-	// The next (step 1) or previous (step -1) segment, wrapping around (Ctrl+Tab, Ctrl+Shift+Tab).
-	public void StepSegment(int step) => SelectedSegment = ((SelectedSegment + step) % Tabs.Count + Tabs.Count) % Tabs.Count;
+	// The next (step 1) or previous (step -1) segment, wrapping around (Ctrl+Tab, Ctrl+Shift+Tab); the profile editor has no
+	// Game segment.
+	public void StepSegment(int step)
+	{
+		int first = IsProfileEditor ? VibrationSegment : GameSegment;
+		int count = Tabs.Count - first;
+		SelectedSegment = first + ((SelectedSegment - first + step) % count + count) % count;
+	}
 
 	// The file "Oyna" starts, chosen by the user (wins over the way the app finds itself): choose, change, remove.
 	public bool HasStartFile => Game != null && _settings.StartFileFor(Game.Key) != null;
@@ -235,6 +294,12 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 	// The header's state chip and the chain's apply state switch between set (the game is not running) and applied now.
 	public bool IsGameRunning => Game?.IsRunning == true;
 	public string StateText => IsGameRunning ? Text.GameStateRunning() : Text.GameStateNotRunning();
+	// The header: the game's name, or the edited profile's; the state chip shows the game's state, or "Active" on the
+	// edited profile while it is the active one (its changes apply now).
+	public string TitleText => IsProfileEditor ? ProfileDisplayName : Game?.Name ?? string.Empty;
+	public string HeaderStateText => IsProfileEditor ? Text.ProfileActive() : StateText;
+	public bool ShowsStateChip => !IsProfileEditor || Feel.IsLive;
+	public bool IsStateOn => IsProfileEditor ? Feel.IsLive : IsGameRunning;
 	public string ApplyStateText => IsGameRunning ? Text.GameAppliedNow() : Text.GameAppliesOnStart();
 	public string ChainTitle => Text.GamePanelChainTitle();
 	public string NodeGameText => Text.RowGame();
@@ -245,11 +310,11 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 	// The chain's middle node: the controller type the game gets (follows the picker's selected or automatic type).
 	public string SeenPadName => Game?.PadType is { } picker ? SettingsState.PadTypeName(picker.Selected?.Type ?? picker.AutomaticType) : string.Empty;
 	// The controller node's profile chip: the edited profile's display name.
-	public string ProfileDisplayName => Game == null ? string.Empty : SettingsState.DisplayName(_settings.Profiles.Find(ProfileId) ?? _settings.Profiles.Default);
+	public string ProfileDisplayName => Game == null && !IsProfileEditor ? string.Empty : SettingsState.DisplayName(_settings.Profiles.Find(ProfileId) ?? _settings.Profiles.Default);
 	// The controller node's light chip: the game sets the light, or the player's own light stays.
 	public string LightChipText => Feel.LightFromGame ? Text.GameLightChip() : Text.OwnLightChip();
 	// Right of the tab switch, on the feel tabs with a per-game profile: the scope block.
-	public bool ShowsScope => (IsVibrationSegment || IsTriggersSegment) && HasOwnProfile;
+	public bool ShowsScope => (IsVibrationSegment || IsTriggersSegment) && HasOwnProfile && !IsProfileEditor;
 	public string ProfileSharedShortText => Text.ProfileSharedShort();
 	// The panel's own close button (an icon): its tooltip and accessible name.
 	public string ClosePanelTip => Text.GamePanelCloseTip();
@@ -267,23 +332,44 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 	// Sound to haptics of the edited profile (live through SettingsState when it is the active one).
 	public IAudioHapticsSettings AudioHaptics { get; }
 
-	private string ProfileId => Game == null ? ProfileBook.DefaultId : _settings.Profiles.ResolveForGame(Game.Key);
+	private string ProfileId => EditedProfileId ?? (Game == null ? ProfileBook.DefaultId : _settings.Profiles.ResolveForGame(Game.Key));
 
-	// The game has a profile other than the default one: its settings are shown and edited here.
-	public bool HasOwnProfile => Game != null && _settings.Profiles.ProfileForGame(Game.Key) is { } id && id != ProfileBook.DefaultId;
+	// The game has a profile other than the default one: its settings are shown and edited here (the profile editor always
+	// shows its profile's).
+	public bool HasOwnProfile => IsProfileEditor || Game != null && _settings.Profiles.ProfileForGame(Game.Key) is { } id && id != ProfileBook.DefaultId;
 	public bool UsesDefault => Game != null && !HasOwnProfile;
 
 	// A game in the supported list: the game's own effects come first; for the others classic rumble and sound to haptics.
 	public bool IsSupported => Game is { IsUnsupported: false, IsXboxTrigger: false };
 	public bool IsUnsupported => Game is { IsUnsupported: true };
 
-	// The Triggers tab's left column has something: the game's trigger strength (supported games) or the Xbox Series pad's
-	// trigger rumble (while that setting is on). Without either, Custom Trigger takes the left column.
-	public bool HasGameTriggerSettings => IsSupported || Feel.ShowsTriggerRumble;
+	// The game's own effects (Game Haptics, Trigger Strength): for supported games, and for an unsupported one that sees a
+	// DualSense (learned to use it natively, like an emulator, or set to DualSense by hand): only then do its haptics and
+	// trigger effects reach the controller. It stays under Unsupported either way.
+	// The profile editor has no game, so it shows them too.
+	public bool ShowsGameEffects => IsProfileEditor || IsSupported || (IsUnsupported && Game?.PadType is { GetsDualSense: true });
 
-	// "Steam", "Epic", "Eklendi", or "Listede" (with "Yüklü" when found here).
+	// The fallback trigger effect (the Triggers tab's footer): for a game whose own effects do not reach the controller, and
+	// in the profile editor (every row).
+	public bool ShowsFallback => IsProfileEditor || !ShowsGameEffects;
+
+	// The Triggers tab has a game setting beside Custom Trigger: the game's trigger strength (see ShowsGameEffects) or the
+	// Xbox Series pad's trigger rumble (while that setting is on).
+	public bool HasGameTriggerSettings => ShowsGameEffects || Feel.ShowsTriggerRumble;
+	// The Triggers tab's footer, one of three: the game's trigger strength beside Try (two cards), the fallback card (one
+	// card: the trigger strength in the profile editor, the fallback effect with its strength beside Try, and when the
+	// fallback is used), or the Trigger Rumble card (Feel.ShowsTriggerRumble).
+	public bool ShowsTriggersFooter => !ShowsFallback && !Feel.ShowsTriggerRumble;
+	public bool ShowsFallbackCard => ShowsFallback && !Feel.ShowsTriggerRumble;
+	// Under the fallback rows: when it is used, and that a Custom Trigger replaces it on its trigger (ControllerBridge puts
+	// the custom effect over the fallback).
+	public string FallbackNoteText => Text.FallbackCustomNote();
+
+	// "Steam", "Epic", "Eklendi", or "Listede" (with "Yüklü" when found here); in the profile editor where the profile is used
+	// (as on its row in Settings > Profiles).
 	public string SourceText => Game switch
 	{
+		null when IsProfileEditor => EditedProfileUse(),
 		null => string.Empty,
 		{ IsFound: true } g => g.FoundText,
 		{ IsUserAdded: true } => Text.MarkUserAdded(),
@@ -291,7 +377,7 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 		_ => Text.GameListed()
 	};
 
-	public string ProfileLine => Game == null ? string.Empty : Text.ControllerProfileLine(SettingsState.DisplayName(_settings.Profiles.Find(ProfileId) ?? _settings.Profiles.Default));
+	public string ProfileLine => Game == null && !IsProfileEditor ? string.Empty : Text.ControllerProfileLine(SettingsState.DisplayName(_settings.Profiles.Find(ProfileId) ?? _settings.Profiles.Default));
 	public string UsesDefaultText => Text.GameUsesDefaultProfile();
 	public string OwnSettingsText => Text.GameOwnSettings();
 	public string OwnSettingsHint => Text.GameOwnSettingsHint();
@@ -307,7 +393,9 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 	public string AudioTitle => Text.AudioHapticsLabel();
 	public string AudioSectionTitle => Text.AudioHapticsSection();
 	public string AudioHint => Text.AudioHapticsHint();
-	public string AudioRumbleNote => Text.AudioHapticsRumbleNote();
+	// Under the switch: the game's own rumble stays (set under Classic Rumble), or, while the game's own effects reach the
+	// controller, that sound to haptics stays quiet while they play.
+	public string AudioRumbleNote => ShowsGameEffects && !IsProfileEditor ? Text.AudioHapticsMutedNote() : Text.AudioHapticsRumbleNote();
 	public string AudioStrengthLabel => Text.AudioHapticsStrengthLabel();
 	public string AudioSensitivityLabel => Text.AudioHapticsSensitivityLabel();
 	public string AudioSensitivityHint => Text.AudioHapticsSensitivityHint();
@@ -321,15 +409,17 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 	public string TryText => Text.TryAction();
 	public string TryHint => Text.CustomTriggerTryHint();
 
-	// Try: both triggers' custom effects for a moment (a trigger on Game's Effect stays off meanwhile). Only while one is set.
-	public bool CanTryCustomTriggers => Feel.LeftTrigger.IsSet || Feel.RightTrigger.IsSet;
+	// Try: how the triggers feel while the game sends no effect, for a moment: per trigger its Custom Trigger when one is set,
+	// else the fallback effect at its strength (else off). Only while either is set.
+	public bool CanTryTriggers => Feel.LeftTrigger.IsSet || Feel.RightTrigger.IsSet || Feel.HasFallback;
 
 	[RelayCommand]
-	private void TryCustomTriggers()
+	private void TryTriggers()
 	{
-		if (CanTryCustomTriggers)
+		if (CanTryTriggers)
 		{
-			_testTriggers?.Invoke(Feel.RightTrigger.Bytes() ?? Kopru.Core.Protocol.TriggerEffects.Off(), Feel.LeftTrigger.Bytes() ?? Kopru.Core.Protocol.TriggerEffects.Off());
+			byte[] fallback = Feel.FallbackEffect() ?? Kopru.Core.Protocol.TriggerEffects.Off();
+			_testTriggers?.Invoke(Feel.RightTrigger.Bytes() ?? fallback, Feel.LeftTrigger.Bytes() ?? fallback);
 		}
 	}
 	public string ResetRowLabel => Text.GameResetRowLabel();
@@ -340,7 +430,21 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 	public bool IsProfileShared => HasOwnProfile && _settings.Profiles.GameProfiles.Values.Count(id => id == ProfileId) > 1;
 
 	[RelayCommand]
-	private void Close() => Game = null;
+	private void Close()
+	{
+		Game = null;
+		EditedProfileId = null;
+	}
+
+	private string EditedProfileUse()
+	{
+		if (_settings.Profiles.Find(ProfileId) is not { } profile)
+		{
+			return string.Empty;
+		}
+		int games = _settings.Profiles.GameProfiles.Values.Count(id => id == profile.Id);
+		return profile.IsDefault ? Text.ProfileDefaultNote() : games > 0 ? Text.ProfileGames(games) : Text.ProfileNoGames();
+	}
 
 	// "Settings For This Game": a new profile for the game, from the default profile's values; its name is asked first
 	// (ProfileName, the game's name by default). Saved, it is assigned to the game; if the game is running it becomes the
@@ -613,12 +717,26 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 
 	private void RefreshProfile()
 	{
+		// The edited profile was deleted: the editor closes.
+		if (EditedProfileId is { } edited && _settings.Profiles.Find(edited) == null)
+		{
+			EditedProfileId = null;
+			return;
+		}
 		OnPropertyChanged(nameof(HasOwnProfile));
 		OnPropertyChanged(nameof(UsesDefault));
 		OnPropertyChanged(nameof(IsSupported));
 		OnPropertyChanged(nameof(IsUnsupported));
+		OnPropertyChanged(nameof(ShowsGameEffects));
+		OnPropertyChanged(nameof(ShowsFallback));
 		OnPropertyChanged(nameof(HasGameTriggerSettings));
+		OnPropertyChanged(nameof(ShowsTriggersFooter));
+		OnPropertyChanged(nameof(ShowsFallbackCard));
 		OnPropertyChanged(nameof(SourceText));
+		OnPropertyChanged(nameof(TitleText));
+		OnPropertyChanged(nameof(HeaderStateText));
+		OnPropertyChanged(nameof(ShowsStateChip));
+		OnPropertyChanged(nameof(IsStateOn));
 		OnPropertyChanged(nameof(ProfileLine));
 		OnPropertyChanged(nameof(IsProfileShared));
 		OnPropertyChanged(nameof(ShowsScope));
@@ -635,6 +753,7 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 		Feel.Refresh();
 		RefreshStartFile();
 		((ProfileAudioHapticsViewModel)AudioHaptics).Refresh();
+		RefreshVibrationViews(reset: false);
 	}
 
 	protected override void OnLanguageChanged()

@@ -29,8 +29,10 @@ public class PageLayoutTests
 	public void Sidebar_HasOneControllerEntry_WithTestOutputsButtonsGyroAndEdgeTabs()
 	{
 		(MainWindowViewModel vm, _) = NewViewModel();
-		Assert.Equal(6, vm.NavItems.Count);
-		Assert.Equal([vm.Overview, vm.SupportedGames, vm.OtherGames, vm.Controller, vm.Light, vm.SettingsPage], vm.Pages);
+		// Haptics And Triggers is gone: its settings live in the game panel, Settings and the profile editor.
+		Assert.Equal(5, vm.NavItems.Count);
+		Assert.Equal([vm.Overview, vm.SupportedGames, vm.Controller, vm.Light, vm.SettingsPage], vm.Pages);
+		Assert.DoesNotContain(vm.NavItems, n => n.Title is "Haptics And Triggers" or "Titreşim ve Tetikler");
 		Assert.Equal(Text.NavController(), vm.Controller.Title);
 		Assert.Same(vm.Sticks.Triggers, vm.Triggers);
 		Assert.Same(vm.Triggers, vm.Tester.Triggers);

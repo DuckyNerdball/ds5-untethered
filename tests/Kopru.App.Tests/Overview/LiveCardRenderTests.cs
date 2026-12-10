@@ -12,7 +12,7 @@ namespace Kopru.App.Tests;
 // The Overview's live card with realistic data: a minute of a good link with a short borderline stretch and a few seconds
 // that lost reports, the triggers, haptics and microphone moving; and a weak link with spikes over the "you can feel it"
 // limit. Both views, Turkish and English, at 1100x700 and 1152x700. With KOPRU_LIVE_RENDER_DIR set each is saved as
-// live-{link|signals}-{w}x{h}-{lang}.png (the weak link as live-link-weak-...).
+// live-{link|signals}-{w}x{h}-{lang}.png (the weak link as live-link-weak-...), Russian and Chinese too.
 public sealed class LiveCardRenderTests
 {
 	public static readonly string[] States = ["good-rest", "good-active", "weak"];
@@ -24,7 +24,11 @@ public sealed class LiveCardRenderTests
 		Language? before = Localizer.Chosen;
 		try
 		{
-			foreach ((Language language, string code) in new[] { (Language.English, "en"), (Language.Turkish, "tr") })
+			// Russian and Chinese (the longest and the CJK labels) only when the files are wanted.
+			(Language, string)[] languages = dir == null
+				? [(Language.English, "en"), (Language.Turkish, "tr")]
+				: [(Language.English, "en"), (Language.Turkish, "tr"), (new Language("ru"), "ru"), (new Language("zh-Hans"), "zh")];
+			foreach ((Language language, string code) in languages)
 			{
 				Localizer.Chosen = language;
 				foreach (string state in new[] { "good-active", "weak" })
@@ -55,6 +59,59 @@ public sealed class LiveCardRenderTests
 					window.Close();
 				}
 			}
+		}
+		finally
+		{
+			Localizer.Chosen = before;
+		}
+	}
+
+	// One frame in the middle of the motion (files only, with KOPRU_LIVE_RENDER_DIR): a spike just arrived, so the scale
+	// is half way up, the new second half slid in, the headline counting and the gauge and colours crossfading to fair.
+	[AvaloniaFact]
+	public void Render_LiveCard_MidMotion()
+	{
+		if (Environment.GetEnvironmentVariable("KOPRU_LIVE_RENDER_DIR") is not { Length: > 0 } dir)
+		{
+			return;
+		}
+		Language? before = Localizer.Chosen;
+		try
+		{
+			Localizer.Chosen = Language.Turkish;
+			(MainWindowViewModel vm, FakeControllerService fake, MainWindow window) = Show("good-active");
+			vm.SetWindowActive(true);
+			TimeSpan now = TimeSpan.FromSeconds(100);
+			Func<TimeSpan> clock = () => now;
+			foreach (Avalonia.Visual v in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window))
+			{
+				switch (v)
+				{
+					case Kopru.App.Controls.Sparkline c: c.Clock = clock; break;
+					case Kopru.App.Controls.QualityGauge g: g.Clock = clock; break;
+					case Kopru.App.Controls.TweenNumber t: t.Clock = clock; break;
+				}
+			}
+			Settle();
+			fake.AddSecond(2.6, 41, 640);
+			fake.InputRateHz = 640;
+			fake.LinkQuality = new LinkQualityReading(LinkQuality.Borderline, 41, 0.2, 1, 640);
+			vm.Overview.Live.Sample();
+			fake.RaiseStateChanged();
+			Settle();
+			now += TimeSpan.FromMilliseconds(120);
+			foreach (Avalonia.Visual v in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window))
+			{
+				if (v is Kopru.App.Controls.Sparkline or Kopru.App.Controls.QualityGauge or Kopru.App.Controls.TweenNumber)
+				{
+					((Avalonia.Controls.Control)v).InvalidateVisual();
+				}
+			}
+			Settle();
+			using var frame = window.CaptureRenderedFrame();
+			Directory.CreateDirectory(dir);
+			frame!.Save(Path.Combine(dir, "live-link-midmotion-1100x700-tr.png"));
+			window.Close();
 		}
 		finally
 		{

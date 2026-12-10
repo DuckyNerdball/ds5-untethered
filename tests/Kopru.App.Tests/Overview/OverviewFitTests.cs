@@ -271,6 +271,78 @@ public sealed class OverviewFitTests
 		}
 	}
 
+	// The haptics, trigger strength and light sliders take the segmented controls' place: as wide as the controller type and
+	// profile pickers (and the mic button's steps) and ending on the same right edge, the value text whole beside the slider with a fixed width (the slider
+	// does not move when the value changes), in every shipped language and the pseudo-locale, at every window size.
+	[AvaloniaFact]
+	public void QuickSliders_LineUpWithTheOtherControls_InEveryLanguage()
+	{
+		Language? before = Localizer.Chosen;
+		try
+		{
+			foreach (Language language in Localizer.Available.Append(Language.Pseudo))
+			{
+				Localizer.Chosen = language;
+				var fake = new FakeControllerService(animate: false);
+				var vm = new MainWindowViewModel(fake, new AppEnvironment(new MemorySettingsStore(new AppSettings { GameListCheckedAt = DateTimeOffset.Now })));
+				var window = new MainWindow { DataContext = vm, Width = 1100, Height = 700 };
+				window.Show();
+				vm.SelectedNav = vm.NavItems[0];
+				try
+				{
+					foreach ((double w, double h) in Sizes)
+					{
+						string at = $"{language.Code} {w}x{h}";
+						Layout layout = Show(window, w, h);
+						Grid[] sliders = layout.Card.GetVisualDescendants().OfType<Grid>().Where(IsQuickSlider).ToArray();
+						Assert.Equal(["QuickHapticsSlider", "QuickTriggerSlider", "QuickLightSlider"], sliders.Select(s => s.Name));
+						ComboBox profile = layout.Card.GetVisualDescendants().OfType<ComboBox>().Single(c => c.ItemsSource == vm.Overview.Profiles);
+						ComboBox padType = layout.Card.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "QuickPadTypePicker");
+						ListBox micButton = layout.Card.GetVisualDescendants().OfType<ListBox>().Single(l => l.ItemsSource == vm.Overview.Quick.MicButtonModes);
+						Rect profileBox = Rect(profile, layout.Card);
+						foreach (Control other in new Control[] { padType, micButton })
+						{
+							Assert.InRange(Rect(other, layout.Card).Right, profileBox.Right - 0.5, profileBox.Right + 0.5);
+							Assert.InRange(Rect(other, layout.Card).Left, profileBox.Left - 0.5, profileBox.Left + 0.5);
+						}
+						foreach (Grid box in sliders)
+						{
+							Rect r = Rect(box, layout.Card);
+							Assert.InRange(r.Right, profileBox.Right - 0.5, profileBox.Right + 0.5);
+							Assert.InRange(r.Left, profileBox.Left - 0.5, profileBox.Left + 0.5);
+							Slider slider = box.Children.OfType<Slider>().Single();
+							TextBlock value = box.Children.OfType<TextBlock>().Single();
+							Assert.True(slider.Bounds.Width >= 120, $"{at}: {box.Name} slider is {slider.Bounds.Width:0.#} wide");
+							Assert.False(value.TextLayout.TextLines.Any(l => l.HasCollapsed), $"{at}: \"{value.Text}\" is cut");
+							Assert.True(value.DesiredSize.Width <= value.Bounds.Width + 0.5, $"{at}: \"{value.Text}\" needs {value.DesiredSize.Width:0.#}");
+						}
+						// The widest value: the slider keeps its width.
+						double sliderWidth = sliders[0].Children.OfType<Slider>().Single().Bounds.Width;
+						// The three look alike: the same track width and value column.
+						Assert.All(sliders, b => Assert.Equal(sliderWidth, b.Children.OfType<Slider>().Single().Bounds.Width, 1));
+						vm.Settings.GameHapticsLevel = 300;
+						Settle();
+						TextBlock widest = sliders[0].Children.OfType<TextBlock>().Single();
+						Assert.False(widest.TextLayout.TextLines.Any(l => l.HasCollapsed), $"{at}: \"{widest.Text}\" is cut");
+						vm.Settings.GameHapticsLevel = 0;
+						Settle();
+						Assert.Equal(sliderWidth, sliders[0].Children.OfType<Slider>().Single().Bounds.Width, 1);
+						vm.Settings.GameHapticsLevel = 150;
+						Settle();
+					}
+				}
+				finally
+				{
+					window.Close();
+				}
+			}
+		}
+		finally
+		{
+			Localizer.Chosen = before;
+		}
+	}
+
 	// Spare height goes into the gaps: a tall window spreads the rows more than the design size, up to the cap.
 	[AvaloniaFact]
 	public void SpareHeight_WidensTheGaps_UpToTheCap()
@@ -342,13 +414,16 @@ public sealed class OverviewFitTests
 		foreach (Grid row in layout.Card.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("quickRow") && g.IsEffectivelyVisible))
 		{
 			TextBlock label = row.Children.OfType<TextBlock>().Single(t => t.Classes.Contains("label"));
-			Control control = row.Children.OfType<Control>().Single(c => c is ComboBox or ListBox);
+			Control control = row.Children.OfType<Control>().Single(c => c is ComboBox or ListBox || IsQuickSlider(c));
 			Assert.True(Rect(label, row).Right <= Rect(control, row).Left, $"{at}: \"{label.Text}\" runs into its control");
 		}
 		// Both columns end on one line, and the footer starts under the cards.
 		Assert.InRange(layout.LiveBottom, layout.CardBottom - 1, layout.CardBottom + 1);
 		Assert.True(layout.FooterTop >= layout.CardBottom, $"{at}: the footer overlaps the cards");
 	}
+
+	// A strength slider row's control: the slider with its value beside it.
+	private static bool IsQuickSlider(Control c) => c is Grid g && g.Classes.Contains("quickSlider");
 
 	private sealed record Layout(OverviewView View, Border Card, Control[] Tiles, Control[] Controls, double[] RowGaps, double CardBottom, double LiveBottom,
 		double FooterTop, double FooterBottom);
@@ -364,7 +439,7 @@ public sealed class OverviewFitTests
 		Grid tileGrid = card.GetVisualDescendants().OfType<Grid>().Single(g => g.Classes.Contains("tiles"));
 		Control[] tiles = tileGrid.GetVisualDescendants().OfType<ToggleButton>().Where(t => t.IsEffectivelyVisible).Cast<Control>().ToArray();
 		// The card's controls, top to bottom; the two device pickers share a row.
-		Control[] controls = card.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && (c is ComboBox || (c is ListBox && c.Parent is Grid)))
+		Control[] controls = card.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && (c is ComboBox || (c is ListBox && c.Parent is Grid) || IsQuickSlider(c)))
 			.OrderBy(c => Rect(c, card).Top).ToArray();
 		Control[][] rows = controls.GroupBy(c => Math.Round(Rect(c, card).Top)).Select(g => g.ToArray()).ToArray();
 		double[] gaps = rows.Zip(rows.Skip(1), (a, b) => b.Min(c => Rect(c, card).Top) - a.Max(c => Rect(c, card).Bottom)).ToArray();

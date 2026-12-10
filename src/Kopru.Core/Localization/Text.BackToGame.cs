@@ -8,4 +8,11 @@ public static partial class Text
 	public static string BackToGame(Language? l = null) => T(l, "Back.ToGame");
 
 	public static string BackToGameTip(string game, Language? l = null) => T(l, "Back.ToGameTip", A("game", game));
+
+	// The Overview's "Switch To Game Mode" (always in the header) and its tooltip: without and with a known running game.
+	public static string SwitchToGameMode(Language? l = null) => T(l, "Back.GameMode");
+
+	public static string SwitchToGameModeTip(Language? l = null) => T(l, "Back.GameModeTip");
+
+	public static string SwitchToGameModeGameTip(string game, Language? l = null) => T(l, "Back.GameModeGameTip", A("game", game));
 }

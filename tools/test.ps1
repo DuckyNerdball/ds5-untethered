@@ -19,6 +19,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# dotnet prints the test names (some theory arguments are not ASCII) in the console code page. Read them as UTF-8
+# whatever shell started this script (Git Bash gives an OEM code page), so they match the names in the TRX files.
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 $root = Split-Path -Parent $PSScriptRoot
 $appProject = Join-Path $root 'tests\Kopru.App.Tests\Kopru.App.Tests.csproj'
 $coreProject = Join-Path $root 'tests\Kopru.Core.Tests\Kopru.Core.Tests.csproj'

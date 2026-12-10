@@ -36,8 +36,6 @@ public static partial class Text
 	public static string BridgeStatusStopped(Language? l = null) => T(l, "Bridge.StatusStopped");
 	public static string QuickTests(Language? l = null) => T(l, "Quick.Tests");
 	public static string QuickSettings(Language? l = null) => T(l, "Quick.Settings");
-	public static string TestHapticsLeft(Language? l = null) => T(l, "Test.HapticsLeft");
-	public static string TestHapticsRight(Language? l = null) => T(l, "Test.HapticsRight");
 	public static string TestTrigger(Language? l = null) => T(l, "Test.Trigger");
 	public static string TestLight(Language? l = null) => T(l, "Test.Light");
 	public static string GameHapticsLevel(Language? l = null) => T(l, "Game.HapticsLevel");

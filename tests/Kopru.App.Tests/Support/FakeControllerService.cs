@@ -295,9 +295,14 @@ public sealed partial class FakeControllerService : IControllerService, ILiveInp
 		Settings = settings;
 	}
 	public void TestHaptics(HapticSide side) => TestCount++;
-	public void TestRumble() => TestCount++;
+	// How many times TestRumble ran (also counted in TestCount).
+	public int RumbleTestCount { get; private set; }
+	public void TestRumble()
+	{
+		TestCount++;
+		RumbleTestCount++;
+	}
 	public void TestTrigger(TriggerTestEffect effect) => TestCount++;
-	public void TestFallbackTrigger() => TestCount++;
 
 	// The effects the last TestTriggers played (right, left).
 	public (byte[] Right, byte[] Left)? TestedTriggers { get; private set; }

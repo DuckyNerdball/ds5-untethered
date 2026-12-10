@@ -6,6 +6,25 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 
 ## English
 
+### 0.2.7 — 2026-12-10
+
+- The Haptics And Triggers page is gone; its settings moved to where they are used:
+  - Pause Haptics In Silence and Xbox Trigger Rumble are on the new Haptics tab in Settings.
+  - The fallback trigger effect is in a game's settings, on the Triggers tab, for games that send no trigger effects.
+  - Any profile, the default one included, can be edited in Settings > Devices & Profiles: open the profile's menu and choose Edit Settings.
+  - A Classic Rumble test is on the Controller page, Tests & Cable tab.
+- A game that is not on the supported list but uses the DualSense natively (an emulator, for example) now shows its own effect settings, Game Haptics and Trigger Strength, in its settings.
+- Try on the Triggers tab plays each trigger as it feels when the game sends no effect: its Custom Trigger if one is set, otherwise the fallback effect.
+- Overview: Haptic Strength, Trigger Strength and Light are sliders now.
+- Overview: Switch To Game Mode is in the header while the virtual controller runs. It turns Mouse Mode off and takes you back to the game, also a game the app does not know, which never turns Mouse Mode off by itself. It replaces the header's Back To Game.
+- The Live card on the Overview moves more smoothly: numbers count up and down, and the graph and gauge glide instead of jumping.
+- The controller's look (how it is drawn in the app) can now also be picked on the Light page, from the tile in the preview's corner.
+- In a game's settings, the Vibration tab has two choices, The Game's Effects and Classic & Audio-Based, which shows Classic Rumble and Sound To Haptics side by side. A game that gets no DualSense shows that view directly. The same goes for a profile's Edit Settings.
+- The sidebar's pages stay together at the top in tall windows.
+- Fixed: shutting down or restarting Windows while the app was running could show a HidHideCLI error (0xC0000142).
+- Less background work while a game is in front, and no repeated identical writes to the controller, so audio and Bluetooth have more room. Contributed by @davicesarm.
+- Two more games on the supported games list.
+
 ### 0.2.6 — 2026-12-02
 
 - The app is now available in Simplified Chinese. The translation was sent by a volunteer, @chongchonghaoman, through the translation page.
@@ -137,6 +156,25 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 ## Türkçe
 
 Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/Midzer00/ds5-untethered/releases) sayfasında.
+
+### 0.2.7 — 10.12.2026
+
+- "Titreşim ve Tetikler" sayfası kaldırıldı. Ayarları ilgili sayfa ve sekmelere taşındı.
+  - "Sessizlikte Haptiği Durdur" ve "Xbox Tetik Titreşimi" artık "Ayarlar" sayfasındaki yeni "Haptik" sekmesinde.
+  - Tetik efekti göndermeyen oyunlar için "Yedek Tetik Efekti", oyunun ayarlarındaki "Tetikler" sekmesinde.
+  - Varsayılan profil dahil tüm profiller artık "Ayarlar" sayfasındaki "Cihazlar ve Profiller" bölümünden düzenlenebiliyor. Profilin menüsünü açıp "Ayarları Düzenle"yi seçmeniz yeterli.
+  - "Klasik Titreşim" testi artık "Kumanda" sayfasındaki "Testler ve Kablo" sekmesinde.
+- Desteklenen oyunlar listesinde yer almasa bile DualSense'i doğrudan kullanan bir oyun (örneğin bir emülatör) artık kendi ayarlarında "Oyun Haptiği" ve "Tetik Gücü" seçeneklerini gösteriyor.
+- "Tetikler" sekmesindeki "Dene" düğmesi, oyun efekt göndermediğinde her tetiğin nasıl hissedileceğini gösteriyor. Tetik için "Özel Tetik" ayarlandıysa o efekt, aksi halde "Yedek Tetik Efekti" uygulanıyor.
+- "Genel Bakış" sayfasındaki "Haptik Gücü", "Tetik Gücü" ve "Işık" artık kaydırıcılarla ayarlanıyor.
+- Sanal kumanda açıkken "Genel Bakış" sayfasının üst kısmında "Oyun Moduna Geç" düğmesi var. "Oyuna Dön"ün yerini alan bu düğme, "Fare Modu"nu kapatıp sizi oyuna döndürüyor. Uygulamanın tanımadığı oyunlarda "Fare Modu" kendiliğinden kapanmıyor, ancak bu düğmeyle o oyunlara da dönebiliyorsunuz.
+- "Genel Bakış" sayfasındaki "Canlı" kartı daha akıcı. Sayılar adım adım artıp azalıyor, grafik ve gösterge yumuşak geçişlerle güncelleniyor.
+- Kumandanın uygulamada nasıl çizileceğini belirleyen "görünümü" artık "Işık" sayfasında, önizlemenin köşesindeki kutucuktan da seçilebiliyor.
+- Oyun ayarlarındaki "Titreşim" sekmesinde iki seçenek var: "Oyunun Efektleri" ve "Klasik & Ses Tabanlı". "Klasik & Ses Tabanlı", "Klasik Titreşim" ve "Ses Tabanlı Titreşim" ayarlarını yan yana gösteriyor. DualSense'i kullanmayan oyunlarda bu görünüm doğrudan açılıyor. Aynı düzen, profillerdeki "Ayarları Düzenle" ekranında da geçerli.
+- Uzun pencerelerde kenar çubuğundaki sayfa bağlantıları üstte bir arada kalıyor.
+- Uygulama açıkken Windows kapatıldığında veya yeniden başlatıldığında bazen görünen HidHideCLI hatası (0xC0000142) düzeltildi.
+- Oyun ön plandayken uygulama arka planda daha az işlem yapıyor ve kumandaya aynı veriyi tekrar tekrar göndermiyor. Böylece ses ve Bluetooth için daha fazla kaynak kalıyor. Bu değişikliğe @davicesarm katkıda bulundu.
+- Desteklenen oyunlar listesine iki oyun daha eklendi.
 
 ### 0.2.6 — 02.12.2026
 

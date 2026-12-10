@@ -20,6 +20,9 @@ public static partial class Text
 
 	public static string ProfileRename(Language? l = null) => T(l, "Profile.Rename");
 
+	// A profile row's menu: opens the profile's Vibration and Triggers settings (the profile editor).
+	public static string ProfileEditSettings(Language? l = null) => T(l, "Profile.EditSettings");
+
 	public static string ProfileDuplicate(Language? l = null) => T(l, "Profile.Duplicate");
 
 	public static string ProfileDelete(Language? l = null) => T(l, "Profile.Delete");

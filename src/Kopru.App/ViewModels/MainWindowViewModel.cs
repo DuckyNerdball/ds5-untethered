@@ -45,7 +45,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 		Overview.BackToGame = BackToGame;
 		SupportedGames = new SupportedGamesViewModel(service, Settings, _environment.GameList, _environment.Now, _environment.GameImages,
 			_environment.InstalledGames) { BackToGame = BackToGame };
-		OtherGames = new OtherGamesViewModel(service, Settings);
 		Controller = new ControllerPageViewModel(service, Settings);
 		Controller.PropertyChanged += (_, e) =>
 		{
@@ -63,7 +62,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 		[
 			new(Overview, Icons.Overview),
 			new(SupportedGames, Icons.SupportedGames),
-			new(OtherGames, Icons.Haptics),
 			new(Controller, Icons.Controller),
 			new(Light, Icons.Light),
 			new(SettingsPage, Icons.Settings),
@@ -79,12 +77,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 		// A game that could not be started from the games list: a short toast.
 		SupportedGames.LaunchFailed += name => Notifications.Post(new AppNotification(NotificationType.GameDetected, NotificationKind.Error,
 			Text.GameLaunchFailedTitle(), Text.GameLaunchFailedBody(name), AppPage.SupportedGames), force: true);
-		// Haptics And Triggers' "Desteklenmeyen Oyunlar": the Games page on that view.
-		OtherGames.OpenUnsupportedGames = () =>
-		{
-			SupportedGames.ShowUnsupported = true;
-			Navigate(SupportedGames);
-		};
 		AutoUpdateTask = SupportedGames.AutoUpdateAsync();
 		Updates = new UpdatesViewModel(service, Settings, Notifications, _environment.Updates, _environment.Now, _environment.FullScreen);
 		SettingsPage.Updates = Updates;
@@ -206,7 +198,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 	public GameReturn BackToGame { get; }
 	public OverviewViewModel Overview { get; }
 	public SupportedGamesViewModel SupportedGames { get; }
-	public OtherGamesViewModel OtherGames { get; }
 	// The controller page (test, sticks, triggers, remap & gyro) and its parts.
 	public ControllerPageViewModel Controller { get; }
 	public SticksViewModel Sticks => Controller.Tuning;
@@ -279,6 +270,20 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 		}
 	}
 
+	// Whether the main window is the active (foreground) window; set by the window. False until it says otherwise, so the
+	// live card's motion never runs for a window that is not in front (a game, another app, hidden or minimised).
+	public bool IsWindowActive { get; private set; }
+
+	public void SetWindowActive(bool active)
+	{
+		if (active == IsWindowActive)
+		{
+			return;
+		}
+		IsWindowActive = active;
+		UpdateLiveViews();
+	}
+
 	// The controller page holds the controller (Test tab) or polls its input only while it is shown; the Overview follows
 	// the controller only while it is in view; the mic meter runs only on the Settings page.
 	private void UpdateLiveViews()
@@ -288,6 +293,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 		SettingsPage.SetMicMeterShown(IsWindowShown && Setup == null && SelectedNav.Page == SettingsPage);
 		SettingsPage.Info.SetShown(IsWindowShown);
 		Settings.Live.SetShown(IsWindowShown);
+		Overview.Live.SetInFront(IsWindowShown && IsWindowActive);
 		UpdateButtonPage();
 	}
 
@@ -321,7 +327,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 				Navigate(page switch
 				{
 					AppPage.SupportedGames => SupportedGames,
-					AppPage.OtherGames => OtherGames,
 					_ => (PageViewModel)Overview
 				});
 				break;
@@ -371,8 +376,6 @@ public static class Icons
 	public const string Overview = "M7.5,5.6 H16.5 C19,5.6 20.4,7.2 21,9.8 L22,15.1 C22.5,17.6 20.6,19.2 18.8,18 L16.2,15.4 H7.8 L5.2,18 C3.4,19.2 1.5,17.6 2,15.1 L3,9.8 C3.6,7.2 5,5.6 7.5,5.6 Z M7,9.1 V12.1 M5.5,10.6 H8.5 M16,9.6 L16.01,9.6 M17.8,11.6 L17.81,11.6";
 	// Gamepad with a check mark: games with native DualSense support.
 	public const string SupportedGames = "M7.5,5.6 H16.5 C19,5.6 20.4,7.2 21,9.8 L22,15.1 C22.5,17.6 20.6,19.2 18.8,18 L16.2,15.4 H7.8 L5.2,18 C3.4,19.2 1.5,17.6 2,15.1 L3,9.8 C3.6,7.2 5,5.6 7.5,5.6 Z M9,10.6 L11,12.6 L15,8.6";
-	// Waveform.
-	public const string Haptics = "M2,12 H4.5 M7,8 V16 M10,4.5 V19.5 M13,8 V16 M16,6 V18 M19,10 V14 M21.5,12 H22";
 	// Light rays around a dot.
 	public const string Light = "M12,9 A3,3 0 1 1 11.99,9 Z M12,2.5 V5 M12,19 V21.5 M2.5,12 H5 M19,12 H21.5 M5.3,5.3 L7,7 M17,17 L18.7,18.7 M5.3,18.7 L7,17 M17,7 L18.7,5.3";
 	// Gamepad with a pulse line: the controller page (test and tuning).

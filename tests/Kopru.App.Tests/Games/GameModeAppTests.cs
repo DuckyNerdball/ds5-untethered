@@ -193,7 +193,7 @@ public class GameModeAppTests
 			Assert.Equal(1.0, fake.Settings.Game.TriggerIntensity);
 			Assert.Equal(FallbackTrigger.Weapon, fake.Settings.Game.Trigger);
 
-			vm.OtherGames.Feel.IsSoft = true;
+			new ProfileFeelViewModel(vm.Settings).IsSoft = true;
 			vm.Settings.SaveNow();
 			Assert.True(SpinWait.SpinUntil(() => store.Saved!.RumbleFeel == RumbleFeel.Soft, 3000));
 			Assert.True(store.Saved!.UnifiedProfile);

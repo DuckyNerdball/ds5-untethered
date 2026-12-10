@@ -173,6 +173,11 @@ public partial class App : Application
 		desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 		window.Closing += (_, e) =>
 		{
+			if (e.CloseReason == WindowCloseReason.OSShutdown)
+			{
+				// The exit cleanup then skips HidHideCLI (Windows starts no programs while it ends the session).
+				WindowsSession.MarkEnding();
+			}
 			if (vm.HideToTrayOnClose(shell.IsExiting || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown))
 			{
 				e.Cancel = true;

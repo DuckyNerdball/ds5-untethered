@@ -43,6 +43,9 @@ public sealed class GamePadTypePicker : ObservableObject
 	// The type Automatic gives this game now (shown in its name).
 	public VirtualPadType AutomaticType => _games.AutomaticPadTypeFor(_key);
 
+	// The game sees a DualSense now (its own choice, else Automatic): its haptics and trigger effects then reach the controller.
+	public bool GetsDualSense => _games.PadTypeFor(_key) == VirtualPadType.DualSense;
+
 	public void Refresh()
 	{
 		// Automatic's name and line follow the default type, what was learned and the found game's details.
@@ -50,6 +53,7 @@ public sealed class GamePadTypePicker : ObservableObject
 		OnPropertyChanged(nameof(Selected));
 		OnPropertyChanged(nameof(Tip));
 		OnPropertyChanged(nameof(AutomaticType));
+		OnPropertyChanged(nameof(GetsDualSense));
 	}
 
 	public PadTypeOption? Selected
@@ -67,6 +71,7 @@ public sealed class GamePadTypePicker : ObservableObject
 				_games.SetPadType(_key, value.Type);
 				OnPropertyChanged();
 				OnPropertyChanged(nameof(Tip));
+				OnPropertyChanged(nameof(GetsDualSense));
 			}
 		}
 	}

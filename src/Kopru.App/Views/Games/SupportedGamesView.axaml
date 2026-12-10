@@ -1,22 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Kopru.App.ViewModels" xmlns:v="using:Kopru.App.Views" xmlns:c="using:Kopru.App.Controls" xmlns:gm="using:Kopru.Core.Games" x:Class="Kopru.App.Views.SupportedGamesView" x:DataType="vm:SupportedGamesViewModel">
   <UserControl.Styles>
-    <!-- The game's settings pop-up: a dimmed backdrop over the page and one opaque, rounded dialog card filling it -->
-    <Style Selector="Border.dialogBackdrop">
-      <Setter Property="Background" Value="#99000000" />
-    </Style>
-    <Style Selector="Border.dialog">
-      <Setter Property="Background" Value="{StaticResource ToastBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
-      <Setter Property="Padding" Value="26,20,14,20" />
-      <!-- As big as the page with a margin around it (on very wide screens no wider than this, centred) -->
-      <Setter Property="MaxWidth" Value="1240" />
-      <Setter Property="Margin" Value="28" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <!-- As tall as its content (centred), up to the page with the margin: no empty sheet under a short panel -->
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
+    <!-- The game's settings pop-up: Border.dialogBackdrop and Border.dialog (App.axaml) -->
     <!-- The list update's outcome when it failed -->
     <Style Selector="TextBlock.caption.error">
       <Setter Property="Foreground" Value="{StaticResource IndicatorWaitBrush}" />
@@ -164,7 +148,7 @@
             </Button>
           </Grid>
           <StackPanel Grid.Row="2">
-            <!-- The Xbox view: the experimental Xbox Trigger Rumble switch, the same setting as in Settings > Controllers -->
+            <!-- The Xbox view: the experimental Xbox Trigger Rumble switch, a contextual copy of the one in Settings > Haptics -->
             <Grid Classes="settingRow" Name="GamesXboxTriggerRumbleRow" ColumnDefinitions="*,Auto" Margin="0,4,12,0" IsVisible="{Binding ShowXboxTriggers}"
                   ToolTip.Tip="{Binding XboxTriggerRumbleHint}">
               <StackPanel Classes="text">

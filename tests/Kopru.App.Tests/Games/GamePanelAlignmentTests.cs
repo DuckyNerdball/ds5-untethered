@@ -84,11 +84,14 @@ public sealed class GamePanelAlignmentTests
 
 	// Each segment's columns: Game and Sound And Light one each, Rumble And Triggers two (its own effects and classic rumble
 	// left, the fallback trigger right) that start level.
-	private static readonly (int Segment, string[] Columns)[] SegmentColumns =
+	// Vibration shows one view at a time: each view's rows column.
+	private static readonly (int Segment, VibrationView? View, string[] Columns)[] SegmentColumns =
 	[
-		(GamePanelViewModel.GameSegment, ["PanelLight"]),
-		(GamePanelViewModel.VibrationSegment, ["VibrationLeft", "PanelAudio"]),
-		(GamePanelViewModel.TriggersSegment, ["TriggersLeft"])
+		(GamePanelViewModel.GameSegment, null, ["PanelLight"]),
+		(GamePanelViewModel.VibrationSegment, VibrationView.GameEffects, ["PanelGameEffectsRows"]),
+		(GamePanelViewModel.VibrationSegment, VibrationView.Rumble, ["PanelClassicRumbleRows"]),
+		(GamePanelViewModel.VibrationSegment, VibrationView.Rumble, ["PanelAudioRows"]),
+		(GamePanelViewModel.TriggersSegment, null, ["TriggersLeft"])
 	];
 
 	private static IEnumerable<string> Check(Window window, GamePanelViewModel model, string at, bool expectsTriggerRumble)
@@ -99,11 +102,15 @@ public sealed class GamePanelAlignmentTests
 			yield return $"{at}: one column";
 			yield break;
 		}
-		foreach ((int segment, string[] names) in SegmentColumns)
+		foreach ((int segment, VibrationView? view, string[] names) in SegmentColumns)
 		{
 			model.SelectedSegment = segment;
+			if (view is { } shown)
+			{
+				model.ShowVibration(shown);
+			}
 			Settle(window);
-			string where = $"{at} segment {segment}";
+			string where = $"{at} segment {segment}{(view is { } v ? " " + v : string.Empty)}";
 			foreach (string problem in FitCheck.CutText(panel))
 			{
 				yield return $"{where}: {problem}";

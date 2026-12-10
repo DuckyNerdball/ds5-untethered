@@ -19,6 +19,9 @@
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource GapSmall}" HorizontalAlignment="Right">
             <Button Theme="{StaticResource QuietButton}" Content="{Binding LeftText}" Command="{Binding TestHapticsCommand}" CommandParameter="{x:Static s:HapticSide.Left}" />
             <Button Theme="{StaticResource QuietButton}" Content="{Binding RightText}" Command="{Binding TestHapticsCommand}" CommandParameter="{x:Static s:HapticSide.Right}" />
+            <!-- Classic rumble with the active profile's level and feel -->
+            <Button Theme="{StaticResource QuietButton}" Name="TestRumbleButton" Content="{Binding RumbleText}" Command="{Binding TestRumbleCommand}"
+                    ToolTip.Tip="{Binding RumbleHint}" AutomationProperties.HelpText="{Binding RumbleHint}" />
           </StackPanel>
         </Grid>
         <Border Classes="divider" />

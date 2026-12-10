@@ -88,6 +88,7 @@ public sealed partial class ProfileItemViewModel : ObservableObject
 	public bool IsInactive => !IsActive;
 	public string GamesText { get; }
 	public string ActiveText => Text.ProfileActive();
+	public string EditSettingsText => Text.ProfileEditSettings();
 	public string ActivateText => Text.ProfileActivate();
 	public string RenameText => Text.ProfileRename();
 	public string DuplicateText => Text.ProfileDuplicate();
@@ -108,6 +109,10 @@ public sealed partial class ProfileItemViewModel : ObservableObject
 
 	[RelayCommand]
 	private void Activate() => _owner.Activate(Id);
+
+	// Opens the profile editor on this profile.
+	[RelayCommand]
+	private void EditSettings() => _owner.EditSettings(Id);
 
 	[RelayCommand]
 	private void BeginRename()
@@ -136,17 +141,28 @@ public sealed partial class ProfileItemViewModel : ObservableObject
 	private Task Export() => _owner.ExportAsync(Id);
 }
 
-// The profiles panel (Settings): list, new, import and the row actions. File dialogs come from the view.
+// The profiles panel (Settings): list, new, import and the row actions. File dialogs come from the view. "Edit Settings"
+// opens the profile editor: a game's panel without a game (GamePanelViewModel.EditProfile), its Vibration and Triggers
+// segments bound to that profile, shown over the Settings page.
 public sealed partial class ProfilesViewModel : ViewModelBase
 {
 	private readonly SettingsState _settings;
+	private readonly Func<GamePanelViewModel> _createEditor;
+	private GamePanelViewModel? _editor;
 
-	public ProfilesViewModel(SettingsState settings)
+	// createEditor: the editor's panel (with the controller's Try); made once, when first opened.
+	public ProfilesViewModel(SettingsState settings, Func<GamePanelViewModel>? createEditor = null)
 	{
 		_settings = settings;
+		_createEditor = createEditor ?? (() => new GamePanelViewModel(settings, () => null));
 		Rebuild();
 		settings.ProfilesChanged += Rebuild;
 	}
+
+	// The profile editor (closed while its EditedProfileId is null).
+	public GamePanelViewModel Editor => _editor ??= _createEditor();
+
+	public void EditSettings(string id) => Editor.EditProfile(id);
 
 	public ObservableCollection<ProfileItemViewModel> Items { get; } = [];
 

@@ -7,8 +7,8 @@
        the shown segment:
        Game: one card, the chain game -> virtual controller -> controller (dashed while the game is not running: set,
        waiting; a solid accent line while it runs: applied now) and under each node the settings that change it.
-       Vibration: two cards, the game's own haptics and the classic rumble drawn as levels left; sound to haptics with its
-       threshold over the sound right.
+       Vibration: one card with a view picker on top (the game's own effects, classic rumble, sound to haptics; the one in
+       effect for the game marked) and the picked view alone under it, its drawing left and its rows right.
        Triggers: a card per trigger with its travel and the custom effect drawn on it, and under both the game's own
        trigger strength and Try.
        Every setting row: its label left, its control right in a column of one width (PanelControlWidth). -->
@@ -20,55 +20,74 @@
                  TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
                  ToolTip.Tip="{Binding Name}" />
     </DataTemplate>
-    <!-- Sound to haptics (the Vibration tab's right card): its title, the sound with the threshold Sensitivity puts on it and
-         the haptics made from it, the sentence under the drawing, the switch (what it is doing now as a caption under its
-         name while on), the note that the game's own rumble is separate, then strength, sensitivity and Bass | Full Sound
-         (greyed out while the engine cannot capture the sound) -->
-    <DataTemplate x:Key="AudioSection" x:DataType="vm:GamePanelViewModel">
-      <StackPanel Name="PanelAudio" Spacing="4">
-        <TextBlock Classes="section" Text="{Binding AudioSectionTitle}" Margin="0,0,0,4" />
-        <Border Classes="preview">
-          <c:GatePlot Height="112" Name="PanelGatePlot" IsOn="{Binding AudioGateOn}" Sensitivity="{Binding AudioHaptics.Sensitivity}" Strength="{Binding AudioHaptics.Strength}"
-                      IsFullSound="{Binding AudioHaptics.BandIndex, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1}"
-                      SoundWord="{Binding GateSoundWord}" ThresholdWord="{Binding GateThresholdWord}" HapticsWord="{Binding GateHapticsWord}" />
-        </Border>
-        <TextBlock Classes="caption" Text="{Binding GatePlotCaptionText}" TextWrapping="Wrap" Margin="0,2,0,2" />
-        <!-- The switch is never greyed out (it can always be turned off, and on again to try once more) -->
-        <Grid Classes="panelRow" Name="PanelAudioRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding AudioHint}">
-          <StackPanel Spacing="2" VerticalAlignment="Center">
-            <TextBlock Classes="label" Name="PanelAudioLabel" Text="{Binding AudioTitle}" />
-            <TextBlock Classes="caption" Name="PanelAudioStatus" Text="{Binding AudioHaptics.Status}" IsVisible="{Binding AudioHaptics.On}" TextWrapping="Wrap" />
-          </StackPanel>
-          <ToggleSwitch Grid.Column="1" Name="PanelAudioSwitch" IsChecked="{Binding AudioHaptics.On}" OnContent="{x:Null}" OffContent="{x:Null}"
-                        AutomationProperties.Name="{Binding AudioTitle}" />
-        </Grid>
-        <TextBlock Classes="caption" Text="{Binding AudioRumbleNote}" TextWrapping="Wrap" />
-        <StackPanel Spacing="4" IsEnabled="{Binding AudioHaptics.Available}">
-          <Grid Classes="panelRow" ColumnDefinitions="*,Auto">
-            <TextBlock Classes="label" Text="{Binding AudioStrengthLabel}" />
-            <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
-              <Slider Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding AudioHaptics.Strength}"
-                      AutomationProperties.Name="{Binding AudioStrengthLabel}" />
-              <TextBlock Grid.Column="1" Classes="value" Text="{Binding AudioHaptics.StrengthText}" />
-            </Grid>
-          </Grid>
-          <!-- How quiet a sound can be and still become haptics (where the noise gate opens) -->
-          <Grid Classes="panelRow" Name="PanelAudioSensitivityRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding AudioSensitivityHint}">
-            <TextBlock Classes="label" Text="{Binding AudioSensitivityLabel}" />
-            <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
-              <Slider Name="PanelAudioSensitivity" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding AudioHaptics.Sensitivity}"
-                      AutomationProperties.Name="{Binding AudioSensitivityLabel}" AutomationProperties.HelpText="{Binding AudioSensitivityHint}" />
-              <TextBlock Grid.Column="1" Classes="value" Text="{Binding AudioHaptics.SensitivityText}" />
-            </Grid>
-          </Grid>
-          <Grid Classes="panelRow" ColumnDefinitions="*,Auto">
-            <TextBlock Classes="label" Text="{Binding AudioBandLabel}" />
-            <ListBox Grid.Column="1" Classes="panelControl" Theme="{StaticResource Segmented}" ItemsSource="{Binding AudioHaptics.BandChoices}"
-                     SelectedIndex="{Binding AudioHaptics.BandIndex}" ItemTemplate="{StaticResource SegmentText}" AutoScrollToSelectedItem="False"
-                     AutomationProperties.Name="{Binding AudioBandLabel}" />
-          </Grid>
+    <!-- The Vibration tab's view picker: line tabs (not the filled switch of the segments above it), as wide as the card,
+         equal steps; the picked one bright and semibold over an accent underline, the others secondary. A long name wraps
+         to two centred lines -->
+    <ControlTheme x:Key="LineTabItem" TargetType="ListBoxItem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+      <Setter Property="Padding" Value="8,4,8,6" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <ContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                              Padding="{TemplateBinding Padding}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" Foreground="{TemplateBinding Foreground}"
+                              FontWeight="{TemplateBinding FontWeight}" />
+            <Border Name="PART_Underline" Height="2" CornerRadius="1" VerticalAlignment="Bottom" Background="Transparent" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      </Style>
+      <Style Selector="^:selected">
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </Style>
+      <Style Selector="^:selected /template/ Border#PART_Underline">
+        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      </Style>
+      <Style Selector="^:focus-visible">
+        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="LineTabs" TargetType="ListBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="SelectionMode" Value="Single" />
+      <Setter Property="ItemContainerTheme" Value="{StaticResource LineTabItem}" />
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+      </Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+    <!-- Under a Vibration view's drawing: the "In Use" chip while this view is the one in effect for the game (never in the
+         profile editor); under the drawing, so the rows beside it start level with the drawing in every view -->
+    <DataTemplate x:Key="ActiveChip" x:DataType="vm:GamePanelViewModel">
+      <Border Classes="tag on" Name="PanelActiveChip" HorizontalAlignment="Left" Margin="0,8,0,0" IsVisible="{Binding ShowsActiveChip}" ToolTip.Tip="{Binding ActiveNowTip}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <c:IconSlot Data="{x:Static c:IconPaths.Pulse}" Size="12" Stroke="{StaticResource TextBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ActiveNowText}" />
         </StackPanel>
-      </StackPanel>
+      </Border>
     </DataTemplate>
     <!-- On the default profile, the Vibration and Triggers segments show one box with the state, what the button does and
          the button -->
@@ -155,6 +174,39 @@
     </Style>
     <Style Selector="ListBox#PanelTabs ListBoxItem:selected TextBlock.tabRegular">
       <Setter Property="Opacity" Value="0" />
+    </Style>
+    <!-- The profile editor has no Game segment: the switch keeps Vibration and Triggers (same indexes), two thirds as wide -->
+    <Style Selector="ListBox#PanelTabs">
+      <Setter Property="Width" Value="420" />
+    </Style>
+    <Style Selector="ListBox#PanelTabs.editor">
+      <Setter Property="Width" Value="280" />
+    </Style>
+    <Style Selector="ListBox#PanelTabs.editor ListBoxItem:nth-child(1)">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- In the profile editor (no picture, no actions) the switch moves up into the header band, left of Close, so the
+         Triggers segment has the room of its fallback card -->
+    <Style Selector="Grid#PanelTabsRow">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Margin" Value="0,0,0,14" />
+    </Style>
+    <Style Selector="Grid#PanelRoot.editor Grid#PanelTabsRow">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,52,16" />
+    </Style>
+    <Style Selector="Grid#PanelRoot.editor StackPanel#PanelTitleBlock">
+      <Setter Property="Margin" Value="0,0,296,0" />
+    </Style>
+    <!-- A Vibration view: its drawing left, its rows right -->
+    <Style Selector="Grid.vibrationView">
+      <Setter Property="ColumnSpacing" Value="24" />
+    </Style>
+    <!-- Screen readers hear a view's name with the mark when it is the one in effect -->
+    <Style Selector="ListBox#PanelVibrationViews ListBoxItem" x:DataType="vm:VibrationViewOption">
+      <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
     </Style>
     <!-- The default profile's offer (Vibration, Triggers): one quiet box instead of loose lines -->
     <Style Selector="Border.offer">
@@ -264,18 +316,19 @@
     </Style>
   </UserControl.Styles>
   <!-- As tall on every segment (MinHeight; the dialog keeps its size), 26 px in from the dialog's edge on both sides -->
-  <Grid RowDefinitions="Auto,Auto,*" MinHeight="564" Margin="0,0,12,0">
+  <Grid Name="PanelRoot" RowDefinitions="Auto,Auto,*" MinHeight="564" Margin="0,0,12,0" Classes.editor="{Binding IsProfileEditor}">
     <!-- One band: picture | name, under it the source and the state chip (or, while closing the game, what is happening) |
          the actions | the panel's own close -->
     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="16" Margin="0,0,0,16">
-      <c:GameThumbnail Source="{Binding Game.Image, FallbackValue={x:Null}}" Name="PanelPicture" Width="137" Height="64" CornerRadius="10" VerticalAlignment="Top" />
-      <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
-        <TextBlock Name="PanelTitle" Classes="h1" Text="{Binding Game.Name, FallbackValue=''}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                   ToolTip.Tip="{Binding Game.Name, FallbackValue=''}" />
+      <c:GameThumbnail Source="{Binding Game.Image, FallbackValue={x:Null}}" Name="PanelPicture" Width="137" Height="64" CornerRadius="10" VerticalAlignment="Top"
+                       IsVisible="{Binding !IsProfileEditor}" />
+      <StackPanel Grid.Column="1" Name="PanelTitleBlock" Spacing="5" VerticalAlignment="Center">
+        <TextBlock Name="PanelTitle" Classes="h1" Text="{Binding TitleText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                   ToolTip.Tip="{Binding TitleText}" />
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock Classes="caption" Text="{Binding SourceText}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-          <Border Classes="tag" Classes.on="{Binding IsGameRunning}" Name="PanelStateChip">
-            <TextBlock Text="{Binding StateText}" />
+          <Border Classes="tag" Classes.on="{Binding IsStateOn}" Name="PanelStateChip" IsVisible="{Binding ShowsStateChip}">
+            <TextBlock Text="{Binding HeaderStateText}" />
           </Border>
           <TextBlock Name="PanelClosingText" Classes="caption" Text="{Binding ClosingText}" IsVisible="{Binding IsClosing}" VerticalAlignment="Center" TextWrapping="NoWrap" />
         </StackPanel>
@@ -323,9 +376,9 @@
     </Grid>
     <!-- The segments (the app's tab switch, as on Settings and Controller); Ctrl+Tab and Ctrl+Shift+Tab switch them too. On
          Vibration and Triggers with a profile of the game's own, the profile they edit at the right -->
-    <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,14">
+    <Grid Name="PanelTabsRow" ColumnDefinitions="Auto,*" ColumnSpacing="12">
       <ListBox Name="PanelTabs" Theme="{StaticResource Segmented}" ItemsSource="{Binding Tabs}" SelectedIndex="{Binding SelectedSegment}"
-               HorizontalAlignment="Left" Width="420" AutoScrollToSelectedItem="False" AutomationProperties.Name="{Binding TabsLabel}">
+               Classes.editor="{Binding IsProfileEditor}" HorizontalAlignment="Left" AutoScrollToSelectedItem="False" AutomationProperties.Name="{Binding TabsLabel}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:TabOption">
             <!-- Regular, and semibold while selected: both labels always laid out (one see-through), so every segment is as wide
@@ -508,62 +561,156 @@
           </Border>
         </StackPanel>
 
-        <!-- 2. Vibration: the game's own haptics (supported games) and the classic rumble as levels left, sound to haptics
-             right; on the default profile the offer to give the game its own settings -->
+        <!-- 2. Vibration: one card; at its top the view picker (the game's own effects while they reach the controller, or
+             classic rumble with sound to haptics under it; the one in effect for the game marked; hidden with nothing to
+             pick), under it the picked view alone: each part's drawing left, its rows right. The card keeps the height of
+             its tallest view (code-behind). On the default profile the offer to give the game its own settings -->
         <StackPanel Name="VibrationSegment" VerticalAlignment="Top" IsVisible="{Binding IsVibrationSegment}">
           <ContentControl Classes="single" Content="{Binding}" ContentTemplate="{StaticResource OwnSettingsOffer}" HorizontalAlignment="Left" IsVisible="{Binding UsesDefault}" />
-          <Grid Name="VibrationColumns" IsVisible="{Binding HasOwnProfile}">
-            <Border Classes="panel mock fill" Name="VibrationLeftCard">
-              <StackPanel Name="VibrationLeft" Spacing="4">
-                <StackPanel Name="PanelGameEffects" Spacing="4" IsVisible="{Binding IsSupported}">
-                  <TextBlock Classes="section" Text="{Binding Feel.GameCardTitle}" Margin="0,0,0,4" />
-                  <Border Classes="preview">
-                    <c:LevelPlot Height="76" Name="PanelHapticsPlot" Kind="Haptics" Maximum="300" Level="{Binding Feel.GameHapticsLevel}" />
-                  </Border>
-                  <Grid Classes="panelRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Feel.GameHapticsHint}" Margin="0,2,0,0">
-                    <TextBlock Classes="label" Text="{Binding Feel.GameHapticsLabel}" />
-                    <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
-                      <Slider Maximum="300" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Feel.GameHapticsLevel}" AutomationProperties.Name="{Binding Feel.GameHapticsLabel}" />
-                      <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.GameHapticsText}" />
+          <Border Classes="panel mock" Name="VibrationCard" IsVisible="{Binding HasOwnProfile}">
+            <StackPanel>
+              <ListBox Name="PanelVibrationViews" Theme="{StaticResource LineTabs}" ItemsSource="{Binding VibrationViews}" SelectedItem="{Binding SelectedVibrationView}"
+                       AutoScrollToSelectedItem="False" AutomationProperties.Name="{Binding VibrationViewsLabel}" IsVisible="{Binding ShowsVibrationPicker}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:VibrationViewOption">
+                    <!-- The mark of the view in effect: a small pulse before the name, in the text's colour -->
+                    <DockPanel HorizontalAlignment="Center">
+                      <c:IconSlot DockPanel.Dock="Left" Name="VibrationViewActiveMark" Data="{x:Static c:IconPaths.Pulse}" Size="12" Margin="0,0,6,0"
+                                  Stroke="{Binding $parent[ListBoxItem].Foreground}" VerticalAlignment="Center" IsVisible="{Binding IsActive}"
+                                  ToolTip.Tip="{Binding ActiveTip}" />
+                      <TextBlock Text="{Binding Name}" Foreground="{Binding $parent[ListBoxItem].Foreground}" TextWrapping="Wrap" TextAlignment="Center"
+                                 VerticalAlignment="Center" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <Border Classes="divider" Margin="0,0,0,14" IsVisible="{Binding ShowsVibrationPicker}" />
+              <Panel Name="VibrationViewsHost">
+
+                <!-- The game's own effects: their haptics drawn left; the level and that classic rumble joins them right -->
+                <Grid Name="PanelGameEffects" Classes="vibrationView" IsVisible="{Binding ShowsGameEffectsView}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="42*" MinWidth="220" />
+                    <ColumnDefinition Width="58*" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Top">
+                    <Border Classes="preview">
+                      <c:LevelPlot Height="128" Name="PanelHapticsPlot" Kind="Haptics" Maximum="300" Level="{Binding Feel.GameHapticsLevel}" />
+                    </Border>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ActiveChip}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Name="PanelGameEffectsRows" Spacing="4">
+                    <Grid Classes="panelRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Feel.GameHapticsHint}">
+                      <TextBlock Classes="label" Text="{Binding Feel.GameHapticsLabel}" />
+                      <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
+                        <Slider Maximum="300" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Feel.GameHapticsLevel}" AutomationProperties.Name="{Binding Feel.GameHapticsLabel}" />
+                        <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.GameHapticsText}" />
+                      </Grid>
                     </Grid>
-                  </Grid>
-                  <Border Classes="divider" Margin="0,8,0,8" />
-                </StackPanel>
-                <StackPanel Name="PanelClassicRumble" Spacing="4">
-                  <TextBlock Classes="section" Text="{Binding ClassicRumbleTitle}" Margin="0,0,0,4" />
-                  <Border Classes="preview">
-                    <Panel>
-                      <c:LevelPlot Height="64" Name="PanelRumbleSoftPlot" Kind="Soft" Maximum="200" Level="{Binding Feel.RumbleLevel}"
-                                   IsVisible="{Binding Feel.FeelIndex, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=1}" />
-                      <c:LevelPlot Height="64" Name="PanelRumblePunchyPlot" Kind="Punchy" Maximum="200" Level="{Binding Feel.RumbleLevel}"
-                                   IsVisible="{Binding Feel.FeelIndex, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1}" />
-                    </Panel>
-                  </Border>
-                  <Grid Classes="panelRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Feel.RumbleHint}" Margin="0,2,0,0">
-                    <TextBlock Classes="label" Text="{Binding Feel.RumbleLabel}" />
-                    <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
-                      <Slider Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Feel.RumbleLevel}" AutomationProperties.Name="{Binding Feel.RumbleLabel}" />
-                      <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.RumbleText}" />
+                    <TextBlock Classes="caption" Name="PanelGameEffectsNote" Text="{Binding GameHapticsMixNote}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Grid>
+
+                <!-- Classic rumble left, sound to haptics right (the pair that runs together), each under its heading: its
+                     drawing, then its rows -->
+                <Grid Name="PanelRumbleAndAudio" ColumnDefinitions="*,*" ColumnSpacing="24" IsVisible="{Binding ShowsRumbleView}">
+                <StackPanel Spacing="8">
+                <TextBlock Classes="section" Name="PanelClassicRumbleTitle" Text="{Binding ClassicRumbleTitle}" />
+                <!-- Classic rumble: its levels drawn left (soft or sharp); the level and the feel right -->
+                <Grid Name="PanelClassicRumble" RowDefinitions="Auto,Auto" RowSpacing="10">
+                  <StackPanel VerticalAlignment="Top">
+                    <Border Classes="preview">
+                      <Panel>
+                        <c:LevelPlot Height="96" Name="PanelRumbleSoftPlot" Kind="Soft" Maximum="200" Level="{Binding Feel.RumbleLevel}"
+                                     IsVisible="{Binding Feel.FeelIndex, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=1}" />
+                        <c:LevelPlot Height="96" Name="PanelRumblePunchyPlot" Kind="Punchy" Maximum="200" Level="{Binding Feel.RumbleLevel}"
+                                     IsVisible="{Binding Feel.FeelIndex, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1}" />
+                      </Panel>
+                    </Border>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ActiveChip}" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="1" Name="PanelClassicRumbleRows" Spacing="4">
+                    <Grid Classes="panelRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Feel.RumbleHint}">
+                      <TextBlock Classes="label" Text="{Binding Feel.RumbleLabel}" />
+                      <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
+                        <Slider Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Feel.RumbleLevel}" AutomationProperties.Name="{Binding Feel.RumbleLabel}" />
+                        <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.RumbleText}" />
+                      </Grid>
                     </Grid>
-                  </Grid>
-                  <Grid Classes="panelRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Feel.FeelHint}">
-                    <TextBlock Classes="label" Text="{Binding Feel.FeelLabel}" />
-                    <ListBox Grid.Column="1" Classes="panelControl" Theme="{StaticResource Segmented}" ItemsSource="{Binding Feel.FeelChoices}"
-                             SelectedIndex="{Binding Feel.FeelIndex}" ItemTemplate="{StaticResource SegmentText}" AutoScrollToSelectedItem="False"
-                             AutomationProperties.Name="{Binding Feel.FeelLabel}" />
-                  </Grid>
+                    <Grid Classes="panelRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Feel.FeelHint}">
+                      <TextBlock Classes="label" Text="{Binding Feel.FeelLabel}" />
+                      <ListBox Grid.Column="1" Classes="panelControl" Theme="{StaticResource Segmented}" ItemsSource="{Binding Feel.FeelChoices}"
+                               SelectedIndex="{Binding Feel.FeelIndex}" ItemTemplate="{StaticResource SegmentText}" AutoScrollToSelectedItem="False"
+                               AutomationProperties.Name="{Binding Feel.FeelLabel}" />
+                    </Grid>
+                  </StackPanel>
+                </Grid>
+
+                <!-- Sound to haptics: the sound with the threshold Sensitivity puts on it and the haptics made from it, and the
+                     sentence under the drawing, left; right the switch (what it is doing now as a caption under its name while
+                     on; never greyed out: it can always be turned off, and on again to try once more), the note on the game's
+                     own rumble or effects, then strength, sensitivity and Bass | Full Sound (greyed out while the engine cannot
+                     capture the sound) -->
                 </StackPanel>
-              </StackPanel>
-            </Border>
-            <Border Classes="panel mock fill" Name="VibrationRight">
-              <ContentControl Content="{Binding}" ContentTemplate="{StaticResource AudioSection}" />
-            </Border>
-          </Grid>
+                <StackPanel Grid.Column="1" Spacing="8">
+                <TextBlock Classes="section" Name="PanelAudioTitle" Text="{Binding AudioSectionTitle}" />
+                <Grid Name="PanelAudio" RowDefinitions="Auto,Auto" RowSpacing="10">
+                  <StackPanel Spacing="4" VerticalAlignment="Top">
+                    <Border Classes="preview">
+                      <c:GatePlot Height="96" Name="PanelGatePlot" IsOn="{Binding AudioGateOn}" Sensitivity="{Binding AudioHaptics.Sensitivity}" Strength="{Binding AudioHaptics.Strength}"
+                                  IsFullSound="{Binding AudioHaptics.BandIndex, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1}"
+                                  SoundWord="{Binding GateSoundWord}" ThresholdWord="{Binding GateThresholdWord}" HapticsWord="{Binding GateHapticsWord}" />
+                    </Border>
+                    <TextBlock Classes="caption" Name="PanelGateCaption" Text="{Binding GatePlotCaptionText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="1" Name="PanelAudioRows" Spacing="4">
+                    <Grid Classes="panelRow" Name="PanelAudioRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding AudioHint}">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="label" Name="PanelAudioLabel" Text="{Binding AudioTitle}" />
+                        <TextBlock Classes="caption" Name="PanelAudioStatus" Text="{Binding AudioHaptics.Status}" IsVisible="{Binding AudioHaptics.On}" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1" Name="PanelAudioSwitch" IsChecked="{Binding AudioHaptics.On}" OnContent="{x:Null}" OffContent="{x:Null}"
+                                    AutomationProperties.Name="{Binding AudioTitle}" />
+                    </Grid>
+                    <TextBlock Classes="caption" Name="PanelAudioNote" Text="{Binding AudioRumbleNote}" TextWrapping="Wrap" />
+                    <StackPanel Spacing="4" IsEnabled="{Binding AudioHaptics.Available}">
+                      <Grid Classes="panelRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="label" Text="{Binding AudioStrengthLabel}" />
+                        <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
+                          <Slider Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding AudioHaptics.Strength}"
+                                  AutomationProperties.Name="{Binding AudioStrengthLabel}" />
+                          <TextBlock Grid.Column="1" Classes="value" Text="{Binding AudioHaptics.StrengthText}" />
+                        </Grid>
+                      </Grid>
+                      <!-- How quiet a sound can be and still become haptics (where the noise gate opens) -->
+                      <Grid Classes="panelRow" Name="PanelAudioSensitivityRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding AudioSensitivityHint}">
+                        <TextBlock Classes="label" Text="{Binding AudioSensitivityLabel}" />
+                        <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
+                          <Slider Name="PanelAudioSensitivity" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding AudioHaptics.Sensitivity}"
+                                  AutomationProperties.Name="{Binding AudioSensitivityLabel}" AutomationProperties.HelpText="{Binding AudioSensitivityHint}" />
+                          <TextBlock Grid.Column="1" Classes="value" Text="{Binding AudioHaptics.SensitivityText}" />
+                        </Grid>
+                      </Grid>
+                      <Grid Classes="panelRow" ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="label" Text="{Binding AudioBandLabel}" />
+                        <ListBox Grid.Column="1" Classes="panelControl" Theme="{StaticResource Segmented}" ItemsSource="{Binding AudioHaptics.BandChoices}"
+                                 SelectedIndex="{Binding AudioHaptics.BandIndex}" ItemTemplate="{StaticResource SegmentText}" AutoScrollToSelectedItem="False"
+                                 AutomationProperties.Name="{Binding AudioBandLabel}" />
+                      </Grid>
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+                </StackPanel>
+                </Grid>
+              </Panel>
+            </StackPanel>
+          </Border>
         </StackPanel>
 
         <!-- 3. Triggers: a card per trigger (its travel with the custom effect on it, then the effect and its sliders); under
-             both the game's own trigger strength (supported games) left and Try right (with nothing for the left, Try takes
-             the whole width: code-behind), or with Trigger Rumble shown one card with all three -->
+             both the game's own trigger strength (when its effects reach the controller) and the fallback trigger effect
+             (when they do not; both in the profile editor) left and Try right, or with Trigger Rumble shown one card with
+             all of them -->
         <StackPanel Name="TriggersSegment" VerticalAlignment="Top" IsVisible="{Binding IsTriggersSegment}">
           <ContentControl Classes="single" Content="{Binding}" ContentTemplate="{StaticResource OwnSettingsOffer}" HorizontalAlignment="Left" IsVisible="{Binding UsesDefault}" />
           <StackPanel Name="TriggersColumns" Spacing="12" IsVisible="{Binding HasOwnProfile}">
@@ -690,51 +837,94 @@
                 </StackPanel>
               </Border>
             </Grid>
-            <Grid Name="TriggersFooter" ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding !Feel.ShowsTriggerRumble}">
-              <Border Classes="panel mock fill" Name="TriggersLeftCard" Padding="16,10" IsVisible="{Binding IsSupported}">
-                <StackPanel Name="TriggersLeft" VerticalAlignment="Center">
-                  <Grid Classes="panelRow" Name="PanelTriggerStrengthRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Feel.TriggerHint}">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                      <TextBlock Classes="label" Text="{Binding Feel.TriggerLabel}" />
-                      <TextBlock Classes="caption" Text="{Binding GameEffectsShortText}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
-                      <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Feel.TriggerStrength}" AutomationProperties.Name="{Binding Feel.TriggerLabel}" />
-                      <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.TriggerStrengthText}" />
-                    </Grid>
+            <Grid Name="TriggersFooter" ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding ShowsTriggersFooter}">
+              <Border Classes="panel mock fill" Name="TriggersLeftCard" Padding="16,10">
+                <Grid Classes="panelRow" Name="PanelTriggerStrengthRow" ColumnDefinitions="*,Auto" VerticalAlignment="Center" ToolTip.Tip="{Binding Feel.TriggerHint}">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="label" Text="{Binding Feel.TriggerLabel}" />
+                    <TextBlock Classes="caption" Text="{Binding GameEffectsShortText}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Grid Grid.Column="1" Classes="panelControl sliderValue" ColumnDefinitions="*,Auto">
+                    <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Feel.TriggerStrength}" AutomationProperties.Name="{Binding Feel.TriggerLabel}" />
+                    <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.TriggerStrengthText}" />
                   </Grid>
-                </StackPanel>
+                </Grid>
               </Border>
-              <!-- Try both triggers' custom effects (only while one is set) -->
+              <!-- Try the triggers as they feel with no game effect (only while a Custom Trigger or the fallback effect is set) -->
               <Border Grid.Column="1" Classes="panel mock fill" Name="TryCard" Padding="16,10">
                 <Grid Name="TryCustomTriggerRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="36" VerticalAlignment="Center">
                   <TextBlock Classes="caption" Text="{Binding TryShortText}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <Button Grid.Column="1" Name="TryCustomTriggerButton" Theme="{StaticResource QuietButton}" Width="96" VerticalAlignment="Center" HorizontalContentAlignment="Center"
-                          Command="{Binding TryCustomTriggersCommand}" IsEnabled="{Binding CanTryCustomTriggers}" Content="{Binding TryText}" ToolTip.Tip="{Binding TryHint}"
+                          Command="{Binding TryTriggersCommand}" IsEnabled="{Binding CanTryTriggers}" Content="{Binding TryText}" ToolTip.Tip="{Binding TryHint}"
                           AutomationProperties.Name="{Binding TryText}" AutomationProperties.HelpText="{Binding TryHint}" />
                 </Grid>
               </Border>
             </Grid>
+            <!-- The fallback trigger effect (a game whose own effects do not reach the controller, and the profile editor): one
+                 card, its labels in one column; the game's trigger strength (the profile editor), the effect with its strength
+                 (off while the effect is Off) and Try (its sentence is its tooltip), and under them when the fallback is used -->
+            <Border Classes="panel mock" Name="TriggersFallbackCard" Padding="16,10" IsVisible="{Binding ShowsFallbackCard}">
+              <Grid Name="PanelFallback" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16">
+                <TextBlock Classes="label" Name="PanelFallbackTriggerLabel" Text="{Binding Feel.TriggerLabel}" VerticalAlignment="Center" TextWrapping="NoWrap" Margin="0,0,0,6"
+                           IsVisible="{Binding ShowsGameEffects}" ToolTip.Tip="{Binding Feel.TriggerHint}" />
+                <Grid Grid.Column="1" Name="PanelFallbackTriggerStrength" Classes="sliderValue" ColumnDefinitions="*,Auto" MinHeight="36" Margin="0,0,0,6" IsVisible="{Binding ShowsGameEffects}"
+                      ToolTip.Tip="{Binding Feel.TriggerHint}">
+                  <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Feel.TriggerStrength}" AutomationProperties.Name="{Binding Feel.TriggerLabel}" />
+                  <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.TriggerStrengthText}" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Grid.Row="1" Classes="label" Name="PanelFallbackLabel" Text="{Binding Feel.FallbackLabel}" VerticalAlignment="Center" TextWrapping="NoWrap"
+                           ToolTip.Tip="{Binding Feel.FallbackHint}" />
+                <Grid Grid.Row="1" Grid.Column="1" Name="PanelFallbackRow" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                  <ComboBox Name="PanelFallbackPicker" Width="150" c:PopupScrollGuard.Contain="True" ItemsSource="{Binding Feel.FallbackChoices}"
+                            SelectedIndex="{Binding Feel.FallbackIndex}" AutomationProperties.Name="{Binding Feel.FallbackLabel}" VerticalAlignment="Center"
+                            ToolTip.Tip="{Binding Feel.FallbackHint}" />
+                  <Grid Grid.Column="1" Name="PanelFallbackStrengthRow" Classes="sliderValue" ColumnDefinitions="*,Auto" IsEnabled="{Binding Feel.HasFallback}"
+                        ToolTip.Tip="{Binding Feel.FallbackStrengthHint}">
+                    <Slider Name="PanelFallbackStrength" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Feel.FallbackStrength}"
+                            AutomationProperties.Name="{Binding Feel.FallbackStrengthLabel}" />
+                    <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.FallbackStrengthText}" VerticalAlignment="Center" />
+                  </Grid>
+                </Grid>
+                <Button Grid.Row="1" Grid.Column="2" Name="TryCustomTriggerButtonFallback" Theme="{StaticResource QuietButton}" Width="96" VerticalAlignment="Center"
+                        HorizontalContentAlignment="Center" Command="{Binding TryTriggersCommand}" IsEnabled="{Binding CanTryTriggers}" Content="{Binding TryText}"
+                        ToolTip.Tip="{Binding TryHint}" AutomationProperties.Name="{Binding TryText}" AutomationProperties.HelpText="{Binding TryHint}" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Classes="caption" Name="PanelFallbackNote" Text="{Binding FallbackNoteText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+              </Grid>
+            </Border>
             <!-- With the Trigger Rumble picker showing (only the Xbox Series type sends it; the tooltip says so; while the
                  experimental setting is on): one card with the strength, the picker and Try side by side (Try's sentence is
                  its tooltip) -->
             <Border Classes="panel mock" Name="TriggersRumbleCard" Padding="16,10" IsVisible="{Binding Feel.ShowsTriggerRumble}">
-              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" MinHeight="36">
-                <TextBlock Classes="label" Text="{Binding Feel.TriggerLabel}" VerticalAlignment="Center" TextWrapping="NoWrap" IsVisible="{Binding IsSupported}"
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8" MinHeight="36">
+                <TextBlock Classes="label" Text="{Binding Feel.TriggerLabel}" VerticalAlignment="Center" TextWrapping="NoWrap" IsVisible="{Binding ShowsGameEffects}"
                            ToolTip.Tip="{Binding Feel.TriggerHint}" />
-                <Grid Grid.Column="1" Classes="sliderValue" ColumnDefinitions="*,Auto" MinWidth="150" Margin="0,0,10,0" VerticalAlignment="Center" IsVisible="{Binding IsSupported}">
+                <Grid Grid.Column="1" Classes="sliderValue" ColumnDefinitions="*,Auto" MinWidth="150" Margin="0,0,10,0" VerticalAlignment="Center" IsVisible="{Binding ShowsGameEffects}">
                   <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Feel.TriggerStrength}" AutomationProperties.Name="{Binding Feel.TriggerLabel}" />
                   <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.TriggerStrengthText}" VerticalAlignment="Center" />
                 </Grid>
                 <Grid Grid.Column="2" Name="PanelTriggerRumbleRow" ColumnDefinitions="Auto,Auto" ColumnSpacing="10" Margin="0,0,10,0" VerticalAlignment="Center"
                       ToolTip.Tip="{Binding Feel.TriggerRumbleHint}">
                   <TextBlock Classes="label" Text="{Binding Feel.TriggerRumbleLabel}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-                  <ComboBox Grid.Column="1" Name="PanelTriggerRumble" Width="140" c:PopupScrollGuard.Contain="True" ItemsSource="{Binding Feel.TriggerRumbleChoices}"
+                  <ComboBox Grid.Column="1" Name="PanelTriggerRumble" Width="128" c:PopupScrollGuard.Contain="True" ItemsSource="{Binding Feel.TriggerRumbleChoices}"
                             SelectedIndex="{Binding Feel.TriggerRumbleIndex}" AutomationProperties.Name="{Binding Feel.TriggerRumbleLabel}" />
                 </Grid>
-                <Button Grid.Column="3" Name="TryCustomTriggerButtonWide" Theme="{StaticResource QuietButton}" Width="96" VerticalAlignment="Center" HorizontalContentAlignment="Center"
-                        Command="{Binding TryCustomTriggersCommand}" IsEnabled="{Binding CanTryCustomTriggers}" Content="{Binding TryText}" ToolTip.Tip="{Binding TryHint}"
+                <Button Grid.Column="3" Name="TryCustomTriggerButtonWide" Theme="{StaticResource QuietButton}" Width="96" IsVisible="{Binding ShowsGameEffects}" VerticalAlignment="Center" HorizontalContentAlignment="Center"
+                        Command="{Binding TryTriggersCommand}" IsEnabled="{Binding CanTryTriggers}" Content="{Binding TryText}" ToolTip.Tip="{Binding TryHint}"
                         AutomationProperties.Name="{Binding TryText}" AutomationProperties.HelpText="{Binding TryHint}" />
+                <!-- The fallback trigger effect in the strength's place (no game effects; the row has no room for Try then), or on a
+                     row of its own under it (the profile editor; code-behind): the effect and its strength; when it is used is the
+                     tooltip -->
+                <TextBlock Name="RumbleFallbackLabel" Classes="label" Text="{Binding Feel.FallbackLabel}" VerticalAlignment="Center" TextWrapping="NoWrap"
+                           IsVisible="{Binding ShowsFallback}" ToolTip.Tip="{Binding FallbackNoteText}" />
+                <Grid Grid.Column="1" Name="RumbleFallbackControls" ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,0,10,0" VerticalAlignment="Center"
+                      IsVisible="{Binding ShowsFallback}" ToolTip.Tip="{Binding FallbackNoteText}">
+                  <ComboBox Name="RumbleFallbackPicker" Width="120" c:PopupScrollGuard.Contain="True" ItemsSource="{Binding Feel.FallbackChoices}"
+                            SelectedIndex="{Binding Feel.FallbackIndex}" AutomationProperties.Name="{Binding Feel.FallbackLabel}" VerticalAlignment="Center" />
+                  <!-- No value column here (the row is full): the strength is the slider's tooltip -->
+                  <Slider Grid.Column="1" Name="RumbleFallbackStrength" MinWidth="64" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Feel.FallbackStrength}"
+                          IsEnabled="{Binding Feel.HasFallback}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Feel.FallbackStrengthLabel}"
+                          ToolTip.Tip="{Binding Feel.FallbackStrengthText}" />
+                </Grid>
               </Grid>
             </Border>
           </StackPanel>

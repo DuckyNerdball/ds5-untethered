@@ -192,10 +192,13 @@ public class LinkQualityAppTests
 		fake.LinkQuality = Good;
 		Feed(vm, fake, LinkQuality.Good);
 		Settle();
+		// At rest (no motion; the headless window may report itself active late): the scale is the new top at once.
+		vm.SetWindowActive(false);
 		Sparkline graph = window.GetVisualDescendants().OfType<Sparkline>().Single(g => g.IsEffectivelyVisible);
 		TextBlock note = window.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Name == "ChartNote");
 		Assert.Equal(10, graph.Maximum);
-		Assert.Equal(0, graph.Limit);
+		// The limit is above the scale: not drawn.
+		Assert.False(graph.ShowsLimit);
 		Assert.True(note.IsEffectivelyVisible);
 		Assert.Equal(Text.LiveLast60s(), note.Text);
 		Assert.Equal("ms", graph.Unit);
@@ -213,7 +216,9 @@ public class LinkQualityAppTests
 		fake.LinkQuality = Poor;
 		Feed(vm, fake, LinkQuality.Poor);
 		Settle();
+		vm.SetWindowActive(false);
 		Assert.Equal(LinkLimits.PoorDelayMs, graph.Limit);
+		Assert.True(graph.ShowsLimit);
 		Assert.True(graph.Maximum >= 1.2 * 75 - 0.5, $"top {graph.Maximum}");
 		Assert.Equal(((ISolidColorBrush)window.FindResource("DangerBrush")!).Color, ((ISolidColorBrush)graph.Stroke!).Color);
 		Assert.Equal(top, graph.YOf(graph.Maximum * 3), 3);

@@ -248,7 +248,7 @@ public sealed class GamePanelSegmentsTests
 						{
 							problems.Add($"{at}: the switch is {tabs.Bounds.Width:F1} wide");
 						}
-						string? right = segment switch { GamePanelViewModel.VibrationSegment => "VibrationRight", GamePanelViewModel.TriggersSegment => "TriggersRight", _ => null };
+						string? right = segment switch { GamePanelViewModel.VibrationSegment => "VibrationCard", GamePanelViewModel.TriggersSegment => "TriggersRight", _ => null };
 						if (right != null && Math.Abs(FitCheck.Bounds(Named(view, right), window).Right - close.Right) > 0.5)
 						{
 							problems.Add($"{at}: {right} ends at {FitCheck.Bounds(Named(view, right), window).Right:F1}, Close at {close.Right:F1}");
@@ -286,13 +286,21 @@ public sealed class GamePanelSegmentsTests
 		foreach (int segment in new[] { GamePanelViewModel.GameSegment, GamePanelViewModel.VibrationSegment, GamePanelViewModel.TriggersSegment })
 		{
 			panel.SelectedSegment = segment;
-			FitCheck.Settle(window);
-			foreach (Control c in view.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.TemplatedParent == null
-				&& c is Slider or ComboBox or ToggleSwitch or ListBox or Button && c != tabs && c.Name is not ("ClosePanelButton" or "PanelPlayButton"
-				or "PanelBackToGameButton" or "PanelHideButton" or "PanelCloseGameButton" or "PanelForceCloseButton" or "PanelKeepGameButton")))
+			// Vibration shows one view at a time: every view of it.
+			foreach (VibrationViewOption? option in segment == GamePanelViewModel.VibrationSegment ? panel.VibrationViews.ToList() : [null])
 			{
-				string name = Avalonia.Automation.AutomationProperties.GetName(c) is { Length: > 0 } n ? n : c.Name ?? c.GetType().Name;
-				(where.TryGetValue(name, out HashSet<int>? set) ? set : where[name] = []).Add(segment);
+				if (option != null)
+				{
+					panel.SelectedVibrationView = option;
+				}
+				FitCheck.Settle(window);
+				foreach (Control c in view.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.TemplatedParent == null
+					&& c is Slider or ComboBox or ToggleSwitch or ListBox or Button && c != tabs && c.Name is not ("ClosePanelButton" or "PanelPlayButton"
+					or "PanelBackToGameButton" or "PanelHideButton" or "PanelCloseGameButton" or "PanelForceCloseButton" or "PanelKeepGameButton")))
+				{
+					string name = Avalonia.Automation.AutomationProperties.GetName(c) is { Length: > 0 } n ? n : c.Name ?? c.GetType().Name;
+					(where.TryGetValue(name, out HashSet<int>? set) ? set : where[name] = []).Add(segment);
+				}
 			}
 		}
 		window.Close();
@@ -311,9 +319,10 @@ public sealed class GamePanelSegmentsTests
 			Text.CustomTriggerStart(), Text.CustomTriggerEnd(), Text.CustomTriggerForce(), Text.FallbackFrequency(), Text.TryAction());
 	}
 
-	// Triggers for an unsupported game without trigger rumble: nothing for the footer's left card, so Try takes the width.
+	// Triggers for an unsupported game without trigger rumble: no trigger strength, so the footer is the fallback card across
+	// the width, Try at its right.
 	[AvaloniaFact]
-	public async Task Triggers_WithNothingOnTheLeft_TryTakesTheFooter()
+	public async Task Triggers_WithoutTheGamesEffects_TheFallbackCardTakesTheFooter()
 	{
 		(MainWindowViewModel vm, MainWindow window) = await GamePanelTests.OpenPanel("unsupported", "en", 1152, 700);
 		GamePanelViewModel panel = vm.SupportedGames.Panel;
@@ -321,11 +330,12 @@ public sealed class GamePanelSegmentsTests
 		panel.SelectedSegment = GamePanelViewModel.TriggersSegment;
 		FitCheck.Settle(window);
 		(GamePanelView view, _) = Find(window);
-		Assert.False(Named(view, "TriggersLeft").IsEffectivelyVisible);
+		Assert.False(Named(view, "TriggersFooter").IsEffectivelyVisible);
 		Rect columns = FitCheck.Bounds(Named(view, "TriggersColumns"), window);
-		Rect tryCard = FitCheck.Bounds(Named(view, "TryCard"), window);
-		Assert.Equal(columns.Left, tryCard.Left, 0.5);
-		Assert.Equal(columns.Right, tryCard.Right, 0.5);
+		Rect card = FitCheck.Bounds(Named(view, "TriggersFallbackCard"), window);
+		Assert.Equal(columns.Left, card.Left, 0.5);
+		Assert.Equal(columns.Right, card.Right, 0.5);
+		Assert.True(FitCheck.Bounds(Named(view, "TryCustomTriggerButtonFallback"), window).Right > card.Right - 40);
 
 		// Trigger rumble shown: one footer card with the picker and Try, under the trigger cards.
 		vm.Settings.XboxTriggerRumbleOn = true;

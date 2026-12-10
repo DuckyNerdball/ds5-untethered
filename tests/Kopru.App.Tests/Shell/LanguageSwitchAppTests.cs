@@ -75,7 +75,7 @@ public sealed class LanguageSwitchAppTests
 		})));
 		// Choices away from the defaults, a profile of the user's own (the default one stays active).
 		ControllerProfile racing = vm.Settings.Profiles.Create("Racing", vm.Settings.CaptureValues())!;
-		vm.Overview.Quick.HapticsIndex = 0;
+		vm.Overview.Quick.LightLevel = 35;
 		vm.Overview.Quick.MicButtonModeIndex = 1;
 		vm.Settings.Remap = vm.Settings.Remap.With(DsButton.Cross, DsButton.Circle);
 		vm.Settings.PadType.Selected = vm.Settings.PadType.Options[2];
@@ -123,10 +123,11 @@ public sealed class LanguageSwitchAppTests
 			Assert.Equal(Text.ProfileDefault(now), Assert.IsType<ProfileOption>(profile.SelectedItem).Name);
 			Assert.Contains(Text.ProfileDefault(now), Visible(profile));
 			Assert.Contains("Racing", ((IEnumerable<ProfileOption>)profile.ItemsSource!).Select(o => o.Name));
-			Assert.Contains(Text.StepLight(now), Visible(overview));
+			Assert.Contains(Text.MicButtonMute(now), Visible(overview));
+			Assert.Contains(Text.PercentValue(35, now), Visible(overview));
 			if (old != now)
 			{
-				Assert.DoesNotContain(Text.StepLight(old), Visible(overview));
+				Assert.DoesNotContain(Text.MicButtonMute(old), Visible(overview));
 				Assert.DoesNotContain(Text.ProfileDefault(old), Visible(overview));
 			}
 			Stops[2].Open(vm);
@@ -142,7 +143,7 @@ public sealed class LanguageSwitchAppTests
 			Assert.Contains(Text.ButtonName(DsButton.Circle, now), Visible(remap));
 			Assert.Contains(Text.ButtonRemapping(now), Visible(remap));
 			// The settings themselves never changed.
-			Assert.Equal(0, vm.Overview.Quick.HapticsIndex);
+			Assert.Equal(35, vm.Overview.Quick.LightLevel);
 			Assert.Equal(1, vm.Overview.Quick.MicButtonModeIndex);
 			Assert.Equal(DsButton.Circle, vm.Settings.Remap.TargetOf(DsButton.Cross));
 			Assert.Equal(ProfileBook.DefaultId, vm.Settings.Profiles.Active.Id);

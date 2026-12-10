@@ -364,12 +364,6 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		RunTest(() => Selected.TestTriggersAsync(bytes, effect == TriggerTestEffect.Off ? TimeSpan.Zero : TriggerTestLength));
 	}
 
-	public void TestFallbackTrigger()
-	{
-		byte[] bytes = FallbackTestEffect(settings);
-		RunTest(() => Selected.TestTriggersAsync(bytes, settings.FallbackTrigger == FallbackTrigger.Off ? TimeSpan.Zero : TriggerTestLength));
-	}
-
 	public void TestTriggers(byte[] right, byte[] left) =>
 		RunTest(() => Selected.TestTriggersAsync(right, left, TriggerTestLength));
 
@@ -380,10 +374,6 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		// Through the host's light worker: the next settings push puts the user's light back.
 		AppliersFor(target).Light.Post(BridgeManager.LightForSlot(light, target.Slot));
 	}
-
-	// The fallback effect as the settings have it (strength and shape), for Try Trigger Effect.
-	public static byte[] FallbackTestEffect(ControllerSettings value) =>
-		GameProfiles.Effect(value.FallbackTrigger, value.FallbackStrength / 100, value.FallbackShape);
 
 	// Test effects at the trigger strength setting (0-100 % maps to the effects' 1-8 steps), in the default shape: the
 	// controller's output tests are fixed presets.
@@ -526,9 +516,18 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		Volatile.Write(ref meterRunning, 0);
 		await StopOthersAsync("app exit").ConfigureAwait(false);
 		await host.StopAsync("app exit").ConfigureAwait(false);
+		if (IsSessionEnding())
+		{
+			// Windows starts no programs now, so HidHideCLI would fail with an error window; the next start recovers it.
+			AppLog.Write("app exit while Windows ends the session: hiding left for the next start to recover");
+			return;
+		}
 		// The active hiding session first, then the early registration made at app start.
 		await HidingLifecycle.StopAsync(hiding).ConfigureAwait(false);
 	}
+
+	// Whether Windows is ending the session at exit (WindowsSession; tests set their own).
+	public Func<bool> IsSessionEnding { get; set; } = WindowsSession.IsEnding;
 
 	public void Dispose()
 	{

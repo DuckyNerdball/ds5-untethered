@@ -15,7 +15,7 @@ namespace Kopru.App.Tests;
 
 // The Games page at every window size and in both languages, with the list update on (its controls shown): every game row
 // shares one column layout, so a row with a button under its name (Oyna) keeps the same pickers and name width as the others (each picker
-// on one edge, side by side where the list is wide); the page holds no profile settings (they are on Haptics And Triggers)
+// on one edge, side by side where the list is wide); the page holds no profile settings (they are in a game's pop-up)
 // and the list's options line is whole inside the card. Writes supported-games-full-{size}-{tr|en}.png to
 // KOPRU_PAGE_RENDER_DIR when it is set.
 public sealed class SupportedGamesLayoutTests
@@ -44,7 +44,7 @@ public sealed class SupportedGamesLayoutTests
 					Settle();
 					window.UpdateLayout();
 
-					// No profile settings here (one place for each: Haptics And Triggers, the light on the Light page); the list's
+					// No profile settings here (one place for each: a game's pop-up, the light on the Light page); the list's
 					// options line (update, pictures) is whole and inside the list card, which ends inside the window.
 					SupportedGamesView view = window.GetVisualDescendants().OfType<SupportedGamesView>().Single();
 					Assert.Empty(view.GetVisualDescendants().OfType<Slider>());

@@ -44,7 +44,8 @@ public sealed partial class SettingsState
 	public ProfileBook Profiles => _profiles;
 
 	// The profiles and shortcuts groups on the Settings page.
-	public ProfilesViewModel ProfilesPanel => _profilesPanel ??= new ProfilesViewModel(this);
+	public ProfilesViewModel ProfilesPanel => _profilesPanel ??= new ProfilesViewModel(this, () => new GamePanelViewModel(this, () => _service.Games.ActiveGame?.Key,
+		_service.TestTriggers, () => _service.Kind == ControllerKind.DualSenseEdge));
 
 	public ShortcutsViewModel ShortcutsPanel => _shortcutsPanel ??= new ShortcutsViewModel(this);
 

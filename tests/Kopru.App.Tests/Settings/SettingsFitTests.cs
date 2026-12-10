@@ -20,7 +20,7 @@ namespace Kopru.App.Tests;
 // result.
 public sealed class SettingsFitTests
 {
-	private static readonly string[] TabKeys = ["general", "controllers", "audio", "shortcuts", "mouse", "notifications"];
+	private static readonly string[] TabKeys = ["general", "controllers", "audio", "haptics", "shortcuts", "mouse", "notifications"];
 
 	[AvaloniaFact]
 	public void EveryTab_FitsWithoutScrolling_AtEverySize_InBothLanguages()
@@ -186,7 +186,7 @@ public sealed class SettingsFitTests
 	public void Tabs_AreNamed_AndTheSelectionIsKept()
 	{
 		var vm = new MainWindowViewModel(new FakeControllerService(animate: false));
-		Assert.Equal([Text.General(), Text.SettingsTabDevices(), Text.SettingsTabAudio(), Text.SettingsTabShortcuts(), Text.DesktopModeSection(),
+		Assert.Equal([Text.General(), Text.SettingsTabDevices(), Text.SettingsTabAudio(), Text.CardHaptics(), Text.SettingsTabShortcuts(), Text.DesktopModeSection(),
 			Text.GroupNotifications()], vm.SettingsPage.Tabs.Select(t => t.Name));
 		Assert.True(vm.SettingsPage.IsGeneralTab);
 		vm.Navigate(vm.SettingsPage);

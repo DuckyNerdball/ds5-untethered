@@ -153,8 +153,8 @@ public sealed class GamePanelTests
 		panel.Feel.RumbleLevel = 140;
 		Assert.Equal(140, vm.Settings.RumbleLevel);
 		Assert.Equal(140, vm.Settings.Profiles.Active.Values.RumbleLevel);
-		// Haptics And Triggers shows the same (active) profile.
-		Assert.Equal(140, vm.OtherGames.Feel.RumbleLevel);
+		// The active profile's own editor (Settings > Profiles) shows the same.
+		Assert.Equal(140, new ProfileFeelViewModel(vm.Settings).RumbleLevel);
 
 		// Sound to haptics of the live profile goes through SettingsState (pushed to the service), and back.
 		panel.AudioHaptics.On = true;

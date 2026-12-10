@@ -1,18 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 namespace Kopru.Core.Localization;
 
-// Labels of the setting rows added in the 0.2 layout pass: the try row of Xbox And DS4 Rumble, the fallback effect's
+// Labels of the setting rows added in the 0.2 layout pass: the fallback effect's
 // strength line, and the rows of a game's pop-up (start file, sound range).
 public static partial class Text
 {
-	// Haptics And Triggers: the row of try buttons at the end of the Xbox And DS4 Rumble card.
-	public static string TryRowLabel(Language? l = null) => T(l, "Try.RowLabel");
-
-	public static string TryRowHint(Language? l = null) => T(l, "Try.RowHint");
-
-	// The try buttons in that row (the row's label says "try").
-	public static string TryTriggerEffect(Language? l = null) => T(l, "Try.TriggerEffect");
-
 	public static string FallbackStrengthHint(Language? l = null) => T(l, "Fallback.StrengthHint");
 
 	// A game's pop-up: the start file row (its label, the button while none is chosen, Change while one is).

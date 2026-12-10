@@ -65,36 +65,47 @@ public class PauseHapticsAppTests
 		Assert.Equal("Cihazlar ve Profiller", Text.SettingsTabDevices(Language.Turkish));
 	}
 
+	// The switch: Settings > Haptics (a tab of its own after Audio; no other tab has room), the first row of its card in the
+	// left column; it fits the tab at every review size.
 	[AvaloniaFact]
-	public void Switch_IsOnHapticsAndTriggers_AndGoneFromSettings_InBothLanguages()
+	public void Switch_IsInSettingsHapticsTab_FirstRow_InBothLanguages()
 	{
-		foreach (Language language in new[] { Language.English, Language.Turkish })
+		foreach ((Language language, string code) in new[] { (Language.English, "en"), (Language.Turkish, "tr") })
 		{
 			Language? before = Localizer.Chosen;
 			try
 			{
 				Localizer.Chosen = language;
-				var fake = new FakeControllerService(animate: false);
-				var settings = new SettingsState(fake);
-
-				var hapticsVm = new OtherGamesViewModel(fake, settings);
-				var hapticsWindow = new Window { Content = new OtherGamesView { DataContext = hapticsVm }, Width = 1100, Height = 700 };
-				hapticsWindow.Show();
-				FitCheck.Settle(hapticsWindow);
-				ToggleSwitch hapticsSwitch = hapticsWindow.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "PauseHapticsSwitch");
-				Assert.True(hapticsSwitch.IsEffectivelyVisible);
-				hapticsSwitch.IsChecked = true;
-				Assert.True(settings.PauseHapticsInSilence);
-				hapticsWindow.Close();
-
-				var settingsVm = new SettingsViewModel(fake, settings) { SelectedTab = SettingsViewModel.ControllersTab };
-				Assert.Equal(Text.SettingsTabDevices(language), settingsVm.Tabs[SettingsViewModel.ControllersTab].Name);
-				var settingsWindow = new Window { Content = new SettingsView { DataContext = settingsVm }, Width = 1100, Height = 700 };
-				settingsWindow.Show();
-				FitCheck.Settle(settingsWindow);
-				Assert.Empty(settingsWindow.GetVisualDescendants().OfType<Grid>().Where(g => g.Name == "PauseHapticsRow"));
-				Assert.Empty(settingsWindow.GetVisualDescendants().OfType<ToggleSwitch>().Where(t => t.Name == "PauseHapticsSwitch"));
-				settingsWindow.Close();
+				foreach ((double width, double height) in FitCheck.ReviewSizes)
+				{
+					(MainWindowViewModel vm, FakeControllerService fake) = SettingsFitTests.FullCase(code);
+					var window = new MainWindow { DataContext = vm, Width = width, Height = height };
+					window.Show();
+					vm.OpenSettingsAt(SettingsViewModel.HapticsTab);
+					FitCheck.Settle(window);
+					Assert.Empty(SettingsFitTests.Check(window));
+					SettingsView view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+					Border card = view.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "HapticsPanel");
+					Grid row = card.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "PauseHapticsRow");
+					Assert.True(row.IsEffectivelyVisible);
+					Assert.Equal(Text.PauseHapticsInSilenceHint(), ToolTip.GetTip(row));
+					Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Text.PauseHapticsInSilence());
+					// The tab is named Haptics; its card (titled Haptics too) is in the left column, the row its first.
+					Assert.Equal(Text.CardHaptics(), vm.SettingsPage.Tabs[SettingsViewModel.HapticsTab].Name);
+					Assert.Equal(SettingsViewModel.AudioTab + 1, SettingsViewModel.HapticsTab);
+					Avalonia.Rect cardBox = FitCheck.Bounds(card, window), tabs = FitCheck.Bounds(view.GetVisualDescendants().OfType<ListBox>().Single(b => b.Name == "SettingsTabs"), window);
+					Assert.Equal(tabs.Left, cardBox.Left, 0.5);
+					Assert.Same(row, card.GetVisualDescendants().OfType<Grid>().First(g => g.Classes.Contains("settingRow")));
+					Assert.Contains(((Avalonia.Visual)card.Parent!).GetVisualChildren().OfType<TextBlock>(), t => t.Text == Text.CardHaptics());
+					Assert.Empty(FitCheck.Inside(card, window));
+					Assert.Empty(FitCheck.CutText(row));
+					ToggleSwitch toggle = row.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "PauseHapticsSwitch");
+					Assert.False(toggle.IsChecked);
+					toggle.IsChecked = true;
+					Assert.True(vm.Settings.PauseHapticsInSilence);
+					Assert.Equal("setting", fake.Settings.PauseHapticsReason);
+					window.Close();
+				}
 			}
 			finally
 			{

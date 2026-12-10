@@ -14,7 +14,7 @@ namespace Kopru.App.Tests;
 // (data-driven from Localizer.Available) and for the test-only pseudo-locale ("qps", ~35% longer accented strings).
 public sealed class LocalizationFitTests
 {
-	private static readonly string[] SettingsTabs = ["general", "controllers", "audio", "shortcuts", "mouse", "notifications"];
+	private static readonly string[] SettingsTabs = ["general", "controllers", "audio", "haptics", "shortcuts", "mouse", "notifications"];
 
 	public static IEnumerable<object[]> ShippedLanguageCodes()
 	{
@@ -73,11 +73,6 @@ public sealed class LocalizationFitTests
 					FitCheck.Settle(window);
 					CheckSupportedGames(window, at, problems);
 
-					// 3. Other Games (Haptics & Triggers)
-					vm.Navigate(vm.OtherGames);
-					FitCheck.Settle(window);
-					CheckOtherGames(window, at, problems);
-
 					// 4. Controller (Test, Outputs, Remap)
 					vm.OpenController(ControllerPageViewModel.TestTab);
 					fake.LiveHandler!(TesterTests.Sample);
@@ -114,6 +109,10 @@ public sealed class LocalizationFitTests
 						FitCheck.Settle(window);
 						problems.AddRange(SettingsFitTests.Check(window, allowVerticalSafetyNet).Select(p => $"{at} settings-{SettingsTabs[tab]}: {p}"));
 					}
+
+					// 6b. The profile editor (Settings > Profiles, Edit Settings) on the default profile, both segments
+					vm.SettingsPage.SelectedTab = SettingsViewModel.ControllersTab;
+					CheckProfileEditor(vm, window, at, problems);
 				}
 				finally
 				{
@@ -154,17 +153,27 @@ public sealed class LocalizationFitTests
 			(GamePanelViewModel.VibrationSegment, "vibration"),
 			(GamePanelViewModel.TriggersSegment, "triggers")
 		];
+		GamePanelViewModel panel = gamesVm.SupportedGames.Panel;
 		foreach ((int seg, string segName) in segments)
 		{
-			gamesVm.SupportedGames.Panel.SelectedSegment = seg;
-			FitCheck.Settle(window);
-			Border sheet = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "GameDialog");
-			GamePanelView panelView = sheet.GetVisualDescendants().OfType<GamePanelView>().Single();
-			ScrollViewer panelScroll = panelView.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "PanelScroll");
-			problems.AddRange(FitCheck.Scrolls(panelScroll, segName).Select(p => $"{at} game-panel-{segName}: {p}"));
-			problems.AddRange(FitCheck.CutText(sheet)
-				.Where(p => !p.Contains(AuditRenderTests.MadeUpGame))
-				.Select(p => $"{at} game-panel-{segName}: {p}"));
+			panel.SelectedSegment = seg;
+			// The Vibration segment: each of its views (one shown at a time).
+			foreach (VibrationViewOption? view in seg == GamePanelViewModel.VibrationSegment ? panel.VibrationViews.ToList() : [null])
+			{
+				if (view != null)
+				{
+					panel.SelectedVibrationView = view;
+				}
+				string name = view == null ? segName : $"{segName}-{view.View}";
+				FitCheck.Settle(window);
+				Border sheet = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "GameDialog");
+				GamePanelView panelView = sheet.GetVisualDescendants().OfType<GamePanelView>().Single();
+				ScrollViewer panelScroll = panelView.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "PanelScroll");
+				problems.AddRange(FitCheck.Scrolls(panelScroll, name).Select(p => $"{at} game-panel-{name}: {p}"));
+				problems.AddRange(FitCheck.CutText(sheet)
+					.Where(p => !p.Contains(AuditRenderTests.MadeUpGame))
+					.Select(p => $"{at} game-panel-{name}: {p}"));
+			}
 		}
 	}
 
@@ -230,31 +239,29 @@ public sealed class LocalizationFitTests
 		}
 	}
 
-	private static void CheckOtherGames(MainWindow window, string at, List<string> problems)
+	private static void CheckProfileEditor(MainWindowViewModel vm, MainWindow window, string at, List<string> problems)
 	{
-		OtherGamesView view = window.GetVisualDescendants().OfType<OtherGamesView>().Single(v => v.IsEffectivelyVisible);
-		OtherGamesViewModel page = (OtherGamesViewModel)view.DataContext!;
-		int before = page.SelectedTab;
-		// Both tabs, with the fourth try button showing; no scrolling at all, in every language and the pseudo-locale too (the
-		// page's scroll viewer is only a safety net).
-		int fallback = page.Feel.FallbackIndex;
-		page.Feel.FallbackIndex = 1;
-		foreach ((int tab, string tabName) in new[] { (OtherGamesViewModel.GameEffectsTab, "game"), (OtherGamesViewModel.RumbleTab, "rumble") })
+		GamePanelViewModel editor = vm.Settings.ProfilesPanel.Editor;
+		vm.Settings.ProfilesPanel.EditSettings(Kopru.Core.Profiles.ProfileBook.DefaultId);
+		foreach ((int seg, string segName) in new[] { (GamePanelViewModel.VibrationSegment, "vibration"), (GamePanelViewModel.TriggersSegment, "triggers") })
 		{
-			page.SelectedTab = tab;
-			FitCheck.Settle(window);
-			foreach (ScrollViewer sv in view.GetVisualAncestors().OfType<ScrollViewer>())
+			editor.SelectedSegment = seg;
+			foreach (VibrationViewOption? view in seg == GamePanelViewModel.VibrationSegment ? editor.VibrationViews.ToList() : [null])
 			{
-				problems.AddRange(FitCheck.Scrolls(sv, "haptics").Select(p => $"{at} haptics-{tabName}: {p}"));
+				if (view != null)
+				{
+					editor.SelectedVibrationView = view;
+				}
+				string name = view == null ? segName : $"{segName}-{view.View}";
+				FitCheck.Settle(window);
+				Border sheet = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ProfileEditorDialog");
+				ScrollViewer panelScroll = sheet.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "PanelScroll");
+				problems.AddRange(FitCheck.Scrolls(panelScroll, name).Select(p => $"{at} profile-editor-{name}: {p}"));
+				problems.AddRange(FitCheck.CutText(sheet).Select(p => $"{at} profile-editor-{name}: {p}"));
 			}
-			foreach (ScrollViewer sv in view.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.IsEffectivelyVisible))
-			{
-				problems.AddRange(FitCheck.Scrolls(sv, "haptics-inner").Select(p => $"{at} haptics-{tabName}: {p}"));
-			}
-			problems.AddRange(FitCheck.CutText(view).Select(p => $"{at} haptics-{tabName}: {p}"));
 		}
-		page.Feel.FallbackIndex = fallback;
-		page.SelectedTab = before;
+		editor.CloseCommand.Execute(null);
+		FitCheck.Settle(window);
 	}
 
 	private static void CheckLight(MainWindow window, string at, List<string> problems)

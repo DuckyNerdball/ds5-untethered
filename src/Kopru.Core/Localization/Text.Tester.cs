@@ -49,6 +49,9 @@ public static partial class Text
 
 	public static string TesterRight(Language? l = null) => T(l, "Tester.Right");
 
+	// The Output Tests' rumble button: its tooltip.
+	public static string TesterRumbleHint(Language? l = null) => T(l, "Tester.RumbleHint");
+
 	public static string TesterTriggerEffects(Language? l = null) => T(l, "Tester.TriggerEffects");
 
 	public static string TesterLightColour(Language? l = null) => T(l, "Tester.LightColour");

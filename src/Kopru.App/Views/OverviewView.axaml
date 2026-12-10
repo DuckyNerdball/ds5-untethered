@@ -183,10 +183,24 @@
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="Grid.quickRow ListBox, Grid.quickRow ComboBox">
+    <Style Selector="Grid.quickRow ListBox, Grid.quickRow ComboBox, Grid.quickRow > Grid.quickSlider">
       <Setter Property="Width" Value="196" />
       <Setter Property="HorizontalAlignment" Value="Right" />
       <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- A percentage slider (as on the game panel and the Light page) in the control's place: as tall as the other controls, so the rows keep
+         their rhythm; the value has a fixed width ("%300" fits), so the slider never moves when it changes -->
+    <Style Selector="Grid.quickSlider">
+      <Setter Property="Height" Value="{StaticResource ControlHeight}" />
+      <Setter Property="ColumnSpacing" Value="{StaticResource GapSmall}" />
+    </Style>
+    <Style Selector="Grid.quickSlider > Slider">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Grid.quickSlider > TextBlock.value">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Width" Value="40" />
+      <Setter Property="FontFeatures" Value="+tnum" />
     </Style>
     <!-- The two sound device pickers side by side, each under its tile: as tall as the row controls, the full column wide;
          the opened list is wider than the closed picker so whole device names show -->
@@ -209,10 +223,6 @@
     <!-- The cards of this page: a little less vertical padding than the shared card, so the quick settings' rows get the room -->
     <Style Selector="Border.panel">
       <Setter Property="Padding" Value="20,16" />
-    </Style>
-    <Style Selector="Grid.quickRow > TextBlock.caption">
-      <Setter Property="HorizontalAlignment" Value="Right" />
-      <Setter Property="Margin" Value="0,3,0,0" />
     </Style>
     <!-- Quiet text link (to the Settings page) -->
     <Style Selector="Button.link">
@@ -254,29 +264,29 @@
     <c:ElasticHeight MaxExtra="80" VerticalAlignment="Top">
     <Grid RowDefinitions="Auto,*,Auto" Classes="page wide">
 
-      <!-- Header: title with the status line under it, back to the game (while a known game runs; GameReturn), turn off
+      <!-- Header: title with the status line under it, Switch To Game Mode (always; GameReturn), turn off
            (with a controller) and, only while the virtual controller is off, its start or the blocking issue's fix (stopping
            lives in Settings and the tray menu) -->
-      <Grid Classes="pageHeader" ColumnDefinitions="*,Auto,Auto,Auto">
+      <Grid Classes="pageHeader" ColumnDefinitions="*,Auto,Auto">
         <StackPanel Spacing="4">
           <TextBlock Classes="h1" Text="{Binding Title}" />
-          <TextBlock Classes="body" Text="{Binding StatusLine}" ToolTip.Tip="{Binding Warning}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="body" Name="StatusLineText" Text="{Binding StatusLine}" ToolTip.Tip="{Binding StatusTip}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
           <TextBlock Classes="caption" Text="{Binding PowerOffResult}" IsVisible="{Binding HasPowerOffResult}" />
           <v:ControllerSelector DataContext="{Binding Picker}" Margin="0,6,0,0" />
         </StackPanel>
-        <Button Grid.Column="1" Theme="{StaticResource PrimaryButton}" Height="{StaticResource ControlHeightLarge}" Padding="14,0" Name="BackToGame"
-                Command="{Binding BackToGame.BackCommand}" IsVisible="{Binding BackToGame.IsGameRunning}"
-                ToolTip.Tip="{Binding BackToGame.ToolTip}" AutomationProperties.Name="{Binding BackToGame.Label}"
-                AutomationProperties.HelpText="{Binding BackToGame.ToolTip}">
-          <StackPanel Orientation="Horizontal" Spacing="{StaticResource GapSmall}">
-            <c:IconSlot Data="{x:Static c:IconPaths.Back}" Stroke="White" />
-            <TextBlock Text="{Binding BackToGame.Label}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-          </StackPanel>
-        </Button>
         <!-- Close Game (only while a game is detected as running) just left of Turn Off Controller, in its style. After the close
              request the button's place says the game is closing; when the game stayed open, it asks whether to end it: Force Close
              (the one red word) and Cancel -->
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource GapLarge}">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource GapLarge}">
+          <!-- Switch To Game Mode: always while the virtual controller runs (ShowsGameMode); Mouse Mode off and back to the game -->
+          <Button Name="GameModeButton" Theme="{StaticResource QuietButton}" Height="{StaticResource ControlHeightLarge}" Padding="14,0" Command="{Binding BackToGame.GameModeCommand}"
+                  IsVisible="{Binding ShowsGameMode}" ToolTip.Tip="{Binding BackToGame.SwitchGameModeTip}" AutomationProperties.Name="{Binding BackToGame.SwitchGameModeText}"
+                  AutomationProperties.HelpText="{Binding BackToGame.SwitchGameModeTip}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource GapSmall}">
+              <c:IconSlot Classes="accent" Data="{x:Static c:IconPaths.Gamepad}" />
+              <TextBlock Text="{Binding BackToGame.SwitchGameModeText}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+            </StackPanel>
+          </Button>
           <Button Name="CloseGameButton" Theme="{StaticResource QuietButton}" Height="{StaticResource ControlHeightLarge}" Padding="14,0" Command="{Binding BackToGame.CloseGameCommand}"
                   IsVisible="{Binding BackToGame.ShowsCloseGame}" ToolTip.Tip="{Binding BackToGame.CloseGameTip}" AutomationProperties.Name="{Binding BackToGame.CloseGameText}">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource GapSmall}">
@@ -307,7 +317,7 @@
             </StackPanel>
           </Button>
         </StackPanel>
-        <Button Grid.Column="3" Theme="{StaticResource PrimaryButton}" Command="{Binding PrimaryCommand}" IsVisible="{Binding ShowsPrimary}"
+        <Button Grid.Column="2" Theme="{StaticResource PrimaryButton}" Command="{Binding PrimaryCommand}" IsVisible="{Binding ShowsPrimary}"
                 Content="{Binding PrimaryText}" MinWidth="170" IsEnabled="{Binding CanPrimary}" Name="PrimaryAction"
                 ToolTip.Tip="{Binding PrimaryTip}" ToolTip.ShowOnDisabled="True" />
       </Grid>
@@ -430,7 +440,8 @@
                     </Grid.RowDefinitions>
                     <Grid Grid.Row="1" Name="LiveHeadline" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Gap}" ToolTip.Tip="{Binding LatencyTip}" Background="Transparent">
                       <StackPanel Spacing="0" VerticalAlignment="Center">
-                        <TextBlock Classes="liveBig" Text="{Binding Live.DelayValue}" />
+                        <c:TweenNumber Name="DelayNumber" Classes="liveBig" Value="{Binding Live.DelayNumber}" Target="{Binding Live.DelayValue}" Formatter="{Binding Live.DelayFormat}"
+                                       Animate="{Binding Live.IsAnimating}" />
                         <TextBlock Name="DelayCaption" Classes="caption" Text="{Binding Live.DelayCaption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
                       <!-- The gauge's slot (76 wide): the gauge with its word on Bluetooth; the cable in a quiet tile with "Kablolu" on USB -->
@@ -438,7 +449,7 @@
                         <Panel Height="40">
                           <c:QualityGauge Name="LinkGauge" Width="76" Height="40" HorizontalAlignment="Center" Level="{Binding LinkLevel}" Classes="quality"
                                           Classes.good="{Binding IsLinkGood}" Classes.warn="{Binding IsLinkBorderline}" Classes.poor="{Binding IsLinkPoor}"
-                                          IsVisible="{Binding !IsLinkWired}" />
+                                          IsVisible="{Binding !IsLinkWired}" Animate="{Binding Live.IsAnimating}" />
                           <Border Name="WiredTile" Classes="iconTile" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsVisible="{Binding IsLinkWired}">
                             <c:IconSlot Data="{x:Static c:IconPaths.Cable}" Size="20" Stroke="{StaticResource AccentBrush}" HorizontalAlignment="Center" />
                           </Border>
@@ -451,14 +462,15 @@
                     <Panel Grid.Row="3" ToolTip.Tip="{Binding Live.GraphTip}" Background="Transparent">
                       <c:Sparkline Name="LinkChart" Classes="zone" Classes.good="{Binding IsLinkGood}" Classes.warn="{Binding IsLinkBorderline}" Classes.poor="{Binding IsLinkPoor}"
                                    Margin="0,6,0,0" Values="{Binding Live.WorstHistory}" Secondary="{Binding Live.TypicalHistory}" Marks="{Binding Live.TroubleMarks}" Capacity="60"
-                                   Maximum="{Binding Live.ChartTop}" Limit="{Binding Live.ShownLimitMs}" Unit="{Binding Live.Unit}"
-                                   LimitBrush="{StaticResource LiveLimitBrush}" LabelBrush="Transparent" />
-                      <TextBlock Name="ChartScale" Classes="axis" Text="{Binding Live.ChartTopText}" HorizontalAlignment="Right" />
+                                   Maximum="{Binding Live.ChartTop}" Limit="{Binding Live.LimitMs}" Unit="{Binding Live.Unit}" Head="{Binding Live.HistoryHead}"
+                                   Animate="{Binding Live.IsAnimating}" LimitBrush="{StaticResource LiveLimitBrush}" LabelBrush="Transparent" />
+                      <TextBlock Name="ChartScale" Classes="axis" Text="{Binding #LinkChart.ShownTop, StringFormat='{}{0:0.#} ms'}" HorizontalAlignment="Right" />
                     </Panel>
                     <!-- One muted line: what the chart covers, and the input rate -->
                     <Grid Grid.Row="5" ColumnDefinitions="*,Auto" ColumnSpacing="10">
                       <TextBlock Name="ChartNote" Classes="caption" Text="{Binding Live.GraphCaption}" TextWrapping="NoWrap" />
-                      <TextBlock Grid.Column="1" Name="LiveRate" Classes="caption" Text="{Binding Live.RateValue}" IsVisible="{Binding Live.HasRate}" TextWrapping="NoWrap"
+                      <c:TweenNumber Grid.Column="1" Name="LiveRate" Classes="caption" Value="{Binding Live.RateNumber}" Target="{Binding Live.RateValue}" Formatter="{Binding Live.RateFormat}"
+                                     Animate="{Binding Live.IsAnimating}" Threshold="3" FontFeatures="+tnum" IsVisible="{Binding Live.HasRate}" TextWrapping="NoWrap"
                                  ToolTip.Tip="{Binding Live.RateLabel}" />
                     </Grid>
                   </Grid>
@@ -685,7 +697,7 @@
                        AutomationProperties.Name="{Binding Quick.MicButtonLabel}" />
             </Grid>
 
-            <!-- The controller type games see, the stepped settings and the profile: icon and label left, the control on the card's right edge -->
+            <!-- The controller type games see, the haptics, trigger and light sliders and the profile: icon and label left, the control on the card's right edge -->
             <Grid Grid.Row="8" Classes="quickRow" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Quick.PadType.Tip}">
               <c:IconSlot Data="{x:Static c:IconPaths.Gamepad}" />
               <TextBlock Grid.Column="1" Classes="label" Text="{Binding Quick.PadType.Label}" />
@@ -696,26 +708,31 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
             </Grid>
-            <Grid Grid.Row="10" Classes="quickRow" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto" IsEnabled="{Binding Quick.CanEditOverridden}" ToolTip.Tip="{Binding Quick.HapticsTip}">
+            <!-- Haptics and trigger strength: the game panel's percentage sliders (same range and steps), the value beside them -->
+            <Grid Grid.Row="10" Classes="quickRow" ColumnDefinitions="Auto,*,Auto" IsEnabled="{Binding Quick.CanEditOverridden}" ToolTip.Tip="{Binding Quick.HapticsTip}">
               <c:IconSlot Data="{x:Static c:IconPaths.Haptics}" />
               <TextBlock Grid.Column="1" Classes="label" Text="{Binding Quick.HapticsLabel}" />
-              <ListBox Grid.Column="2" Theme="{StaticResource Segmented}" ItemsSource="{Binding Quick.StrengthSteps}" SelectedIndex="{Binding Quick.HapticsIndex}"
-                       AutomationProperties.Name="{Binding Quick.HapticsLabel}" />
-              <TextBlock Grid.Row="1" Grid.Column="2" Classes="caption" Text="{Binding Quick.HapticsCustom}" IsVisible="{Binding Quick.HasHapticsCustom}" />
+              <Grid Grid.Column="2" Name="QuickHapticsSlider" Classes="sliderValue quickSlider" ColumnDefinitions="*,Auto">
+                <Slider Maximum="300" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Quick.HapticsLevel}" AutomationProperties.Name="{Binding Quick.HapticsLabel}" />
+                <TextBlock Grid.Column="1" Classes="value" Text="{Binding Quick.HapticsText}" />
+              </Grid>
             </Grid>
-            <Grid Grid.Row="12" Classes="quickRow" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto" IsEnabled="{Binding Quick.CanEditOverridden}" ToolTip.Tip="{Binding Quick.TriggerTip}">
+            <Grid Grid.Row="12" Classes="quickRow" ColumnDefinitions="Auto,*,Auto" IsEnabled="{Binding Quick.CanEditOverridden}" ToolTip.Tip="{Binding Quick.TriggerTip}">
               <c:IconSlot Data="{x:Static c:IconPaths.Trigger}" />
               <TextBlock Grid.Column="1" Classes="label" Text="{Binding Quick.TriggerLabel}" />
-              <ListBox Grid.Column="2" Theme="{StaticResource Segmented}" ItemsSource="{Binding Quick.StrengthSteps}" SelectedIndex="{Binding Quick.TriggerIndex}"
-                       AutomationProperties.Name="{Binding Quick.TriggerLabel}" />
-              <TextBlock Grid.Row="1" Grid.Column="2" Classes="caption" Text="{Binding Quick.TriggerCustom}" IsVisible="{Binding Quick.HasTriggerCustom}" />
+              <Grid Grid.Column="2" Name="QuickTriggerSlider" Classes="sliderValue quickSlider" ColumnDefinitions="*,Auto">
+                <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Quick.TriggerLevel}" AutomationProperties.Name="{Binding Quick.TriggerLabel}" />
+                <TextBlock Grid.Column="1" Classes="value" Text="{Binding Quick.TriggerText}" />
+              </Grid>
             </Grid>
-            <Grid Grid.Row="14" Classes="quickRow" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto" IsEnabled="{Binding Quick.CanEditOverridden}" ToolTip.Tip="{Binding Quick.LightTip}">
+            <!-- Light: the Light page's brightness slider (same range and step; 0 % is off) -->
+            <Grid Grid.Row="14" Classes="quickRow" ColumnDefinitions="Auto,*,Auto" IsEnabled="{Binding Quick.CanEditOverridden}" ToolTip.Tip="{Binding Quick.LightTip}">
               <c:IconSlot Data="{x:Static c:IconPaths.Light}" />
               <TextBlock Grid.Column="1" Classes="label" Text="{Binding Quick.LightLabel}" />
-              <ListBox Grid.Column="2" Theme="{StaticResource Segmented}" ItemsSource="{Binding Quick.LightSteps}" SelectedIndex="{Binding Quick.LightIndex}"
-                       AutomationProperties.Name="{Binding Quick.LightLabel}" />
-              <TextBlock Grid.Row="1" Grid.Column="2" Classes="caption" Text="{Binding Quick.LightCustom}" IsVisible="{Binding Quick.HasLightCustom}" />
+              <Grid Grid.Column="2" Name="QuickLightSlider" Classes="sliderValue quickSlider" ColumnDefinitions="*,Auto">
+                <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Quick.LightLevel}" AutomationProperties.Name="{Binding Quick.LightLabel}" />
+                <TextBlock Grid.Column="1" Classes="value" Text="{Binding Quick.LightText}" />
+              </Grid>
             </Grid>
             <Grid Grid.Row="16" Classes="quickRow" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Quick.ProfileTip}">
               <c:IconSlot Data="{x:Static c:IconPaths.Profile}" />

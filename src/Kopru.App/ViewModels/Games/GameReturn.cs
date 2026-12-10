@@ -81,6 +81,17 @@ public sealed partial class GameReturn : ViewModelBase
 	[RelayCommand]
 	private void Back() => ReturnNow("back to game button");
 
+	// "Switch To Game Mode" in the Overview's header, beside Turn Off Controller: always there (the app cannot know every
+	// game: one it does not know never turns Mouse Mode off by itself), the header's one way back to the game. Mouse Mode
+	// off, the window hidden, and the known running game brought back (as Back To Game elsewhere does), or else the window
+	// that was in front before. Steps aside, like Turn Off Controller, while Close Game asks its question.
+	public bool ShowsGameMode => !ConfirmsForceClose;
+	public string SwitchGameModeText => Text.SwitchToGameMode();
+	public string SwitchGameModeTip => GameName is { } name ? Text.SwitchToGameModeGameTip(name) : Text.SwitchToGameModeTip();
+
+	[RelayCommand]
+	private void GameMode() => ReturnNow("game mode button");
+
 	private void OnPsOpened(bool overGame)
 	{
 		_openedOverGame = overGame;
@@ -127,7 +138,7 @@ public sealed partial class GameReturn : ViewModelBase
 	public Func<TimeSpan, Task> Delay { get; set; } = Task.Delay;
 
 	[CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
-	[CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(ShowsCloseGame), nameof(IsClosing), nameof(ConfirmsForceClose))]
+	[CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(ShowsCloseGame), nameof(IsClosing), nameof(ConfirmsForceClose), nameof(ShowsGameMode))]
 	private CloseGameStep _closeStep;
 
 	public bool ShowsCloseGame => IsGameRunning && _closer != null && CloseStep == CloseGameStep.None;
@@ -192,6 +203,8 @@ public sealed partial class GameReturn : ViewModelBase
 			ResetClose();
 		}
 		OnPropertyChanged(nameof(IsGameRunning));
+		OnPropertyChanged(nameof(ShowsGameMode));
+		OnPropertyChanged(nameof(SwitchGameModeTip));
 		OnPropertyChanged(nameof(ToolTip));
 		OnPropertyChanged(nameof(GameName));
 		OnPropertyChanged(nameof(ShowsCloseGame));

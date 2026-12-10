@@ -1,4 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Kopru.App.ViewModels" xmlns:c="using:Kopru.App.Controls" xmlns:v="using:Kopru.App.Views" x:Class="Kopru.App.Views.LightView" x:DataType="vm:LightViewModel">
+  <UserControl.Styles>
+    <!-- A click on the drawing opens the controller colour picker (while a controller is connected) -->
+    <Style Selector="c|ControllerArt.pickable">
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+  </UserControl.Styles>
   <UserControl.Resources>
     <!-- The custom colour: the colour disc (about 180 px across) and the hex code under it, in a pop-up anchored to the
          Custom swatch (opened from LightView.axaml.cs). It opens above the swatches and the colour's title (lifted by that
@@ -23,6 +29,7 @@
   <!-- Header in the page column; below it the live preview beside the settings column. Both share one height: the column
        sets it (the stage follows), and when the window is too short the "Your Light" card scrolls while the preview and
        the game light switch stay in view -->
+  <Panel>
   <Grid RowDefinitions="Auto,16,*" Classes="page">
     <StackPanel Spacing="4">
       <TextBlock Classes="h1" Text="{Binding Title}" />
@@ -32,10 +39,17 @@
 
     <!-- The settings column is a little wider than the preview, so its explanations keep to one line and the card fits -->
     <Grid Grid.Row="2" ColumnDefinitions="4*,16,5*" VerticalAlignment="Top">
-      <!-- Live preview of the user's own light: the light strips follow the effect, brightness and player LEDs -->
+      <!-- Live preview of the user's own light: the light strips follow the effect, brightness and player LEDs. The controller
+           colour tile sits in the top right corner on the card's padding; the drawing keeps the tile's height (and a gap) free
+           above and below it, so it stays centred and never runs under the tile on a wide window. The tile and a click on the
+           drawing open the controller colour picker (LookPicker, the Controller page's tile and picker). -->
       <Border Classes="stage" Padding="24,20" MinHeight="300">
-        <c:ControllerArt IsEdge="{Binding IsEdge}" Look="{Binding Settings.ActiveLook}" LightColor="{Binding PreviewColor}" LightIntensity="{Binding Settings.LightIntensity}"
-                         PlayerLedMask="{Binding PreviewPlayerMask}" MaxHeight="420" VerticalAlignment="Center" />
+        <Panel>
+          <c:ControllerArt Name="LightArt" Classes.pickable="{Binding Look.IsAvailable}" IsEdge="{Binding IsEdge}" Look="{Binding Settings.ActiveLook}"
+                           LightColor="{Binding PreviewColor}" LightIntensity="{Binding Settings.LightIntensity}"
+                           PlayerLedMask="{Binding PreviewPlayerMask}" MaxHeight="420" VerticalAlignment="Center" Margin="0,105" />
+          <v:LookCard Name="LightLookCard" DataContext="{Binding Look}" HorizontalAlignment="Right" VerticalAlignment="Top" />
+        </Panel>
       </Border>
 
       <Grid Grid.Column="2" RowDefinitions="Auto,16,Auto,8,*">
@@ -179,4 +193,7 @@
       </Grid>
     </Grid>
   </Grid>
+  <!-- The controller colour picker over the page -->
+  <v:LookPicker Name="LightLookPicker" DataContext="{Binding Look}" />
+  </Panel>
 </UserControl>

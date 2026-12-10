@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Kopru.App.Controls;
 using Kopru.App.Services;
 using Kopru.App.ViewModels;
 using Kopru.App.Views;
@@ -414,6 +415,62 @@ public class IdleCostAppTests
 		window.Close();
 	}
 
+	// The live card's motion (the chart sliding, the numbers and gauge moving) runs only while the window is shown, not
+	// minimised and in front: hidden, minimised or with a game (any other window) in front it stops and no frame is asked for.
+	[AvaloniaFact]
+	public void LiveCardMotion_StopsWhenHiddenMinimisedOrNotInFront()
+	{
+		var service = new FakeControllerService(animate: false);
+		(MainWindowViewModel vm, MainWindow window) = Open(service);
+		vm.Overview.ToggleBridgeCommand.Execute(null);
+		service.Tick();
+		Settle();
+		LivePanelViewModel live = vm.Overview.Live;
+		Sparkline chart = window.GetVisualDescendants().OfType<Sparkline>().Single();
+		vm.SetWindowActive(true);
+		Assert.True(live.IsAnimating);
+		Assert.True(chart.Animate);
+
+		void AssertStill(string when)
+		{
+			Assert.False(live.IsAnimating, when);
+			Assert.False(chart.Animate, when);
+			// A frame asked for before is the last one.
+			Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+			Settle();
+			Assert.False(chart.IsMoving, when);
+		}
+
+		window.Hide();
+		Settle();
+		AssertStill("hidden");
+		window.Show();
+		vm.SetWindowActive(true);
+		Settle();
+		Assert.True(live.IsAnimating);
+
+		window.WindowState = WindowState.Minimized;
+		Settle();
+		AssertStill("minimised");
+		window.WindowState = WindowState.Normal;
+		vm.SetWindowActive(true);
+		Settle();
+		Assert.True(live.IsAnimating);
+
+		// A game (or any other window) in front.
+		vm.SetWindowActive(false);
+		Settle();
+		AssertStill("not in front");
+		vm.SetWindowActive(true);
+		Assert.True(live.IsAnimating);
+
+		// Another page.
+		vm.Navigate(vm.Light);
+		Settle();
+		Assert.False(live.IsAnimating);
+		window.Close();
+	}
+
 	[AvaloniaFact]
 	public async Task MicMeter_RunsOnlyOnTheShownSettingsPage()
 	{
@@ -547,7 +604,6 @@ public class IdleCostAppTests
 		public void ApplySettings(ControllerSettings settings) => inner.ApplySettings(settings);
 		public void TestHaptics(HapticSide side) => inner.TestHaptics(side);
 		public void TestRumble() => inner.TestRumble();
-		public void TestFallbackTrigger() => inner.TestFallbackTrigger();
 		public void TestTriggers(byte[] right, byte[] left) => inner.TestTriggers(right, left);
 		public void TestTrigger(TriggerTestEffect effect) => inner.TestTrigger(effect);
 		public void TestLight(uint rgb) => inner.TestLight(rgb);

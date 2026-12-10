@@ -13,7 +13,7 @@ using Kopru.Core.Setup;
 namespace Kopru.App.Tests;
 
 // For a visual review of the whole app: every page and sub-tab (Overview, Games with and without a game's pop-up, the pop-up
-// of a running and a not running game, Haptics And Triggers, the controller page's three tabs, Light, the six Settings tabs,
+// of a running and a not running game, the controller page's three tabs, Light, the six Settings tabs,
 // the setup page) at the owner's window (1152x700) and 1100x700, Turkish and English, with the bridge on, a controller with
 // details, profiles and a made-up game running. Only with KOPRU_AUDIT_RENDER_DIR set; otherwise it does nothing.
 public sealed class AuditRenderTests
@@ -46,8 +46,6 @@ public sealed class AuditRenderTests
 					window.Show();
 					vm.Navigate(vm.Overview);
 					Save(window, outDir, $"overview-{size}-{code}.png");
-					vm.Navigate(vm.OtherGames);
-					Save(window, outDir, $"haptics-{size}-{code}.png");
 					foreach ((int tab, string name) in new[] { (ControllerPageViewModel.TestTab, "test"), (ControllerPageViewModel.OutputsTab, "outputs"), (ControllerPageViewModel.ButtonsTab, "buttons"), (ControllerPageViewModel.GyroTab, "gyro-sticks") })
 					{
 						vm.OpenController(tab);
@@ -55,7 +53,7 @@ public sealed class AuditRenderTests
 					}
 					vm.Navigate(vm.Light);
 					Save(window, outDir, $"light-{size}-{code}.png");
-					string[] tabs = ["general", "controllers", "audio", "shortcuts", "mouse", "notifications"];
+					string[] tabs = ["general", "controllers", "audio", "haptics", "shortcuts", "mouse", "notifications"];
 					vm.Navigate(vm.SettingsPage);
 					for (int tab = 0; tab < tabs.Length; tab++)
 					{

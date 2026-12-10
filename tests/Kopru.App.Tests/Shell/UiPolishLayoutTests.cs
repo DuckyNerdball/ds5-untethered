@@ -20,7 +20,7 @@ namespace Kopru.App.Tests;
 public sealed class UiPolishLayoutTests
 {
 	private static readonly (double Width, double Height)[] Sizes = [(1152, 700), (1100, 700), (960, 640)];
-	private static readonly string[] SettingsTabs = ["general", "controllers", "audio", "shortcuts", "mouse", "notifications"];
+	private static readonly string[] SettingsTabs = ["general", "controllers", "audio", "haptics", "shortcuts", "mouse", "notifications"];
 
 	[AvaloniaFact]
 	public void Titles_NeverTouchButtonsOnTheirLine_OnEveryPage()
@@ -31,8 +31,6 @@ public sealed class UiPolishLayoutTests
 			foreach ((double width, double height) in Sizes)
 			{
 				(MainWindowViewModel vm, FakeControllerService _) = SettingsFitTests.FullCase(code);
-				// With a fallback effect the try row holds all four buttons.
-				vm.OtherGames.Feel.IsFallbackWeapon = true;
 				var window = new MainWindow { DataContext = vm, Width = width, Height = height };
 				window.Show();
 				foreach (NavItem item in vm.NavItems)
@@ -55,36 +53,6 @@ public sealed class UiPolishLayoutTests
 			}
 		});
 		Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
-	}
-
-	// The Xbox And DS4 Rumble card (its own tab): its header holds no button, the try row does (the fallback effect's button
-	// only while an effect is chosen).
-	[AvaloniaFact]
-	public void RumbleCard_TryButtonsAreARow_NotOnTheTitleLine()
-	{
-		ForEachLanguage(code =>
-		{
-			MainWindowViewModel vm = GameListScrollTests.Open(installedOnly: false, code);
-			var window = new MainWindow { DataContext = vm, Width = 1152, Height = 700 };
-			window.Show();
-			vm.SelectedNav = vm.NavItems.Single(n => n.Page == vm.OtherGames);
-			vm.OtherGames.SelectedTab = OtherGamesViewModel.RumbleTab;
-			vm.OtherGames.Feel.IsFallbackOff = true;
-			Settle(window);
-			Border card = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ClassicRumbleCard");
-			StackPanel header = card.GetVisualDescendants().OfType<StackPanel>().First(s => s.Classes.Contains("cardHeader"));
-			Assert.Empty(header.GetVisualDescendants().OfType<Button>());
-			Grid tryRow = card.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "TryRow");
-			Button trigger = tryRow.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TriggerTestButton");
-			Assert.False(trigger.IsEffectivelyVisible);
-			Assert.Equal(3, tryRow.GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible));
-
-			vm.OtherGames.Feel.IsFallbackFeedback = true;
-			Settle(window);
-			Assert.True(trigger.IsEffectivelyVisible);
-			Assert.Equal(4, tryRow.GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible));
-			window.Close();
-		});
 	}
 
 	[AvaloniaFact]
@@ -119,13 +87,6 @@ public sealed class UiPolishLayoutTests
 						}
 					}
 				}
-				vm.Navigate(vm.OtherGames);
-				foreach (int tab in new[] { OtherGamesViewModel.GameEffectsTab, OtherGamesViewModel.RumbleTab })
-				{
-					vm.OtherGames.SelectedTab = tab;
-					Settle(window);
-					problems.AddRange(OffCentreRows(window.GetVisualDescendants().OfType<OtherGamesView>().Single()).Select(p => $"{code} {width}x{height} haptics tab {tab}: {p}"));
-				}
 				window.Close();
 			}
 		});
@@ -155,10 +116,14 @@ public sealed class UiPolishLayoutTests
 					// Custom Trigger with Weapon and Vibration, so its column has every kind of row.
 					model.Feel.LeftTrigger.EffectIndex = 2;
 					model.Feel.RightTrigger.EffectIndex = 3;
-					foreach ((int segment, string column) in new[] { (GamePanelViewModel.VibrationSegment, "VibrationLeft"),
-						(GamePanelViewModel.VibrationSegment, "PanelAudio"), (GamePanelViewModel.TriggersSegment, "PanelLeftTriggerBlock"), (GamePanelViewModel.TriggersSegment, "PanelRightTriggerBlock") })
+					foreach ((int segment, VibrationView? view, string column) in new (int, VibrationView?, string)[] { (GamePanelViewModel.VibrationSegment, VibrationView.Rumble, "PanelClassicRumbleRows"),
+						(GamePanelViewModel.VibrationSegment, VibrationView.Rumble, "PanelAudioRows"), (GamePanelViewModel.TriggersSegment, null, "PanelLeftTriggerBlock"), (GamePanelViewModel.TriggersSegment, null, "PanelRightTriggerBlock") })
 					{
 						model.SelectedSegment = segment;
+						if (view is { } shown)
+						{
+							model.ShowVibration(shown);
+						}
 						Settle(window);
 						StackPanel host = panel.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Name == column);
 						List<Control> controls = host.GetVisualDescendants().OfType<Control>()

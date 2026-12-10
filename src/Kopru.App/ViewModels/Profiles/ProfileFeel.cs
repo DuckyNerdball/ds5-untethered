@@ -11,7 +11,7 @@ namespace Kopru.App.ViewModels;
 // The feel settings of one profile: the game's own effects (haptics, trigger strength), classic rumble (level, feel), the
 // fallback trigger effect (its strength and shape) and the game's light. The profile book is the one source of truth: the active
 // profile is edited through SettingsState (which applies it live and saves it into the book), any other profile in the book
-// directly. Haptics And Triggers edits the active profile; a game's panel on the Games page edits that game's profile.
+// directly. A game's panel on the Games page edits that game's profile; the profile editor (Settings > Profiles) any profile.
 public sealed class ProfileFeelViewModel : ObservableObject
 {
 	private static readonly HashSet<string> FeelNames =
@@ -109,6 +109,13 @@ public sealed class ProfileFeelViewModel : ObservableObject
 	public string FallbackStrengthText => Text.PercentValue(Math.Round(FallbackStrength));
 	public bool HasFallback => Values.FallbackTrigger != FallbackTrigger.Off;
 
+	// The fallback effect as this profile has it (its strength and shape), or null while it is Off (Try in a game's pop-up).
+	public byte[]? FallbackEffect()
+	{
+		ProfileValues v = Values;
+		return v.FallbackTrigger == FallbackTrigger.Off ? null : GameProfiles.Effect(v.FallbackTrigger, v.FallbackStrength / 100, v.FallbackShape);
+	}
+
 	// The fallback effect's shape, shared by both triggers: where it starts on the trigger's travel (in percent, a zone is
 	// 10 %), the weapon's end (always after its start: moving one pushes the other) and the vibration's frequency.
 	private FallbackShape Shape => (Values.FallbackShape ?? FallbackShape.Default).Normalized();
@@ -199,8 +206,7 @@ public sealed class ProfileFeelViewModel : ObservableObject
 		}
 	}
 
-	// Trigger Rumble (only the Xbox Series type sends it): Off, Xbox-Like, Soft, Sharp, as a picker in a game's pop-up (Haptics
-	// And Triggers uses XboxTriggerIndex below).
+	// Trigger Rumble (only the Xbox Series type sends it): Off, Xbox-Like, Soft, Sharp, as a picker in a game's pop-up.
 	public bool IsTriggerRumbleOff { get => Values.TriggerRumble == TriggerRumbleFeel.Off; set => SetTriggerRumble(TriggerRumbleFeel.Off); }
 	public bool IsTriggerRumbleXboxLike { get => Values.TriggerRumble == TriggerRumbleFeel.XboxLike; set => SetTriggerRumble(TriggerRumbleFeel.XboxLike); }
 	public bool IsTriggerRumbleSoft { get => Values.TriggerRumble == TriggerRumbleFeel.Soft; set => SetTriggerRumble(TriggerRumbleFeel.Soft); }
@@ -217,32 +223,6 @@ public sealed class ProfileFeelViewModel : ObservableObject
 			{
 				SetTriggerRumble(TriggerRumbleOrder[value]);
 			}
-		}
-	}
-
-	// Xbox Trigger Rumble on Haptics And Triggers: the experimental setting and the profile's feel as one segmented choice
-	// (TriggerRumbleChoices: Off, Xbox-Like, Soft, Sharp). Off turns the setting off (the profile keeps its feel); any other
-	// choice turns it on and picks that feel for the profile. Off shows while the setting is off, or on with the profile's
-	// feel Off (nothing plays either way). -1 (nothing selected) is ignored.
-	public int XboxTriggerIndex
-	{
-		get => _settings.XboxTriggerRumbleOn ? TriggerRumbleIndex : 0;
-		set
-		{
-			if (value < 0 || value >= TriggerRumbleOrder.Length)
-			{
-				return;
-			}
-			if (value == 0)
-			{
-				_settings.XboxTriggerRumbleOn = false;
-			}
-			else
-			{
-				SetTriggerRumble(TriggerRumbleOrder[value]);
-				_settings.XboxTriggerRumbleOn = true;
-			}
-			OnPropertyChanged(nameof(XboxTriggerIndex));
 		}
 	}
 
@@ -274,7 +254,7 @@ public sealed class ProfileFeelViewModel : ObservableObject
 	}
 
 	// A game's pop-up shows its Trigger Rumble row only while the experimental Xbox Trigger Rumble setting is on (off,
-	// Automatic never gives Xbox Series, the only type that sends it). Haptics And Triggers always shows its row.
+	// Automatic never gives Xbox Series, the only type that sends it; the switch is in Settings > Haptics).
 	public bool ShowsTriggerRumble => _settings.XboxTriggerRumbleOn;
 
 	private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -282,7 +262,6 @@ public sealed class ProfileFeelViewModel : ObservableObject
 		if (e.PropertyName == nameof(SettingsState.XboxTriggerRumbleOn))
 		{
 			OnPropertyChanged(nameof(ShowsTriggerRumble));
-			OnPropertyChanged(nameof(XboxTriggerIndex));
 		}
 		if (e.PropertyName != null && FeelNames.Contains(e.PropertyName) && IsLive)
 		{

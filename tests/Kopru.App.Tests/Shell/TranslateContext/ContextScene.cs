@@ -193,13 +193,6 @@ internal static class ContextScene
 			await Shot(new ContextShot("overview-signals", vm.Overview.Title, vm.Overview.Title + " (" + Strip(Text.LiveViewSignals()) + ")"), window);
 			vm.Overview.Live.SelectedView = LivePanelViewModel.LinkView;
 
-			vm.Navigate(vm.OtherGames);
-			vm.OtherGames.SelectedTab = OtherGamesViewModel.GameEffectsTab;
-			await Shot(new ContextShot("haptics-triggers", vm.OtherGames.Title, Strip(vm.OtherGames.Tabs[OtherGamesViewModel.GameEffectsTab].Name)), window);
-			vm.OtherGames.SelectedTab = OtherGamesViewModel.RumbleTab;
-			await Shot(new ContextShot("haptics-triggers-rumble", vm.OtherGames.Title, Strip(vm.OtherGames.Tabs[OtherGamesViewModel.RumbleTab].Name)), window);
-			vm.OtherGames.SelectedTab = OtherGamesViewModel.GameEffectsTab;
-
 			vm.OpenController(ControllerPageViewModel.TestTab);
 			fake.LiveHandler!(TesterTests.Sample);
 			vm.Tester.Tick();
@@ -231,13 +224,37 @@ internal static class ContextScene
 			await Shot(new ContextShot("light", vm.Light.Title, vm.Light.Title), window);
 
 			vm.Navigate(vm.SettingsPage);
-			string[] ids = ["general", "controllers", "audio", "shortcuts", "mouse", "notifications"];
+			string[] ids = ["general", "controllers", "audio", "haptics", "shortcuts", "mouse", "notifications"];
 			for (int tab = 0; tab < vm.SettingsPage.Tabs.Count; tab++)
 			{
 				vm.SettingsPage.SelectedTab = tab;
 				string id = tab < ids.Length ? ids[tab] : $"tab{tab}";
 				await Shot(new ContextShot($"settings-{id}", vm.SettingsPage.Title, Strip(vm.SettingsPage.Tabs[tab].Name)), window);
 			}
+
+			// The profile editor (a profile row's "Edit Settings"): the default profile's Vibration and Triggers segments.
+			vm.SettingsPage.SelectedTab = SettingsViewModel.ControllersTab;
+			GamePanelViewModel editor = vm.Settings.ProfilesPanel.Editor;
+			vm.Settings.ProfilesPanel.EditSettings(Kopru.Core.Profiles.ProfileBook.DefaultId);
+			foreach ((int seg, string id) in new[] { (GamePanelViewModel.VibrationSegment, "vibration"), (GamePanelViewModel.TriggersSegment, "triggers") })
+			{
+				editor.SelectedSegment = seg;
+				await Shot(new ContextShot($"settings-profile-editor-{id}", vm.SettingsPage.Title,
+					Strip(Text.ProfileEditSettings()) + " (" + Strip(editor.Tabs[seg].Name) + ")"), window);
+				if (seg != GamePanelViewModel.VibrationSegment)
+				{
+					continue;
+				}
+				// Vibration shows one view at a time (it opens on the game's own effects): the other two as well.
+				foreach ((VibrationView view, string viewId) in new[] { (VibrationView.Rumble, "rumble") })
+				{
+					editor.ShowVibration(view);
+					await Shot(new ContextShot($"settings-profile-editor-{id}-{viewId}", vm.SettingsPage.Title,
+						Strip(Text.ProfileEditSettings()) + " (" + Strip(editor.Tabs[seg].Name) + ": " + Strip(editor.SelectedVibrationView!.Name) + ")"), window);
+				}
+				editor.ShowVibration(VibrationView.GameEffects);
+			}
+			editor.CloseCommand.Execute(null);
 
 			// DSX mod support on, a mod heard from a while ago.
 			fake.DsxStatus = new DsxStatus(DsxListenerState.Listening, 6969, true, DateTimeOffset.UtcNow.AddMinutes(-12).AddSeconds(-20));
@@ -302,6 +319,13 @@ internal static class ContextScene
 				panel.SelectedSegment = segment;
 				string id = segment < ids.Length ? ids[segment] : $"tab{segment}";
 				await shot(new ContextShot($"dialog-game-panel-{id}", games, "Game Panel: " + Strip(panel.Tabs[segment].Name)), window);
+				if (segment == GamePanelViewModel.VibrationSegment)
+				{
+					// The game gets no DualSense: Vibration opens on classic rumble (marked Active Now); sound to haptics as well.
+					panel.ShowVibration(VibrationView.Rumble);
+					await shot(new ContextShot("dialog-game-panel-vibration-audio", games,
+						"Game Panel: " + Strip(panel.Tabs[segment].Name) + ": " + Strip(panel.SelectedVibrationView!.Name)), window);
+				}
 			}
 
 			// A search that finds nothing.

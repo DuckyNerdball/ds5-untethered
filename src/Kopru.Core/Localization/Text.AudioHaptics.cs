@@ -11,9 +11,12 @@ public static partial class Text
 
 	public static string AudioHapticsHint(Language? l = null) => T(l, "Audio.HapticsHint");
 
-	// Under the switch: the game's own (Xbox) rumble is a separate setting this switch does not turn off; it is beside it,
-	// in the left column of the pop-up's Vibration tab.
+	// Under the switch: the game's own (Xbox) rumble is a separate setting this switch does not turn off; it is set under
+	// Classic Rumble, another view of the pop-up's Vibration tab.
 	public static string AudioHapticsRumbleNote(Language? l = null) => T(l, "Audio.HapticsRumbleNote");
+
+	// Under the switch instead, for a game whose own haptics reach the controller (they win over sound to haptics).
+	public static string AudioHapticsMutedNote(Language? l = null) => T(l, "Audio.HapticsMutedNote");
 
 	public static string AudioHapticsStrengthLabel(Language? l = null) => T(l, "Audio.HapticsStrengthLabel");
 

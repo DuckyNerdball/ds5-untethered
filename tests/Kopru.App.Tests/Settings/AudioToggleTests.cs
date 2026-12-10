@@ -145,8 +145,7 @@ public class AudioToggleTests
 	{
 		(MainWindowViewModel vm, _) = Create();
 		QuickSettingsViewModel q = vm.Overview.Quick;
-		Assert.Same(q.StrengthSteps, q.StrengthSteps);
-		Assert.Same(q.LightSteps, q.LightSteps);
+		Assert.Same(q.MicButtonModes, q.MicButtonModes);
 	}
 
 	[Fact]

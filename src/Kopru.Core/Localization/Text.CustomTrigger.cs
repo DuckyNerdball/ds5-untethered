@@ -28,4 +28,8 @@ public static partial class Text
 	public static string CustomTriggerHint(Language? l = null) => T(l, "Custom.TriggerHint");
 
 	public static string CustomTriggerTryHint(Language? l = null) => T(l, "Custom.TriggerTryHint");
+
+	// Under the fallback trigger effect in a game's pop-up and the profile editor: when it is used, and that a Custom Trigger
+	// replaces it on its trigger.
+	public static string FallbackCustomNote(Language? l = null) => T(l, "Fallback.CustomNote");
 }

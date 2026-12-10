@@ -243,6 +243,28 @@ public class WiringTests
 		Assert.Empty(missing.Calls);
 	}
 
+	// Exit while Windows ends the session (discussion #24): HidHideCLI is not started (Windows refuses new programs then and
+	// shows 0xC0000142); the hiding stays for the next start's recovery. The bridge still stops.
+	[Fact]
+	public async Task Shutdown_WhileWindowsEndsTheSession_LeavesTheHidingForTheNextStart()
+	{
+		TestHiding hiding = new();
+		await HidingLifecycle.StartAsync(hiding);
+		var controllers = new TestControllers();
+		using RealControllerService service = RealService(controllers, hiding);
+		service.IsSessionEnding = () => true;
+		controllers.Links.Enqueue(new TestLink());
+		await service.StartBridgeAsync();
+		WaitUntil(() => service.IsGameConnected);
+		await service.ShutdownAsync();
+		Assert.Equal(["recover", "register early", "begin", "hide " + BtId], hiding.Calls);
+		Assert.False(service.IsBridgeRunning);
+
+		// The next start undoes what was left (the recovery runs first, as on every start).
+		await HidingLifecycle.StartAsync(hiding);
+		Assert.Equal("recover", hiding.Calls[4]);
+	}
+
 	// Real service on fakes: tuning, raw input, calibration, Steam check
 
 	private static RealControllerService RealService(TestControllers controllers, TestHiding hiding, Func<string?, SteamInputResult>? steam = null,

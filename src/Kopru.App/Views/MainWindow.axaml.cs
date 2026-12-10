@@ -17,8 +17,8 @@ public partial class MainWindow : Window
 		// A transparent surface for the system acrylic where Windows can draw it; opaque graphite elsewhere.
 		TransparencyLevelHint = SystemBackdrop.IsSupported ? [WindowTransparencyLevel.Transparent] : [WindowTransparencyLevel.None];
 		DragBand.PointerPressed += OnDragBandPressed;
-		Activated += (_, _) => (DataContext as ViewModels.MainWindowViewModel)?.BackToGame.SetWindowActive(true);
-		Deactivated += (_, _) => (DataContext as ViewModels.MainWindowViewModel)?.BackToGame.SetWindowActive(false);
+		Activated += (_, _) => ReportActive(true);
+		Deactivated += (_, _) => ReportActive(false);
 		// On Windows the base constructor already sets ClientSize (and may set other window properties) before
 		// InitializeComponent has created the named parts, so the property handlers skip until now; apply what they
 		// skipped once here, and again when the window opens with its real size.
@@ -136,6 +136,17 @@ public partial class MainWindow : Window
 	{
 		base.OnDataContextChanged(e);
 		ReportShown();
+		(DataContext as ViewModels.MainWindowViewModel)?.SetWindowActive(IsActive);
+	}
+
+	// In front or not: Back To Game follows it, and the Overview's live card moves only while it is.
+	private void ReportActive(bool active)
+	{
+		if (DataContext is ViewModels.MainWindowViewModel vm)
+		{
+			vm.BackToGame.SetWindowActive(active);
+			vm.SetWindowActive(active);
+		}
 	}
 
 	private void UpdateGlass() => Classes.Set("glass", _systemBackdrop && ActualTransparencyLevel == WindowTransparencyLevel.Transparent);
