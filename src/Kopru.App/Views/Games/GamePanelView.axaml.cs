@@ -142,6 +142,82 @@ public partial class GamePanelView : UserControl
 		Grid.SetRow(RumbleFallbackControls, row);
 	}
 
+	// Rumble Feel: its choices beside the label in the control column, or (a word too long for its share of that column)
+	// under the label at the row's full width, like the Cable card; never a smaller font. Decided from the control
+	// column's width alone, so the stacked picker's wider cells never switch it back.
+	public bool FeelPickerStacked => Grid.GetRow(PanelFeelPicker) == 1;
+
+	private void ArrangeStackedPickers()
+	{
+		ArrangeStacked(PanelFeelRow, PanelFeelPicker);
+		ArrangeWidePicker(PanelBandRow, PanelBandPicker);
+	}
+
+	// The width a segmented picker needs for its longest choice in every cell (uniform cells), and the control column's.
+	private (double Needed, double Column)? PickerWidths(ListBox picker)
+	{
+		List<ListBoxItem> items = picker.GetVisualDescendants().OfType<ListBoxItem>().ToList();
+		if (items.Count == 0 || this.FindResource("PanelControlWidth") is not double column)
+		{
+			return null;
+		}
+		double widest = 0;
+		foreach (ListBoxItem item in items)
+		{
+			if (item.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault() is { } text)
+			{
+				widest = Math.Max(widest, NaturalWidth(text) + item.Padding.Left + item.Padding.Right);
+			}
+		}
+		double chrome = picker.Padding.Left + picker.Padding.Right + picker.BorderThickness.Left + picker.BorderThickness.Right;
+		return (Math.Ceiling(widest * items.Count + chrome), column);
+	}
+
+	private static double NaturalWidth(TextBlock text)
+	{
+		var probe = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontFamily = text.FontFamily, FontWeight = text.FontWeight };
+		probe.Measure(Size.Infinity);
+		return probe.DesiredSize.Width;
+	}
+
+	// Sound Range: never stacked (no room for another row in its column); wider than the control column, to the left,
+	// while its label keeps its own width beside it, and only past that its words are shortened (full word as tooltip).
+	public bool BandPickerWidened => this.FindResource("PanelControlWidth") is double column && PanelBandPicker.Width > column + 0.5;
+
+	private void ArrangeWidePicker(Grid row, ListBox picker)
+	{
+		if (PickerWidths(picker) is not (double needed, double column) || row.Bounds.Width <= 0)
+		{
+			return;
+		}
+		double label = row.Children.OfType<TextBlock>().FirstOrDefault() is { } text ? NaturalWidth(text) : 0;
+		double room = Math.Max(column, row.Bounds.Width - label - row.ColumnSpacing);
+		double width = Math.Clamp(needed, column, room);
+		if (Math.Abs(picker.Width - width) >= 0.5)
+		{
+			picker.Width = width;
+		}
+	}
+
+	private void ArrangeStacked(Grid row, ListBox picker)
+	{
+		if (PickerWidths(picker) is not (double needed, double column))
+		{
+			return;
+		}
+		bool tooLong = needed > column;
+		if (tooLong == (Grid.GetRow(picker) == 1))
+		{
+			return;
+		}
+		Grid.SetRow(picker, tooLong ? 1 : 0);
+		Grid.SetColumn(picker, tooLong ? 0 : 1);
+		Grid.SetColumnSpan(picker, tooLong ? 2 : 1);
+		picker.Width = tooLong ? double.NaN : column;
+		picker.HorizontalAlignment = tooLong ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+		row.RowSpacing = tooLong ? 6 : 0;
+	}
+
 	// Room right of the segments for the scroll bar, where they stack and scroll.
 	public const double NarrowScrollRoom = 12;
 
@@ -215,6 +291,7 @@ public partial class GamePanelView : UserControl
 		{
 			return;
 		}
+		ArrangeStackedPickers();
 		double tallest = 0;
 		foreach (Control segment in new Control[] { GameSegment, VibrationSegment, TriggersSegment })
 		{

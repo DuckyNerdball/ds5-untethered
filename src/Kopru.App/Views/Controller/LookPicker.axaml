@@ -159,7 +159,7 @@
           </StackPanel>
         </ScrollViewer>
         <!-- Footer, always in view: the own image's tile with its note (and a failed picture's message) left, Done right -->
-        <Border Grid.Row="2" Name="LookFooter" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+        <Border Grid.Row="2" Name="LookFooter" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="{DynamicResource HairlineTop}" Padding="0,12,0,0">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
             <ContentControl Name="LookOwnTile" Content="{Binding OwnTile}" ContentTemplate="{StaticResource LookTile}" VerticalAlignment="Top" />
             <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">

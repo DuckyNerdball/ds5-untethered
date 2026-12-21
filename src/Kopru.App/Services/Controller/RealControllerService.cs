@@ -95,10 +95,10 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		host.Shortcuts.Triggered += action =>
 		{
 			AppLog.Write("shortcut: " + action);
-			Shortcut?.Invoke(this, action);
+			RaiseShortcut(1, action);
 		};
 		WireHost(host);
-		host.MicButtonPressed += OnMicButton;
+		host.MicButtonPressed += () => OnMicButton(1);
 		host.PoweredOff += (ok, idle) =>
 		{
 			if (ok && idle)
@@ -173,8 +173,13 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 	public SteamInputResult? SteamInput => steamInput;
 
 	public bool IsBridgeRunning => started;
-	public bool HeadphonesPlugged => host.HeadphonesPlugged;
-	public bool MicrophonePlugged => host.MicrophonePlugged;
+	// The selected controller's jack (each controller's own: HeadphonesPluggedAt). Its speaker route and volume follow its
+	// own jack in its session (BluetoothSession.Speaker), whatever controller is selected.
+	public bool HeadphonesPlugged => Selected.HeadphonesPlugged;
+	public bool MicrophonePlugged => Selected.MicrophonePlugged;
+
+	public bool HeadphonesPluggedAt(int slot) => HostAt(slot)?.HeadphonesPlugged ?? false;
+	public bool MicrophonePluggedAt(int slot) => HostAt(slot)?.MicrophonePlugged ?? false;
 
 	public bool IsHapticsActive => Status.HapticsReportsPerSecond > 1;
 	public bool IsGameConnected => started && Selected.State == BridgeState.Running;
@@ -204,8 +209,23 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 
 	public event EventHandler<ShortcutAction>? Shortcut;
 
+	public event EventHandler<SlotShortcut>? ShortcutFromSlot;
+
+	// The slot's event first (SettingsState), then the plain one (window, tray).
+	private void RaiseShortcut(int slotNumber, ShortcutAction action)
+	{
+		ShortcutFromSlot?.Invoke(this, new SlotShortcut(slotNumber, action));
+		Shortcut?.Invoke(this, action);
+	}
+
 	public void ShowProfileIndicator(int index) =>
 		_ = Task.Run(() => Selected.ShowPlayerLeds(Kopru.Core.Profiles.ProfileFeedback.PlayerLeds(index)));
+
+	public void ShowProfileIndicator(int index, int slot)
+	{
+		BridgeHost target = HostOf(slot);
+		_ = Task.Run(() => target.ShowPlayerLeds(Kopru.Core.Profiles.ProfileFeedback.PlayerLeds(index)));
+	}
 
 	// Start and stop are serialized: a start and a stop (or two starts from the UI, a fix and the cable switch) never
 	// interleave their sequences; each one sees the state the previous one left.
@@ -329,7 +349,8 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		psOpensApp = value.PsOpensApp;
 		psOpensAppInGames = value.PsOpensAppInGames;
 		host.Desktop.Settings = value.Desktop;
-		host.Desktop.Active = value.DesktopModeOn;
+		host.Desktop.Active = DrivesMouse(value, 1);
+		host.Combos.Combos = value.Combos;
 		InputTransform t = host.InputTransform;
 		if (t.Tuning != value.Tuning || t.RemapSettings != value.Remap || t.GyroSettings != value.Gyro)
 		{
@@ -340,7 +361,7 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		{
 			HostAppliers primary = AppliersFor(host);
 			primary.Speaker.Post(value.Speaker);
-			primary.Mic.Post(value.Mic);
+			primary.Mic.Post(MicFor(1, value.Mic));
 			primary.Light.Post(value.Light);
 		}
 		ApplyOthers();
@@ -369,8 +390,8 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 
 	public void TestLight(uint rgb)
 	{
-		LightSettings light = (settings with { LightbarColour = rgb }).Light;
 		BridgeHost target = Selected;
+		LightSettings light = ((OwnSettings(target.Slot) ?? settings) with { LightbarColour = rgb }).Light;
 		// Through the host's light worker: the next settings push puts the user's light back.
 		AppliersFor(target).Light.Post(BridgeManager.LightForSlot(light, target.Slot));
 	}
@@ -380,6 +401,8 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 	public static byte[] TriggerEffect(TriggerTestEffect effect, double strengthPercent) =>
 		GameProfiles.Effect((FallbackTrigger)effect, strengthPercent / 100);
 
+	// Measures every connected controller at once (their load together is what the adapter must carry). The virtual
+	// controllers stop meanwhile, as the setup step says before it runs (the test's tone would mix with a game's haptics).
 	public async Task<AdapterTestResult> TestAdapterAsync(CancellationToken cancel = default)
 	{
 		bool wasRunning = started;
@@ -388,9 +411,19 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 			await StopBridgeAsync("adapter test").ConfigureAwait(false);
 		}
 		AdapterReport? report;
+		MultiAdapterReport? all = null;
 		try
 		{
-			report = await host.RunAdapterCheckAsync(AdapterPhase, AdapterPhase, cancel).ConfigureAwait(false);
+			IReadOnlyList<int> slots = AdapterTestSlots();
+			if (slots.Count <= 1)
+			{
+				report = await host.RunAdapterCheckAsync(AdapterTestPhase, AdapterTestPhase, cancel).ConfigureAwait(false);
+			}
+			else
+			{
+				all = await RunAdapterChecksAsync(slots, cancel).ConfigureAwait(false);
+				report = all.Deciding;
+			}
 		}
 		finally
 		{
@@ -400,10 +433,8 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 			}
 		}
 		cancel.ThrowIfCancellationRequested();
-		AdapterTestResult result = Describe(report);
-		AppLog.Write(report == null ? "adapter test: nothing measured"
-			: string.Create(System.Globalization.CultureInfo.InvariantCulture,
-				$"adapter test: {(report.IsComplete ? report.Verdict.ToString() : "incomplete")} ({string.Join(", ", report.Findings.Select(f => $"{f.Kind} {f.Value:F1} {f.Level}"))}, coverage {report.Coverage:F2})"));
+		AdapterTestResult result = all != null ? DescribeAll(all) : Describe(report);
+		LogAdapterResult(all, report);
 		if (adapterResultPath != null)
 		{
 			WriteAdapterResult(adapterResultPath, report, result);
@@ -440,7 +471,10 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 				Findings = report?.Findings.Select(f => new { Kind = f.Kind.ToString(), Level = f.Level.ToString(), f.Value, f.Value2 }),
 				Idle = report?.Idle,
 				Load = report?.Load,
-				report?.HapticsRateHz
+				report?.HapticsRateHz,
+				// Several controllers measured together: each one, and the totals.
+				Pads = result.Multi?.Pads.Select(p => new { p.Slot, Verdict = p.Report?.Verdict.ToString(), Complete = p.Report?.IsComplete, p.Report?.Load, p.Report?.HapticsRateHz }),
+				Total = result.Multi is { } m ? new { InputHz = m.TotalInputHz, HapticsHz = m.TotalHapticsHz, m.WorstDelayMs } : null
 			};
 			File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(data, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
 		}
@@ -497,12 +531,21 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		}
 	}
 
-	public Task<bool> PowerOffAsync() => Selected.PowerOffAsync("app (Controller page, tray or PS + Triangle shortcut)");
+	public Task<bool> PowerOffAsync() => Selected.PowerOffAsync("app (Controller page or tray)");
+
+	// The PS + Triangle shortcut: the controller that pressed it, not the selected one.
+	public Task<bool> PowerOffAsync(int slot) => HostOf(slot).PowerOffAsync($"PS + Triangle shortcut (slot {slot})");
 
 	public Task ExportDiagnosticsAsync(string path) =>
-		DiagnosticsExport.CreateZipAsync(path, DiagnosticsSources.Default(Device is { } d ? ControllerInfo.From(d) : null));
+		DiagnosticsExport.CreateZipAsync(path, DiagnosticsSources.Default(Device is { } d ? ControllerInfo.From(d) : null) with { Controllers = ControllerInfos() });
 
 	// The verdict only when the test measured properly; the text is AdapterCheck.Explain's (verdict, values, advice).
+	public static AdapterTestResult DescribeAll(MultiAdapterReport all)
+	{
+		AdapterExplanation explanation = MultiAdapterCheck.Explain(all);
+		return new AdapterTestResult(explanation.Verdict, explanation.ToText(), all.Deciding, all);
+	}
+
 	public static AdapterTestResult Describe(AdapterReport? report)
 	{
 		AdapterExplanation explanation = AdapterCheck.Explain(report);
@@ -527,7 +570,7 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 	}
 
 	// Whether Windows is ending the session at exit (WindowsSession; tests set their own).
-	public Func<bool> IsSessionEnding { get; set; } = WindowsSession.IsEnding;
+	public Func<bool> IsSessionEnding { get; set; } = Kopru.Core.WindowsSession.IsEnding;
 
 	public void Dispose()
 	{
@@ -617,7 +660,7 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 
 	public Task? ProbeBatteryIfDue()
 	{
-		if (started || present == null || host.Device != null || Volatile.Read(ref disposed) != 0)
+		if (started || (present == null && !OthersPresent) || host.Device != null || Volatile.Read(ref disposed) != 0)
 		{
 			return null;
 		}
@@ -635,7 +678,9 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		{
 			try
 			{
-				if (await host.ProbeBatteryAsync().ConfigureAwait(false) != null)
+				// Slot 1 (its own controller, or the first one paired) and every other slot with a controller.
+				bool read = present != null && await host.ProbeBatteryAsync().ConfigureAwait(false) != null;
+				if (await ProbeOthersAsync().ConfigureAwait(false) | read)
 				{
 					Raise();
 				}
@@ -707,6 +752,7 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 			// Tried again on the next tick.
 		}
 		UpdateAudioHaptics();
+		CheckAdapterLoad();
 		CheckSteamInput();
 		CheckForeground();
 		RetryDsx();

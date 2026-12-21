@@ -21,13 +21,14 @@ public sealed class CurveOption(ResponseCurve curve) : LabelledChoice(() => Text
 	public ResponseCurve Curve { get; } = curve;
 }
 
-// One stick's settings (written back into SettingsState.Tuning); the Test tab shows them beside the live stick.
+// One stick's settings (written back into the edited profile's Tuning, EditTarget); the Test tab shows them beside the
+// live stick.
 public sealed class StickEditor : ViewModelBase
 {
-	private readonly SettingsState _settings;
+	private readonly EditTarget _settings;
 	private readonly bool _left;
 
-	public StickEditor(SettingsState settings, bool left)
+	public StickEditor(EditTarget settings, bool left)
 	{
 		_settings = settings;
 		_left = left;
@@ -78,10 +79,10 @@ public sealed class StickEditor : ViewModelBase
 // One trigger's range (percent of travel); the controller page's Test tab shows it beside the live trigger.
 public sealed class TriggerRangeEditor : ViewModelBase
 {
-	private readonly SettingsState _settings;
+	private readonly EditTarget _settings;
 	private readonly bool _left;
 
-	public TriggerRangeEditor(SettingsState settings, bool left)
+	public TriggerRangeEditor(EditTarget settings, bool left)
 	{
 		_settings = settings;
 		_left = left;
@@ -123,18 +124,19 @@ public sealed partial class SticksViewModel : ViewModelBase
 	private Timer? _previewTimer;
 	private bool _previewStopped;
 
-	public SticksViewModel(IControllerService service, SettingsState settings, bool livePreview = true)
+	public SticksViewModel(IControllerService service, SettingsState settings, bool livePreview = true, EditTarget? target = null)
 	{
 		_service = service;
 		_livePreview = livePreview;
 		Settings = settings;
-		LeftStick = new StickEditor(settings, left: true);
-		RightStick = new StickEditor(settings, left: false);
-		L2 = new TriggerRangeEditor(settings, left: true);
-		R2 = new TriggerRangeEditor(settings, left: false);
+		Target = target ?? new EditTarget(service, settings);
+		LeftStick = new StickEditor(Target, left: true);
+		RightStick = new StickEditor(Target, left: false);
+		L2 = new TriggerRangeEditor(Target, left: true);
+		R2 = new TriggerRangeEditor(Target, left: false);
 		Triggers = new TriggersViewModel(service, settings);
-		Remap = new RemapViewModel(service, settings);
-		settings.PropertyChanged += (_, e) =>
+		Remap = new RemapViewModel(service, settings, target: Target);
+		Target.PropertyChanged += (_, e) =>
 		{
 			if (e.PropertyName == nameof(SettingsState.Tuning))
 			{
@@ -147,6 +149,9 @@ public sealed partial class SticksViewModel : ViewModelBase
 	}
 
 	public SettingsState Settings { get; }
+
+	// What the controller page edits: the selected controller's own profile, or the global settings.
+	public EditTarget Target { get; }
 	public StickEditor LeftStick { get; }
 	public StickEditor RightStick { get; }
 	public TriggerRangeEditor L2 { get; }
@@ -161,6 +166,9 @@ public sealed partial class SticksViewModel : ViewModelBase
 	public string CalibrationLabel => Text.DriftCalibration();
 	public string CalibrateText => Text.CalibrateAction();
 	public string ResetText => Text.ResetToDefault();
+	// The Controller page's header: the short label beside the tabs, the full meaning in its tooltip.
+	public string ResetShortText => Text.ControllerResetTuning();
+	public string ResetTip => Text.ControllerResetTuningTip();
 	public bool HasCalibrationText => !string.IsNullOrEmpty(CalibrationText);
 
 	[ObservableProperty]
@@ -219,7 +227,7 @@ public sealed partial class SticksViewModel : ViewModelBase
 			DriftCalibrationResult result = await _service.CalibrateDriftAsync(CalibrationLength, progress);
 			if (result.Success)
 			{
-				Settings.Tuning = Settings.Tuning.WithCalibration(result);
+				Target.Tuning = Target.Tuning.WithCalibration(result);
 			}
 			CalibrationProgress = 100;
 			CalibrationText = result.Message();
@@ -233,7 +241,7 @@ public sealed partial class SticksViewModel : ViewModelBase
 	[RelayCommand]
 	private void Reset()
 	{
-		Settings.Tuning = InputTuning.Default;
+		Target.Tuning = InputTuning.Default;
 		CalibrationText = string.Empty;
 		CalibrationProgress = 0;
 	}

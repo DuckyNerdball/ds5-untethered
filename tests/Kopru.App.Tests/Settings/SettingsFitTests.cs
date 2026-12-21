@@ -427,6 +427,13 @@ public sealed class SettingsFitTests
 		vm.Settings.Profiles.Create(tr ? "Yarış" : "Racing", vm.Settings.CaptureValues());
 		vm.Settings.Profiles.Create(tr ? "Nişancı" : "Shooter", vm.Settings.CaptureValues());
 		fake.ControllerList.Add(Entry("fake-pad-a", battery: 78));
+		// Three keyboard shortcut combos, one with four buttons and every modifier (the Shortcuts tab's longest row).
+		vm.Settings.ButtonCombos = Kopru.Core.Input.ComboSet.From([
+			new(Kopru.Core.Input.PadButtons.Options | Kopru.Core.Input.PadButtons.Create, new(Kopru.Core.Input.KeyModifiers.Control, 0x52)),
+			new(Kopru.Core.Input.PadButtons.Square | Kopru.Core.Input.PadButtons.Triangle | Kopru.Core.Input.PadButtons.L1 | Kopru.Core.Input.PadButtons.R1,
+				new(Kopru.Core.Input.ComboKeys.AllModifiers, Kopru.Core.Input.VirtualKeys.PrintScreen)),
+			new(Kopru.Core.Input.PadButtons.L3 | Kopru.Core.Input.PadButtons.R3, new(Kopru.Core.Input.KeyModifiers.None, Kopru.Core.Input.VirtualKeys.MediaPlayPause))
+		]);
 		vm.Settings.MicEnabled = true;
 		fake.MicLevel = 0.35;
 		vm.SettingsPage.RefreshMic();

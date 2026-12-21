@@ -8,7 +8,6 @@ namespace Kopru.App.ViewModels;
 public sealed partial class SettingsViewModel
 {
 	public string AppGroupLabel => Text.SettingsAppGroup();
-	public string PowerGroupLabel => Text.RowPower();
 	public string NotifyControllerGroupLabel => Text.NotifyControllerGroup();
 	public string NotifyGamesGroupLabel => Text.NotifyGamesGroup();
 	public string ShortcutCombosLabel => Text.ShortcutCombosGroup();
@@ -18,8 +17,6 @@ public sealed partial class SettingsViewModel
 	public string AutoStartBridgeShort => Text.AutoStartBridgeShort();
 	public string BridgeRowShort => Text.BridgeRowShort();
 	public string BridgeRowHint => Text.BridgeRowHint();
-	public string PowerOffWhenIdleShort => Text.PowerOffWhenIdleShort();
-	public string AutoLowPowerShort => Text.AutoLowPowerShort();
 	public string PauseHapticsShort => Text.PauseHapticsInSilenceShort();
 	public string AudioOutputShort => Text.AudioOutputShort();
 	public string AudioInputShort => Text.AudioInputShort();

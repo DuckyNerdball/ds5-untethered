@@ -69,6 +69,22 @@ public sealed class WindowsAudioDefaults : IAudioDefaultsSystem
 		});
 	}
 
+	public float? GetVolume(string id)
+	{
+		float? level = null;
+		WithVolume(id, v => level = v.GetMasterVolumeLevelScalar(out float l) == 0 ? l : null);
+		return level;
+	}
+
+	public void SetVolume(string id, float level)
+	{
+		WithVolume(id, v =>
+		{
+			Guid context = Guid.Empty;
+			Marshal.ThrowExceptionForHR(v.SetMasterVolumeLevelScalar(Math.Clamp(level, 0f, 1f), ref context));
+		});
+	}
+
 	private void WithVolume(string id, Action<IAudioEndpointVolume> use)
 	{
 		Marshal.ThrowExceptionForHR(Enumerator.GetDevice(id, out IMMDevice? device));
@@ -343,9 +359,15 @@ public sealed class WindowsAudioDefaults : IAudioDefaultsSystem
 		int UnregisterControlChangeNotify(IntPtr notify);
 		int GetChannelCount(out uint count);
 		int SetMasterVolumeLevel(float level, ref Guid context);
+
+		[PreserveSig]
 		int SetMasterVolumeLevelScalar(float level, ref Guid context);
+
 		int GetMasterVolumeLevel(out float level);
+
+		[PreserveSig]
 		int GetMasterVolumeLevelScalar(out float level);
+
 		int SetChannelVolumeLevel(uint channel, float level, ref Guid context);
 		int SetChannelVolumeLevelScalar(uint channel, float level, ref Guid context);
 		int GetChannelVolumeLevel(uint channel, out float level);

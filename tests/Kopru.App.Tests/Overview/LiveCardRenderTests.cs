@@ -10,15 +10,15 @@ using Kopru.Core.Localization;
 namespace Kopru.App.Tests;
 
 // The Overview's live card with realistic data: a minute of a good link with a short borderline stretch and a few seconds
-// that lost reports, the triggers, haptics and microphone moving; and a weak link with spikes over the "you can feel it"
-// limit. Both views, Turkish and English, at 1100x700 and 1152x700. With KOPRU_LIVE_RENDER_DIR set each is saved as
-// live-{link|signals}-{w}x{h}-{lang}.png (the weak link as live-link-weak-...), Russian and Chinese too.
+// that lost reports; and a weak link with spikes over the "you can feel it" limit. Turkish and English, at 1100x700 and
+// 1152x700. With KOPRU_LIVE_RENDER_DIR set each is saved as live-link-{w}x{h}-{lang}.png (the weak link as
+// live-link-weak-...), Russian and Chinese too.
 public sealed class LiveCardRenderTests
 {
 	public static readonly string[] States = ["good-rest", "good-active", "weak"];
 
 	[AvaloniaFact]
-	public void Render_LiveCard_BothViews()
+	public void Render_LiveCard()
 	{
 		string? dir = Environment.GetEnvironmentVariable("KOPRU_LIVE_RENDER_DIR") is { Length: > 0 } d ? d : null;
 		Language? before = Localizer.Chosen;
@@ -38,22 +38,14 @@ public sealed class LiveCardRenderTests
 					{
 						window.Width = w;
 						window.Height = h;
-						foreach (int view in state == "weak" ? new[] { LivePanelViewModel.LinkView } : new[] { LivePanelViewModel.LinkView, LivePanelViewModel.SignalsView })
+						Settle();
+						using var frame = window.CaptureRenderedFrame();
+						Assert.NotNull(frame);
+						if (dir != null)
 						{
-							vm.Overview.Live.SelectedView = view;
-							if (view == LivePanelViewModel.SignalsView)
-							{
-								Animate(vm, fake);
-							}
-							Settle();
-							using var frame = window.CaptureRenderedFrame();
-							Assert.NotNull(frame);
-							if (dir != null)
-							{
-								Directory.CreateDirectory(dir);
-								string name = view == LivePanelViewModel.SignalsView ? "signals" : state == "weak" ? "link-weak" : "link";
-								frame!.Save(Path.Combine(dir, $"live-{name}-{w}x{h}-{code}.png"));
-							}
+							Directory.CreateDirectory(dir);
+							string name = state == "weak" ? "link-weak" : "link";
+							frame!.Save(Path.Combine(dir, $"live-{name}-{w}x{h}-{code}.png"));
 						}
 					}
 					window.Close();
@@ -168,28 +160,6 @@ public sealed class LiveCardRenderTests
 			fake.SetHapticsLevels(0, 0);
 		}
 		fake.RaiseStateChanged();
-	}
-
-	// Ten seconds of play into the Signals rings: trigger squeezes (L2 held longer, R2 in short pulls), haptics that swell
-	// with the game's sound (the right motor a little behind), and speech-like microphone bursts.
-	internal static void Animate(MainWindowViewModel vm, FakeControllerService fake)
-	{
-		for (int i = 0; i < LivePanelViewModel.SignalSamples; i++)
-		{
-			double t = i * LivePanelViewModel.SignalInterval.TotalSeconds;
-			double l2 = Math.Pow(Math.Max(0, Math.Sin(t * 0.9 - 0.4)), 0.6) * 0.92;
-			double pull = Math.Max(0, Math.Sin(t * 2.6 + 1));
-			double r2 = pull > 0.55 ? (pull - 0.55) / 0.45 * 0.85 : 0;
-			double beat = 0.5 + 0.5 * Math.Sin(t * 5.1);
-			double swell = 0.35 + 0.3 * Math.Sin(t * 0.7 + 0.5);
-			double left = Math.Clamp(swell * (0.55 + 0.45 * beat) + 0.03 * Math.Sin(t * 23), 0, 1);
-			double right = Math.Clamp((swell - 0.06) * (0.55 + 0.45 * (0.5 + 0.5 * Math.Sin(t * 5.1 - 0.9))) + 0.03 * Math.Sin(t * 19 + 2), 0, 1);
-			double word = Math.Max(0, Math.Sin(t * 1.9 + 0.9)) * (0.55 + 0.45 * Math.Abs(Math.Sin(t * 11.0)));
-			fake.RawInput = [128, 128, 128, 128, (byte)Math.Round(l2 * 255), (byte)Math.Round(r2 * 255), 0, 0, 0];
-			fake.SetHapticsLevels(left, right);
-			fake.MicLevel = Math.Clamp(word * 0.8, 0, 1);
-			vm.Overview.Live.Follow();
-		}
 	}
 
 	internal static void Settle()

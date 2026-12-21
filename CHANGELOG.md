@@ -6,6 +6,20 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 
 ## English
 
+### 0.2.8 — 2026-12-21
+
+- **Steadier haptics over Bluetooth.** The app keeps a small reserve of the game's haptics, so short gaps in the game's audio are less likely to interrupt them (#37, #30).
+- **Each controller on its own, up to 4.** Every controller has its own card on the Overview and can have its own profile. ø + Triangle, the mic button, shortcuts and Mouse Mode act on the controller you press them on. We recommend 2 controllers, with the speaker on for one of them; 3 and 4 are experimental.
+- **Sound on the Overview.** Set the volume of your PC, the controller's speaker or headphones, and the microphone in one place. The Volume Mixer sets each app's volume.
+- **Rumble Feel: Classic.** The game's rumble plays on the controller's own rumble motors, over Bluetooth and the USB cable.
+- **Cleaner, louder controller speaker over Bluetooth.** Less static and fewer pops (#29, thanks to @RealRayTan), and about 3 dB louder.
+- Also new: Keyboard Shortcuts (Settings > Shortcuts) send a keyboard shortcut from a button combo on the controller, and Low Battery Alert (Settings > Notifications) sets the level for the low battery notice.
+- #37: crackling over Bluetooth in some games. The haptics signal ran dry for a moment whenever a game sent its audio in bursts; the app now keeps a small reserve and fades over short gaps. If you still hear it, please tell us in #37.
+- #31: the virtual controller shows as running only once Windows has really started it; otherwise the app says so.
+- #33: the app no longer starts usbip.exe while Windows shuts down, which could show an error window.
+- #30: very quiet game haptics that used to be rounded down to nothing now play. The missing hellpod rumble in Helldivers 2 is still open.
+- The full list is in [docs/changelog/0.2.8.md](docs/changelog/0.2.8.md).
+
 ### 0.2.7 — 2026-12-10
 
 - The Haptics And Triggers page is gone; its settings moved to where they are used:
@@ -156,6 +170,20 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 ## Türkçe
 
 Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/Midzer00/ds5-untethered/releases) sayfasında.
+
+### 0.2.8 — 21.12.2026
+
+- **Bluetooth'ta daha kararlı haptik.** Uygulama, oyunun haptik sinyalinin küçük bir kısmını yedekte tutuyor. Böylece oyun sesindeki kısa boşlukların haptiği kesme olasılığı azalıyor (#37, #30).
+- **En fazla 4 kumanda, her biri bağımsız.** Genel Bakış'ta her kumandanın kendi kartı var ve her biri için ayrı bir profil seçebilirsiniz. ø + Üçgen, mikrofon tuşu, kısayollar ve Fare Modu yalnızca bunları kullandığınız kumandayı etkiler. 2 kumanda kullanmanız ve hoparlörü yalnızca birinde açık tutmanız önerilir. 3 ve 4 kumanda desteği deneyseldir.
+- **Genel Bakış'ta ses ayarları.** Bilgisayarınızın, kumandanın hoparlörünün ya da kulaklığının ve mikrofonun ses düzeyini tek yerden ayarlayın. Ses Karıştırıcısı ile her uygulamanın sesini ayrı ayrı ayarlayabilirsiniz.
+- **Titreşim Hissi: Klasik.** Oyunun titreşimini kumandanın kendi titreşim motorları verir. Bu özellik Bluetooth üzerinden de USB kablosuyla da çalışır.
+- **Bluetooth'ta kumanda hoparlöründen daha temiz ve daha yüksek ses.** Cızırtı ve patlama sesleri azaldı (#29, teşekkürler @RealRayTan). Ses düzeyi yaklaşık 3 dB arttı.
+- Yeni Klavye Kısayolları (Ayarlar > Kısayollar) ile kumandadaki bir tuş kombinasyonuna basarak klavye kısayolu gönderebilirsiniz. Yeni Düşük Pil Uyarısı (Ayarlar > Bildirimler) ile uyarının hangi pil seviyesinde gösterileceğini seçebilirsiniz.
+- #37: Bazı oyunlarda Bluetooth bağlantısında duyulan çıtırtı. Oyun sesi aralıklarla gönderdiğinde haptik sinyali bir an kesiliyordu. Uygulama artık sinyalin küçük bir kısmını yedekte tutup kısa boşluklarda geçişi yumuşatıyor. Çıtırtıyı hâlâ duyuyorsanız #37'ye yazın.
+- #31: Uygulama, sanal kumanda için ancak Windows kumandayı gerçekten başlattığında "Çalışıyor" diyor. Windows kumandayı başlatmadıysa uygulama bunu belirtiyor.
+- #33: Uygulama artık Windows kapanırken usbip.exe'yi çalıştırmıyor. Bu işlem bir hata penceresinin açılmasına yol açabiliyordu.
+- #30: Daha önce sıfıra yuvarlanıp kaybolan çok hafif oyun haptikleri artık hissediliyor. Helldivers 2'deki eksik hellpod titreşimiyle ilgili kayıt hâlâ açık.
+- Tüm değişiklikler: [docs/changelog/0.2.8.md](docs/changelog/0.2.8.md) (İngilizce).
 
 ### 0.2.7 — 10.12.2026
 

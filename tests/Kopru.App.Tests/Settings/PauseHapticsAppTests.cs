@@ -65,6 +65,29 @@ public class PauseHapticsAppTests
 		Assert.Equal("Cihazlar ve Profiller", Text.SettingsTabDevices(Language.Turkish));
 	}
 
+	// On a wide page (1920x1080 at 100 %, ultra-wide, 4K) the Haptics card keeps the left column's width like the other tabs'
+	// left cards, so its switches stay near their labels.
+	[AvaloniaFact]
+	public void Card_KeepsTheLeftColumnWidth_OnAWidePage()
+	{
+		foreach ((double width, double height) in new[] { (1920.0, 1080.0), (2560.0, 1080.0), (3840.0, 2160.0), (1100.0, 700.0) })
+		{
+			(MainWindowViewModel vm, FakeControllerService fake) = SettingsFitTests.FullCase("en");
+			var window = new MainWindow { DataContext = vm, Width = width, Height = height };
+			window.Show();
+			vm.OpenSettingsAt(SettingsViewModel.HapticsTab);
+			FitCheck.Settle(window);
+			SettingsView view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+			Border card = view.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "HapticsPanel");
+			Kopru.App.Controls.SettingsLayout layout = card.GetVisualAncestors().OfType<Kopru.App.Controls.SettingsLayout>().First();
+			double expected = layout.Bounds.Width > Kopru.App.Controls.SettingsLayout.OneColumnMax
+				? Math.Floor((layout.Bounds.Width - Kopru.App.Controls.SettingsLayout.Gap) / 2) : layout.Bounds.Width;
+			Assert.Equal(expected, card.Bounds.Width, 1.0);
+			window.Close();
+			fake.Dispose();
+		}
+	}
+
 	// The switch: Settings > Haptics (a tab of its own after Audio; no other tab has room), the first row of its card in the
 	// left column; it fits the tab at every review size.
 	[AvaloniaFact]

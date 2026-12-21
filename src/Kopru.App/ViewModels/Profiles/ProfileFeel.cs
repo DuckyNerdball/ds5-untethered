@@ -172,6 +172,7 @@ public sealed class ProfileFeelViewModel : ObservableObject
 	// Chip toggles: checking one picks it; unchecking the picked one leaves it picked.
 	public bool IsSoft { get => Values.RumbleFeel == RumbleFeel.Soft; set => SetFeel(RumbleFeel.Soft); }
 	public bool IsPunchy { get => Values.RumbleFeel == RumbleFeel.Punchy; set => SetFeel(RumbleFeel.Punchy); }
+	public bool IsClassic { get => Values.RumbleFeel == RumbleFeel.Classic; set => SetFeel(RumbleFeel.Classic); }
 	public bool IsFallbackOff { get => Values.FallbackTrigger == FallbackTrigger.Off; set => SetFallback(FallbackTrigger.Off); }
 	public bool IsFallbackFeedback { get => Values.FallbackTrigger == FallbackTrigger.Feedback; set => SetFallback(FallbackTrigger.Feedback); }
 	public bool IsFallbackWeapon { get => Values.FallbackTrigger == FallbackTrigger.Weapon; set => SetFallback(FallbackTrigger.Weapon); }
@@ -180,15 +181,17 @@ public sealed class ProfileFeelViewModel : ObservableObject
 	// The same two choices as one segmented switch and the fallback effect as a picker (a game's pop-up, where a row's control
 	// has a fixed width). -1 (nothing selected) is ignored.
 	private static readonly FallbackTrigger[] FallbackOrder = [FallbackTrigger.Off, FallbackTrigger.Feedback, FallbackTrigger.Weapon, FallbackTrigger.Vibration];
-	public IReadOnlyList<LabelledChoice> FeelChoices { get; } = [new(() => Text.RumbleFeelSoft()), new(() => Text.RumbleFeelPunchy())];
+	private static readonly RumbleFeel[] FeelOrder = [RumbleFeel.Soft, RumbleFeel.Punchy, RumbleFeel.Classic];
+	public IReadOnlyList<LabelledChoice> FeelChoices { get; } =
+		[new(() => Text.RumbleFeelSoft()), new(() => Text.RumbleFeelPunchy()), new(() => Text.RumbleFeelClassic())];
 	public int FeelIndex
 	{
-		get => Values.RumbleFeel == RumbleFeel.Punchy ? 1 : 0;
+		get => Math.Max(0, Array.IndexOf(FeelOrder, Values.RumbleFeel));
 		set
 		{
-			if (value is 0 or 1)
+			if (value >= 0 && value < FeelOrder.Length)
 			{
-				SetFeel(value == 1 ? RumbleFeel.Punchy : RumbleFeel.Soft);
+				SetFeel(FeelOrder[value]);
 			}
 		}
 	}
@@ -286,4 +289,5 @@ public interface IAudioHapticsSettings : INotifyPropertyChanged
 	IReadOnlyList<LabelledChoice> BandChoices { get; }
 	int BandIndex { get; set; }
 	string Status { get; }
+	bool ShowsWaitingNote { get; }
 }

@@ -390,19 +390,20 @@ public class AudioPickersAppTests
 				fake.RaiseShortcut(Kopru.Core.Input.ShortcutAction.MicButton);
 				Settle();
 				OverviewView overview = window.GetLogicalDescendants().OfType<OverviewView>().Single();
-				ToggleButton micTile = overview.GetLogicalDescendants().OfType<ToggleButton>().Single(t => t.Name == "MicTile");
-				ComboBox picker = overview.GetLogicalDescendants().OfType<ComboBox>().Single(c => c.Name == "QuickInputPicker");
-				Border card = overview.GetLogicalDescendants().OfType<Border>().First(b => b.GetLogicalDescendants().Contains(micTile) && b.Classes.Contains("panel"));
+				// The Sound part's last row (the microphone level), at the live card's bottom.
+				Control micRow = overview.GetLogicalDescendants().OfType<Control>().Single(c => c.Name == "QuickMicRow");
+				Border liveCard = overview.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "LiveCard");
+				Border card = overview.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "QuickCard");
 				foreach ((double w, double h, string size) in new[] { (1100.0, 700.0, "default"), (1680.0, 1050.0, "large") })
 				{
 					window.Width = w;
 					window.Height = h;
 					Settle();
 					// Every row ends inside the card.
-					Avalonia.Point? bottom = picker.TranslatePoint(new Avalonia.Point(0, picker.Bounds.Height), card);
+					Avalonia.Point? bottom = micRow.TranslatePoint(new Avalonia.Point(0, micRow.Bounds.Height), liveCard);
 					Assert.NotNull(bottom);
-					Assert.True(bottom!.Value.Y <= card.Bounds.Height, $"{code} {size}: picker ends below the card");
-					ComboBox profile = overview.GetLogicalDescendants().OfType<ComboBox>().Last();
+					Assert.True(bottom!.Value.Y <= liveCard.Bounds.Height, $"{code} {size}: the microphone row ends below the live card");
+					ComboBox profile = card.GetLogicalDescendants().OfType<ComboBox>().Last();
 					Avalonia.Point? last = profile.TranslatePoint(new Avalonia.Point(0, profile.Bounds.Height), card);
 					Assert.True(last!.Value.Y <= card.Bounds.Height - 8, $"{code} {size}: the profile row is clipped");
 					using var frame = window.CaptureRenderedFrame();

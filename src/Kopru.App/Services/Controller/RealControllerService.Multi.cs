@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Kopru.Core.Bridge;
+using Kopru.Core.Diagnostics;
 using Kopru.Core.Hid;
 using Kopru.Core.Hiding;
 using Kopru.Core.Localization;
@@ -8,9 +9,10 @@ namespace Kopru.App.Services;
 
 // One controller of several (IControllerService.Controllers): its id (device instance id), player slot 1-4, name,
 // battery and bridge state. HasOwnProfile: it runs its own profile instead of the global settings.
-// Address: the controller's own Bluetooth address (0x09) once its host read it, else null.
+// Address: the controller's own Bluetooth address (0x09) once its host read it, else null. Link: how its Bluetooth link
+// feels while its bridge runs (LinkQualityMonitor), else null.
 public sealed record ControllerEntry(string Id, int Slot, string Name, bool IsEdge, bool HasBattery, double BatteryPercent, bool IsCharging,
-	BridgeState State, bool HasOwnProfile = false, ulong? Address = null);
+	BridgeState State, bool HasOwnProfile = false, ulong? Address = null, Kopru.Core.Diagnostics.LinkQualityReading? Link = null);
 
 // Several controllers: BridgeManager runs one host per controller; the existing host is slot 1. The single-controller
 // members describe the selected controller; settings go to every controller (or its own profile when it has one).
@@ -38,9 +40,13 @@ public sealed partial class RealControllerService
 			other.XboxSeriesStarted += Games.ReportXboxSeriesStarted;
 			other.ControllerOpened = HideOtherAsync;
 			other.RawInput += body => OnHostRawInput(s, body);
-			other.Shortcuts.Triggered += action => Shortcut?.Invoke(this, action);
+			other.Shortcuts.Triggered += action =>
+			{
+				Kopru.Core.Diagnostics.AppLog.Write($"shortcut: {action} (slot {s})");
+				RaiseShortcut(s, action);
+			};
 			WireHost(other);
-			other.MicButtonPressed += OnMicButton;
+			other.MicButtonPressed += () => OnMicButton(s);
 			other.PoweredOff += (ok, idle) =>
 			{
 				if (ok && idle)
@@ -49,6 +55,7 @@ public sealed partial class RealControllerService
 				}
 			};
 		}
+		manager.ControllerIgnored += _ => RaiseNotice(new ServiceNotice(ServiceNoticeKind.ControllerIgnored));
 		manager.ControllersChanged += () =>
 		{
 			ApplyOthers();
@@ -152,11 +159,80 @@ public sealed partial class RealControllerService
 		Raise();
 	}
 
-	// The controller's mic button: the settings flip the microphone switch (SettingsState.HandleShortcut).
-	private void OnMicButton() => Shortcut?.Invoke(this, Kopru.Core.Input.ShortcutAction.MicButton);
+	// The controller's mic button: the settings decide what it does for that controller (SettingsState.PressMicButton).
+	private void OnMicButton(int slotNumber) => RaiseShortcut(slotNumber, Kopru.Core.Input.ShortcutAction.MicButton);
+
+	// The host of a player slot (slot 1 without a manager).
+	private BridgeHost HostOf(int slotNumber) => multi?.Host(slotNumber) ?? host;
+
+	private readonly Dictionary<string, ControllerMic> controllerMics = new(StringComparer.OrdinalIgnoreCase);
+
+	public void SetControllerMic(string id, ControllerMic? mic)
+	{
+		lock (controllerMics)
+		{
+			controllerMics.TryGetValue(id, out ControllerMic before);
+			bool had = controllerMics.ContainsKey(id);
+			if (had == (mic != null) && (mic == null || before == mic.Value))
+			{
+				return;
+			}
+			if (mic == null)
+			{
+				controllerMics.Remove(id);
+			}
+			else
+			{
+				controllerMics[id] = mic.Value;
+			}
+		}
+		if (settingsApplied && OwnSettings(1) == null)
+		{
+			AppliersFor(host).Mic.Post(MicFor(1, settings.Mic));
+		}
+		ApplyOthers();
+	}
+
+	// A slot's microphone: the given settings with that controller's own mute or turned-off state on top (the mute LED
+	// follows it, since it lights from IsLive).
+	private MicSettings MicFor(int slotNumber, MicSettings mic)
+	{
+		if (multi?.BoundId(slotNumber) is not { } id)
+		{
+			return mic;
+		}
+		ControllerMic own;
+		lock (controllerMics)
+		{
+			if (!controllerMics.TryGetValue(id, out own))
+			{
+				return mic;
+			}
+		}
+		return own == ControllerMic.Off ? mic with { Enabled = false, Muted = false } : mic with { Muted = mic.Enabled };
+	}
+
+	// Mouse mode drives the mouse with one controller only (ControllerSettings.DesktopSlot): the one that turned it on, or
+	// slot 1 when the app did; when no controller is in that slot, the lowest slot with a controller. The others stay game
+	// pads.
+	private bool DrivesMouse(ControllerSettings value, int slotNumber) => value.DesktopModeOn && MouseSlot(value) == slotNumber;
+
+	private int MouseSlot(ControllerSettings value)
+	{
+		BridgeManager? m = multi;
+		if (m == null)
+		{
+			return 1;
+		}
+		// The controllers here now: a slot stays bound to its controller after that one leaves.
+		IReadOnlyList<ControllerSlot> list = m.Controllers;
+		return list.Count == 0 || list.Any(c => c.Slot == value.DesktopSlot) ? value.DesktopSlot : list.Min(c => c.Slot);
+	}
 
 	// The Windows playback and recording devices for the pickers and the mic button (set by the app; null in tests).
 	public Kopru.Core.Audio.AudioDevices? AudioDevices { get; set; }
+
+	public Kopru.Core.Audio.IAppAudioSessions? AppAudioSessions { get; set; }
 
 	// The player slot whose virtual pad sits on that virtual hub port, or null.
 	public int? SlotOfAudioPort(int port)
@@ -243,7 +319,62 @@ public sealed partial class RealControllerService
 		}
 		ulong? address = c.Host.Details is { Address: { } a } && !PairingInfo.IsVirtual(a) ? a : null;
 		return new ControllerEntry(c.Id, c.Slot, c.Device.IsEdge ? "DualSense Edge" : "DualSense", c.Device.IsEdge, s.Battery is { LevelKnown: true },
-			s.Battery is { LevelKnown: true } b ? b.Percent : 0, s.Battery?.State is ChargeState.Charging, s.State, own, address);
+			s.Battery is { LevelKnown: true } b ? b.Percent : 0, s.Battery?.State is ChargeState.Charging, s.State, own, address, s.Link);
+	}
+
+	// The weak link warning of one controller was shown.
+	public void AcknowledgeLinkWarning(string id)
+	{
+		if (multi?.Controllers.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)) is { } c)
+		{
+			c.Host.AcknowledgeLinkWarning();
+		}
+	}
+
+	// The slots an earlier run saved (controller id to slot), so each controller gets its old slot back.
+	public void RememberSlots(IEnumerable<KeyValuePair<string, int>> slots) => multi?.Remember(slots);
+
+	// A controller is in slots 2-4 (the battery is read for those too while the bridge is stopped).
+	private bool OthersPresent => multi?.Controllers.Any(c => c.Slot > 1) == true;
+
+	// Reads the battery of every controller in slots 2-4 while the bridge is stopped (each host reads its own one).
+	// True when any reading came in.
+	private async Task<bool> ProbeOthersAsync()
+	{
+		if (multi is not { } m)
+		{
+			return false;
+		}
+		bool any = false;
+		foreach (ControllerSlot c in m.Controllers.Where(c => c.Slot > 1))
+		{
+			any |= await c.Host.ProbeBatteryAsync().ConfigureAwait(false) != null;
+		}
+		return any;
+	}
+
+	// Every connected controller for the diagnostics zip (controller.txt), the selected one marked.
+	private IReadOnlyList<ControllerInfo>? ControllerInfos()
+	{
+		if (multi is not { } m)
+		{
+			return null;
+		}
+		int selected = SelectedSlot;
+		return [.. m.Controllers.Select(c =>
+		{
+			BridgeStatus s = c.Host.Status;
+			HidDevice device = c.Host.Device ?? c.Device;
+			return ControllerInfo.From(device) with
+			{
+				Slot = c.Slot,
+				Selected = c.Slot == selected,
+				State = s.State.ToString(),
+				Battery = s.Battery is { LevelKnown: true } b
+					? FormattableString.Invariant($"{b.Percent:F0}%{(b.State is ChargeState.Charging ? " charging" : "")}")
+					: null
+			};
+		})];
 	}
 
 	private async Task StartOthersAsync()
@@ -281,6 +412,12 @@ public sealed partial class RealControllerService
 			}
 			if (s == 1 && own == null)
 			{
+				// The mouse may move to or from slot 1 when controllers come and go.
+				if (settingsApplied)
+				{
+					host.Desktop.Active = DrivesMouse(settings, 1);
+					AppliersFor(host).Mic.Post(MicFor(1, settings.Mic));
+				}
 				if (before != null)
 				{
 					ApplyTo(host, settings, 1);
@@ -299,10 +436,11 @@ public sealed partial class RealControllerService
 		target.SetPauseHapticsInSilence(value.PauseHapticsReason);
 		target.Shortcuts.Enabled = value.ShortcutsEnabled;
 		target.Desktop.Settings = value.Desktop;
-		target.Desktop.Active = value.DesktopModeOn;
+		target.Desktop.Active = DrivesMouse(settings, slotNumber);
+		target.Combos.Combos = value.Combos;
 		HostAppliers a = AppliersFor(target);
 		a.Speaker.Post(value.Speaker);
-		a.Mic.Post(value.Mic);
+		a.Mic.Post(MicFor(slotNumber, value.Mic));
 		Kopru.Core.Input.InputTransform t = target.InputTransform;
 		if (t.Tuning != value.Tuning || t.RemapSettings != value.Remap || t.GyroSettings != value.Gyro)
 		{

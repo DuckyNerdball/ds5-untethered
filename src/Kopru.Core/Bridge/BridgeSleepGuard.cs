@@ -42,6 +42,14 @@ public sealed class BridgeSleepGuard : IDisposable
 	{
 	}
 
+	// Every slot: the manager is stopped before sleep (every host, slots 2-4 included) and started again after resume
+	// (slot 1 waits for its controller, the others come back as their controllers reconnect).
+	public BridgeSleepGuard(IPowerEvents events, BridgeManager manager, TimeProvider? time = null)
+		: this(events, () => manager.IsActive || manager.Hosts.Any(h => h.State is not (BridgeState.Stopped or BridgeState.Error)),
+			() => manager.StopAsync("system sleep"), manager.StartAsync, time)
+	{
+	}
+
 	public BridgeSleepGuard(IPowerEvents events, Func<bool> isActive, Func<Task> stop, Func<Task> start, TimeProvider? time = null)
 	{
 		this.events = events;

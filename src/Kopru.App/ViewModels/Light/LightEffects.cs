@@ -47,7 +47,7 @@ public sealed partial class LightViewModel
 	];
 
 	public string ModeLabel => Text.LightModeLabel();
-	public string ModeHint => Settings.LightMode switch
+	public string ModeHint => Target.LightMode switch
 	{
 		LightMode.Breathing => Text.LightModeBreathingHint(),
 		LightMode.Rainbow => Text.LightModeRainbowHint(),
@@ -58,10 +58,10 @@ public sealed partial class LightViewModel
 	public string BreathingMinLabel => Text.BreathingMinLabel();
 	public string BreathingMaxLabel => Text.BreathingMaxLabel();
 	public string RainbowSpeedLabel => Text.RainbowSpeedLabel();
-	public string BreathingPeriodText => Text.SecondsValue(Settings.BreathingPeriod);
-	public string BreathingMinText => Text.PercentValue(Math.Round(Settings.BreathingMin));
-	public string BreathingMaxText => Text.PercentValue(Math.Round(Settings.BreathingMax));
-	public string RainbowSpeedText => Text.SpeedValue(Settings.RainbowSpeed);
+	public string BreathingPeriodText => Text.SecondsValue(Target.BreathingPeriod);
+	public string BreathingMinText => Text.PercentValue(Math.Round(Target.BreathingMin));
+	public string BreathingMaxText => Text.PercentValue(Math.Round(Target.BreathingMax));
+	public string RainbowSpeedText => Text.SpeedValue(Target.RainbowSpeed);
 	public string PatternHint => Text.PlayerLedsPatternHint();
 	public string LedBrightnessLabel => Text.LedBrightnessLabel();
 
@@ -78,30 +78,30 @@ public sealed partial class LightViewModel
 
 	// Which settings show: the colour for static and breathing; battery and rainbow pick their own (the "Game" mode is gone:
 	// the game's light is the Use The Game's Light switch).
-	public bool ShowsColour => Settings.LightMode is LightMode.Static or LightMode.Breathing;
-	public bool ShowsBreathing => Settings.LightMode == LightMode.Breathing;
-	public bool ShowsRainbow => Settings.LightMode == LightMode.Rainbow;
+	public bool ShowsColour => Target.LightMode is LightMode.Static or LightMode.Breathing;
+	public bool ShowsBreathing => Target.LightMode == LightMode.Breathing;
+	public bool ShowsRainbow => Target.LightMode == LightMode.Rainbow;
 
 	public LightChoice<LightMode>? SelectedMode
 	{
-		get => Modes.FirstOrDefault(m => m.Value == Settings.LightMode);
+		get => Modes.FirstOrDefault(m => m.Value == Target.LightMode);
 		set
 		{
 			if (value != null)
 			{
-				Settings.LightMode = value.Value;
+				Target.LightMode = value.Value;
 			}
 		}
 	}
 
 	public LightChoice<PlayerLedPattern>? SelectedPattern
 	{
-		get => Patterns.FirstOrDefault(m => m.Value == Settings.PlayerLedPattern);
+		get => Patterns.FirstOrDefault(m => m.Value == Target.PlayerLedPattern);
 		set
 		{
 			if (value != null)
 			{
-				Settings.PlayerLedPattern = value.Value;
+				Target.PlayerLedPattern = value.Value;
 			}
 		}
 	}
@@ -110,24 +110,24 @@ public sealed partial class LightViewModel
 	// and changes nothing.
 	public int PatternIndex
 	{
-		get => IndexOf(Patterns, Settings.PlayerLedPattern);
+		get => IndexOf(Patterns, Target.PlayerLedPattern);
 		set
 		{
 			if (value >= 0 && value < Patterns.Count)
 			{
-				Settings.PlayerLedPattern = Patterns[value].Value;
+				Target.PlayerLedPattern = Patterns[value].Value;
 			}
 		}
 	}
 
 	public int LedLevelIndex
 	{
-		get => IndexOf(LedLevels, Settings.PlayerLedBrightness);
+		get => IndexOf(LedLevels, Target.PlayerLedBrightness);
 		set
 		{
 			if (value >= 0 && value < LedLevels.Count)
 			{
-				Settings.PlayerLedBrightness = LedLevels[value].Value;
+				Target.PlayerLedBrightness = LedLevels[value].Value;
 			}
 		}
 	}
@@ -146,12 +146,12 @@ public sealed partial class LightViewModel
 
 	public LightChoice<LedBrightness>? SelectedLedLevel
 	{
-		get => LedLevels.FirstOrDefault(m => m.Value == Settings.PlayerLedBrightness);
+		get => LedLevels.FirstOrDefault(m => m.Value == Target.PlayerLedBrightness);
 		set
 		{
 			if (value != null)
 			{
-				Settings.PlayerLedBrightness = value.Value;
+				Target.PlayerLedBrightness = value.Value;
 			}
 		}
 	}
@@ -160,14 +160,23 @@ public sealed partial class LightViewModel
 	[ObservableProperty]
 	private Color _previewColor;
 
-	public int PreviewPlayerMask => LightAnimator.PatternMask(Settings.PlayerLedPattern);
+	// What the selected controller shows: controllers 2-4 show their number (BridgeManager.LightForSlot).
+	public int PreviewPlayerMask => LightAnimator.PatternMask(ShownPattern);
 
-	public bool IsPreviewAnimated => LightAnimator.IsAnimated(Settings.ToSettings().Light, PreviewBattery);
+	private int SelectedSlot => _service.SelectedController?.Slot ?? 1;
+
+	private PlayerLedPattern ShownPattern => BridgeManager.LightForSlot(Target.Light, SelectedSlot).Options.PlayerPattern;
+
+	// The pattern chosen is not what this controller shows (it is player 2-4): a line under the pattern says why.
+	public bool ShowsPlayerSlotHint => ShownPattern != Target.PlayerLedPattern;
+	public string PlayerSlotHint => Text.LightPlayerSlotHint(SelectedSlot);
+
+	public bool IsPreviewAnimated => LightAnimator.IsAnimated(Target.Light, PreviewBattery);
 
 	// The light bar's colour in the preview at time t (brightness shows through LightIntensity).
 	public void UpdatePreview(TimeSpan t)
 	{
-		LightSettings light = Settings.ToSettings().Light with { Brightness = 1 };
+		LightSettings light = Target.Light with { Brightness = 1 };
 		Rgb c = LightAnimator.ColourAt(light, t, PreviewBattery);
 		PreviewColor = Color.FromRgb(c.R, c.G, c.B);
 	}
@@ -187,7 +196,7 @@ public sealed partial class LightViewModel
 	private void InitEffects()
 	{
 		UpdatePreview(TimeSpan.Zero);
-		Settings.PropertyChanged += OnSettingsChanged;
+		Target.PropertyChanged += OnSettingsChanged;
 	}
 
 	private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -228,6 +237,10 @@ public sealed partial class LightViewModel
 				OnPropertyChanged(nameof(HasGameLightOffReason));
 				break;
 		}
+		// Also after the selected controller changed (its slot).
+		OnPropertyChanged(nameof(PreviewPlayerMask));
+		OnPropertyChanged(nameof(ShowsPlayerSlotHint));
+		OnPropertyChanged(nameof(PlayerSlotHint));
 		OnPropertyChanged(nameof(IsPreviewAnimated));
 		UpdatePreview(_previewClock.Elapsed);
 	}

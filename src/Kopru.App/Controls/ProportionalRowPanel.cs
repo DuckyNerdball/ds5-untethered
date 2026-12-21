@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 
 namespace Kopru.App.Controls;
 
@@ -10,6 +11,9 @@ namespace Kopru.App.Controls;
 //   edge to edge without empty track space.
 // - When the single-line total exceeds the available width, items receive proportional widths and are re-measured so
 //   wrapping labels flow onto a second line cleanly.
+// The edges fall on device pixels (with display scaling a whole DIP is not a whole pixel), and an item that fits gets at
+// least its natural width: rounding the edges to whole DIPs gave an item at 150 % a third of a pixel less than its label
+// needs, and the label lost its last letters.
 public sealed class ProportionalRowPanel : Panel
 {
 	private double[] _naturalWidths = [];
@@ -45,7 +49,7 @@ public sealed class ProportionalRowPanel : Panel
 
 		// Row does not fit on one line: allocate proportional widths and re-measure so labels wrap cleanly.
 		double wrappedHeight = 0;
-		double[] widths = ComputeWidths(natural, sum, availableSize.Width);
+		double[] widths = ComputeWidths(natural, sum, availableSize.Width, LayoutHelper.GetLayoutScale(this));
 		for (int i = 0; i < visible.Count; i++)
 		{
 			visible[i].Measure(new Size(widths[i], availableSize.Height));
@@ -69,7 +73,7 @@ public sealed class ProportionalRowPanel : Panel
 			? _naturalWidths
 			: visible.Select(c => c.DesiredSize.Width).ToArray();
 		double sum = natural.Sum();
-		double[] widths = ComputeWidths(natural, sum, finalSize.Width);
+		double[] widths = ComputeWidths(natural, sum, finalSize.Width, LayoutHelper.GetLayoutScale(this));
 
 		double x = 0;
 		for (int i = 0; i < visible.Count; i++)
@@ -80,7 +84,7 @@ public sealed class ProportionalRowPanel : Panel
 		return finalSize;
 	}
 
-	private static double[] ComputeWidths(double[] natural, double sum, double targetWidth)
+	internal static double[] ComputeWidths(double[] natural, double sum, double targetWidth, double scale = 1)
 	{
 		int count = natural.Length;
 		double[] widths = new double[count];
@@ -98,26 +102,30 @@ public sealed class ProportionalRowPanel : Panel
 
 		if (sum <= targetWidth + 0.5)
 		{
-			double extra = Math.Max(0, targetWidth - sum) / count;
+			// In device pixels: every item its natural width rounded up, the pixels left over shared out evenly (the first
+			// items get one more while some remain), the last item ending on the row's edge.
+			double[] pixels = natural.Select(n => Math.Ceiling(n * scale - 1e-6)).ToArray();
+			double left = Math.Max(0, Math.Floor(targetWidth * scale + 1e-6) - pixels.Sum());
+			double each = Math.Floor(left / count);
+			double rest = left - each * count;
 			double used = 0;
-			double exact = 0;
 			for (int i = 0; i < count; i++)
 			{
-				exact += natural[i] + extra;
-				double nextEdge = i == count - 1 ? targetWidth : Math.Round(exact);
+				double px = pixels[i] + each + (i < rest ? 1 : 0);
+				double nextEdge = i == count - 1 ? Math.Max(targetWidth, used + px / scale) : used + px / scale;
 				widths[i] = Math.Max(0, nextEdge - used);
 				used = nextEdge;
 			}
 			return widths;
 		}
 
-		double scale = targetWidth / sum;
+		double share = targetWidth / sum;
 		double assigned = 0;
 		double exactScaled = 0;
 		for (int i = 0; i < count; i++)
 		{
-			exactScaled += natural[i] * scale;
-			double nextEdge = i == count - 1 ? targetWidth : Math.Round(exactScaled);
+			exactScaled += natural[i] * share;
+			double nextEdge = i == count - 1 ? targetWidth : Math.Round(exactScaled * scale) / scale;
 			widths[i] = Math.Max(0, nextEdge - assigned);
 			assigned = nextEdge;
 		}

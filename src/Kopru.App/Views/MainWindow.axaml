@@ -41,14 +41,7 @@
     <Style Selector="Button.controllerRow:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BorderBrush" Value="{StaticResource AccentHoverBrush}" />
     </Style>
-    <Style Selector="Border.slotBadge">
-      <Setter Property="Width" Value="20" />
-      <Setter Property="Height" Value="20" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Background" Value="{StaticResource QuietFillBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource ControlEdgeBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-    </Style>
+    <!-- (The slot badge, Border.slotBadge: App.axaml) -->
     <!-- Virtual controller state under its name in the controller card: muted when off, accent when on, red on a problem -->
     <Style Selector="TextBlock.virtualState.on">
       <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
@@ -136,8 +129,8 @@
                         Content="{Binding Overview.ApplyPadTypeNowText}" Command="{Binding Overview.ApplyPadTypeNowCommand}" ToolTip.Tip="{Binding Overview.PendingPadTip}" />
               </StackPanel>
             </StackPanel>
-            <!-- Active profile, compact -->
-            <TextBlock x:Name="ActiveProfileLine" Text="{Binding Settings.ActiveProfileLine}" ToolTip.Tip="{Binding Settings.ActiveProfileLine}" Classes="caption"
+            <!-- The selected controller's profile (its own, or the active global one), compact -->
+            <TextBlock x:Name="ActiveProfileLine" Text="{Binding Target.ProfileLine}" ToolTip.Tip="{Binding Target.ProfileLine}" Classes="caption"
                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,-4,0,0" />
           </StackPanel>
         </Border>

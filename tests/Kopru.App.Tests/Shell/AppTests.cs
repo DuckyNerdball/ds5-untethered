@@ -146,7 +146,8 @@ public class AppTests
 			foreach (Match m in attribute.Matches(File.ReadAllText(file)))
 			{
 				string value = m.Groups[2].Value;
-				if (!value.StartsWith('{'))
+				// (A Run of one space between two bound Runs is spacing, not text to translate.)
+				if (!value.StartsWith('{') && !(m.Groups[1].Value == "Text" && value == " "))
 				{
 					problems.Add($"{Path.GetFileName(file)}: {m.Value}");
 				}
@@ -369,8 +370,8 @@ public class AppTests
 						}
 						vm.Settings.LowPowerOn = false;
 
-						// The switch for Low Power below 20 % battery is on Settings' General tab.
-						vm.OpenSettingsAt(SettingsViewModel.GeneralTab);
+						// The switch for Low Power below 20 % battery is in the Power card on the Controller page's Outputs tab.
+						vm.OpenController(ControllerPageViewModel.OutputsTab);
 						Settle();
 						Assert.True(window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => AutomationProperties.GetName(t) == Text.AutoLowPower()).IsEffectivelyVisible);
 					}

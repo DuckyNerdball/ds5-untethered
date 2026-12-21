@@ -86,6 +86,27 @@ public sealed partial class OverviewViewModel
 		_ => string.Empty
 	};
 
+	// On the card the paragraph's last sentence (what happens next or what to do, under the state's title), at most two
+	// lines; the tooltip has the whole paragraph.
+	public string StateLine => LastSentence(StateText);
+
+	internal static string LastSentence(string text)
+	{
+		string trimmed = text.TrimEnd();
+		int end = trimmed.Length - 1;
+		for (int i = end - 1; i > 0; i--)
+		{
+			bool cjk = trimmed[i] is '。' or '！' or '？';
+			bool latin = trimmed[i] is '.' or '!' or '?' && char.IsWhiteSpace(trimmed[i + 1]);
+			// (A tail without letters, such as the pseudo-locale's padding, belongs to the sentence before it.)
+			if ((cjk || latin) && trimmed[(i + 1)..].Any(char.IsLetter))
+			{
+				return trimmed[(i + 1)..].Trim();
+			}
+		}
+		return trimmed;
+	}
+
 	public ChainSpec? StateChain => Idle switch
 	{
 		IdleState.NotConnected => new(

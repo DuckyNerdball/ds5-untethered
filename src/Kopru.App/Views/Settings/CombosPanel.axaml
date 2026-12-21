@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Kopru.App.ViewModels" xmlns:v="using:Kopru.App.Views" x:Class="Kopru.App.Views.CombosPanel" x:DataType="vm:CombosViewModel">
+  <!-- Keyboard shortcuts from button combos: the title with Add Combo, what they are (the full rule in the tooltip), the combos
+       (each its buttons as a chip, the shortcut beside it, Edit and Delete in its menu); the list scrolls inside the card when it is long -->
+  <DockPanel Classes="card">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Gap}" MinHeight="26" Margin="0,0,0,8">
+      <TextBlock Classes="section" Text="{Binding Title}" VerticalAlignment="Center" ToolTip.Tip="{Binding Hint}" />
+      <Button Grid.Column="1" Theme="{StaticResource QuietButton}" Classes="titleAction" Name="AddComboButton" Content="{Binding AddText}"
+              Command="{Binding AddCommand}" VerticalAlignment="Center" AutomationProperties.Name="{Binding AddText}" />
+    </Grid>
+    <Border Classes="panel" Padding="20,0" Name="CombosGroup">
+      <Grid RowDefinitions="Auto,*">
+        <StackPanel Background="Transparent" Spacing="2" Margin="0,12" ToolTip.Tip="{Binding Hint}">
+          <TextBlock Classes="body" Text="{Binding Short, Converter={x:Static v:KeepLastWords.Instance}}" />
+          <TextBlock Classes="caption" Text="{Binding EmptyText, Converter={x:Static v:KeepLastWords.Instance}}" IsVisible="{Binding IsEmpty}" />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,0,4" IsVisible="{Binding HasItems}">
+          <ItemsControl ItemsSource="{Binding Items}" Name="ComboRows">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ComboItemViewModel">
+                <StackPanel>
+                  <Border Classes="divider" />
+                  <Grid Classes="settingRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Gap}" AutomationProperties.Name="{Binding AccessibleName}">
+                    <Border Classes="chip" HorizontalAlignment="Left" VerticalAlignment="Center" Height="28" Padding="12,0">
+                      <TextBlock Text="{Binding ButtonsText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                    </Border>
+                    <TextBlock Grid.Column="1" Classes="label" Text="{Binding KeysText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <!-- Edit and Delete behind the row's "more" button (as on the profiles list) -->
+                    <Button Grid.Column="2" Theme="{StaticResource QuietButton}" Width="34" MinWidth="34" Padding="0" VerticalAlignment="Center"
+                            ToolTip.Tip="{Binding MoreText}" AutomationProperties.Name="{Binding MoreText}">
+                      <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Ellipse Width="4" Height="4" Fill="{StaticResource TextBrush}" />
+                        <Ellipse Width="4" Height="4" Fill="{StaticResource TextBrush}" />
+                        <Ellipse Width="4" Height="4" Fill="{StaticResource TextBrush}" />
+                      </StackPanel>
+                      <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                          <MenuItem Header="{Binding EditText}" Command="{Binding EditCommand}" />
+                          <MenuItem Header="{Binding DeleteText}" Command="{Binding DeleteCommand}" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
+                  </Grid>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+  </DockPanel>
+</UserControl>

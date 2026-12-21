@@ -166,8 +166,8 @@ public class IdleCostAppTests
 		[nameof(IControllerService.HeadphonesPlugged)] = "ShownStatus.HeadphonesPlugged (read beside each status)",
 		[nameof(IControllerService.MicrophonePlugged)] = "ShownStatus.MicrophonePlugged (read beside each status)",
 		[nameof(IControllerService.IsGameConnected)] = "ShownStatus.State",
-		[nameof(IControllerService.HapticsLeftLevel)] = "polled by the Overview live card's Signals view",
-		[nameof(IControllerService.HapticsRightLevel)] = "polled by the Overview live card's Signals view",
+		[nameof(IControllerService.HapticsLeftLevel)] = "no UI reader now (the Overview's Signals view is gone)",
+		[nameof(IControllerService.HapticsRightLevel)] = "no UI reader now (the Overview's Signals view is gone)",
 		[nameof(IControllerService.Warning)] = "ShownStatus.LastError; hiding/test warnings Raise",
 		[nameof(IControllerService.Games)] = "Games.StateChanged and MemoryChanged Raise",
 		[nameof(IControllerService.Connection)] = "health refresh Raise when the report changed",
@@ -185,6 +185,7 @@ public class IdleCostAppTests
 		[nameof(IControllerService.Controllers)] = "manager ControllersChanged Raise, per-slot ShownStatus, own profile Raise",
 		[nameof(IControllerService.SelectedController)] = "SelectController Raise, follows Controllers",
 		[nameof(IControllerService.AudioDevices)] = "AudioDevices.Changed (own event)",
+		[nameof(IControllerService.AppAudioSessions)] = "IAppAudioSessions.Changed (own event; read only while the mixer is open)",
 		[nameof(IControllerService.AudioHapticsStatus)] = "AudioHapticsStatusChanged (own event)",
 		[nameof(IControllerService.DsxStatus)] = "DsxStatusChanged (own event: state changes, a mod's first message or end, once a second while a mod's effects are active)",
 		[nameof(IControllerService.ControllerLight)] = "polled by LiveLight while the window is shown (pushed only when its change counter moves)",
@@ -574,6 +575,12 @@ public class IdleCostAppTests
 		{
 			add => inner.Shortcut += value;
 			remove => inner.Shortcut -= value;
+		}
+
+		public event EventHandler<SlotShortcut>? ShortcutFromSlot
+		{
+			add => inner.ShortcutFromSlot += value;
+			remove => inner.ShortcutFromSlot -= value;
 		}
 
 		public event EventHandler<GameUse>? GameUsingController

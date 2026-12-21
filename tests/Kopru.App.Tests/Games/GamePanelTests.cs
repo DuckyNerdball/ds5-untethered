@@ -122,6 +122,9 @@ public sealed class GamePanelTests
 		Assert.True(panel.AudioHaptics.IsFull);
 		Assert.False(panel.AudioHaptics.IsBass);
 		Assert.Equal(Text.AudioHapticsStatusWaiting(), panel.AudioHaptics.Status);
+		// It listens only to games in the list: the note says how to add one (issue #36).
+		Assert.True(panel.AudioHaptics.ShowsWaitingNote);
+		Assert.Equal(Text.AudioHapticsWaitingThisGame(), panel.AudioWaitingNote);
 		Assert.NotEmpty(audioChanged);
 
 		panel.ResetToDefaultCommand.Execute(null);
@@ -172,6 +175,12 @@ public sealed class GamePanelTests
 			Kopru.Core.Audio.AudioCaptureMode.ProcessLoopback);
 		Assert.Equal(vm.Settings.AudioHapticsStatus, panel.AudioHaptics.Status);
 		Assert.Equal(Text.AudioHapticsStatusListening("Cyberpunk 2077"), panel.AudioHaptics.Status);
+		Assert.False(panel.AudioHaptics.ShowsWaitingNote);
+		fake.AudioHapticsStatus = new Kopru.Core.Audio.AudioHapticsStatus(Kopru.Core.Audio.AudioHapticsStatusKind.WaitingForGame);
+		Assert.True(panel.AudioHaptics.ShowsWaitingNote);
+		vm.Settings.AudioHapticsOn = false;
+		Assert.False(panel.AudioHaptics.ShowsWaitingNote);
+		vm.Settings.AudioHapticsOn = true;
 
 		panel.ResetToDefaultCommand.Execute(null);
 		Assert.Equal(ProfileBook.DefaultId, vm.Settings.Profiles.ActiveId);
@@ -277,7 +286,7 @@ public sealed class GamePanelTests
 		{
 			Localizer.Chosen = before;
 		}
-		Assert.Empty(problems);
+		Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
 	}
 
 	// The PNGs for the review: the panel of a supported and an unsupported game (with settings of their own) in Turkish.

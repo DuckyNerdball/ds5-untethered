@@ -21,6 +21,9 @@ public interface IAppShell
 
 	// Exits for real (stops the bridge and undoes the hiding).
 	void Exit();
+
+	// The same, with the reason for the log (AppExitReason).
+	void Exit(string reason) => Exit();
 }
 
 // The tray icon: tooltip and menu (open, start/stop bridge, turn off controller, the supported mode switch, notifications
@@ -82,8 +85,31 @@ public sealed partial class TrayViewModel : ViewModelBase
 				: _service.IsBridgeRunning ? Text.BridgeStateWaiting()
 				: Text.BridgeStateStopped();
 			string text = AppInfo.Name + " · " + state;
+			List<ControllerEntry> read = [.. _service.Controllers.Where(c => c.HasBattery).OrderBy(c => c.Slot)];
+			if (_service.Controllers.Count > 1 && read.Count > 0)
+			{
+				return PadBatteries(text, read);
+			}
 			return _service.IsConnected && _service.HasBattery ? text + " · " + Text.TrayBattery(Math.Round(_service.BatteryPercent)) : text;
 		}
+	}
+
+	// Windows cuts a tray tooltip at this many characters.
+	public const int MaxToolTipLength = 127;
+
+	// Several controllers: one line per controller with its name and battery ("2. DualSense Edge · 40%"), or only the
+	// lowest one when the lines don't fit in the tooltip.
+	private string PadBatteries(string head, List<ControllerEntry> read)
+	{
+		string all = head + string.Concat(read.Select(c =>
+			"\n" + Text.TrayPadBattery(c.Slot, _settings.ControllerName(c), Math.Round(c.BatteryPercent))));
+		if (all.Length <= MaxToolTipLength)
+		{
+			return all;
+		}
+		ControllerEntry lowest = read.MinBy(c => c.BatteryPercent)!;
+		string one = head + "\n" + Text.TrayLowestBattery(_settings.ControllerName(lowest), lowest.Slot, Math.Round(lowest.BatteryPercent));
+		return one.Length <= MaxToolTipLength ? one : one[..MaxToolTipLength];
 	}
 
 	public string OpenText => Text.TrayOpen();
@@ -116,5 +142,5 @@ public sealed partial class TrayViewModel : ViewModelBase
 	private void ToggleNotifications() => _settings.NotificationsEnabled = !_settings.NotificationsEnabled;
 
 	[RelayCommand]
-	private void Exit() => _shell.Exit();
+	private void Exit() => _shell.Exit(AppExitReason.TrayExit);
 }

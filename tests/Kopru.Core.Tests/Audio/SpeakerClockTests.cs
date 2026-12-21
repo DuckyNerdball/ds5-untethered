@@ -140,12 +140,15 @@ public class SpeakerClockTests
 			for (int i = 2; i < f.Length; i++)
 			{
 				peak = Math.Max(peak, Math.Abs((int)f[i]));
-				// A wrap-around would jump by close to 65536; a 440 Hz sine moves at most ~2000 per sample here.
-				Assert.InRange(Math.Abs(f[i] - f[i - 2]), 0, 3000);
+				// A wrap-around would jump by close to 65536; a 440 Hz sine moves at most ~2000 per sample here (~2900 on the
+				// speaker, after its gain).
+				Assert.InRange(Math.Abs(f[i] - f[i - 2]), 0, 3000 * (headset ? 1 : SpeakerAudioSender.SpeakerGain));
 			}
 		}
-		// Soft-clipping caps full-scale input around ~85% (~-1.4 dBFS) to leave headroom for Opus decoding.
+		// The limiter caps full-scale input at -1.5 dBFS (27570) to leave headroom for Opus decoding (was the soft-clip's
+		// ~-1.4 dBFS; the same range holds both).
 		Assert.InRange(peak, 26500, 28000);
+		Assert.True(peak <= PeakLimiter.Ceiling + 1, $"peak {peak}");
 	}
 
 	[Fact]
@@ -167,9 +170,11 @@ public class SpeakerClockTests
 		}
 		while (output[^1] != 0);
 		Assert.Equal(0, sender.Underruns); // counted once more audio arrives
-		AssertNoStep(output);
+		// The cold start fades in from zero; its first samples also come out of the resampler's silent history (a
+		// band-limited step over its taps' span, under the fade's low gain), so the step check starts past them.
+		AssertNoStep(output.Skip(StereoResampler.Taps).ToList());
 		Assert.Equal(0, output[0]);
-		Assert.Equal(10000, output[SpeakerAudioSender.FadeSamples + 10]);
+		Assert.InRange(output[SpeakerAudioSender.FadeSamples + 10], Dc10000 - 1, Dc10000 + 1);
 		Assert.Equal(0, output[^1]);
 
 		// The sound resumes: it builds its cushion again and fades in.
@@ -179,7 +184,7 @@ public class SpeakerClockTests
 		short[] resumed = encoder.Frames[^1].Where((_, i) => i % 2 == 0).ToArray();
 		Assert.InRange(resumed[0], (short)0, (short)100);
 		AssertNoStep(resumed);
-		Assert.Equal(10000, resumed[SpeakerAudioSender.FadeSamples + 10]);
+		Assert.InRange(resumed[SpeakerAudioSender.FadeSamples + 10], Dc10000 - 1, Dc10000 + 1);
 	}
 
 	[Fact]
@@ -201,23 +206,26 @@ public class SpeakerClockTests
 			sender.Push([]);
 			Assert.True(sender.TakeFrame(opus));
 		}
-		Assert.Equal(10000, encoder.Frames[^1][^1]);
+		Assert.InRange(encoder.Frames[^1][^1], Dc10000 - 1, Dc10000 + 1);
 		sender.Push([]); // still "sending"
 		Assert.True(sender.TakeFrame(opus));
 		short[] fade = encoder.Frames[^1].Where((_, i) => i % 2 == 0).ToArray();
 		sender.Push(Dc(16));
 		Assert.Equal(1, sender.Underruns);
-		Assert.InRange(fade[0], (short)9800, (short)10000);
+		Assert.InRange(fade[0], Dc10000 * 0.98, Dc10000 + 1);
 		AssertNoStep(fade);
 		Assert.All(fade.Skip(SpeakerAudioSender.FadeSamples), v => Assert.Equal(0, v));
 	}
+
+	// DC of 10 000 on both channels as the speaker plays it (with its gain; under the limiter's ceiling, so untouched).
+	private static readonly int Dc10000 = SpeakerAudioTests.Speaker(10000);
 
 	// No jump larger than a 128-sample fade of full DC could make.
 	private static void AssertNoStep(IReadOnlyList<short> samples)
 	{
 		for (int i = 1; i < samples.Count; i++)
 		{
-			Assert.InRange(Math.Abs(samples[i] - samples[i - 1]), 0, 10000 / SpeakerAudioSender.FadeSamples + 2);
+			Assert.InRange(Math.Abs(samples[i] - samples[i - 1]), 0, Dc10000 / SpeakerAudioSender.FadeSamples + 2);
 		}
 	}
 }

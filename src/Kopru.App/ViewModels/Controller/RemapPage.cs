@@ -17,13 +17,13 @@ public sealed class GyroModeOption(GyroMode mode) : LabelledChoice(() => Text.Gy
 	public GyroMode Mode { get; } = mode;
 }
 
-// One physical button and the button it sends (written back into SettingsState.Remap).
+// One physical button and the button it sends (written back into the edited profile's Remap, EditTarget).
 public sealed class RemapRow : ViewModelBase
 {
-	private readonly SettingsState _settings;
+	private readonly EditTarget _settings;
 	private readonly Func<IReadOnlyList<ButtonOption>> _targets;
 
-	public RemapRow(SettingsState settings, DsButton physical, Func<IReadOnlyList<ButtonOption>> targets)
+	public RemapRow(EditTarget settings, DsButton physical, Func<IReadOnlyList<ButtonOption>> targets)
 	{
 		_settings = settings;
 		_targets = targets;
@@ -62,14 +62,15 @@ public sealed partial class RemapViewModel : ViewModelBase
 	private readonly IReadOnlyList<ButtonOption> _targets = BuildTargets();
 	private GyroAim _preview;
 
-	public RemapViewModel(IControllerService service, SettingsState settings, TimeSpan? calibrationLength = null)
+	public RemapViewModel(IControllerService service, SettingsState settings, TimeSpan? calibrationLength = null, EditTarget? target = null)
 	{
 		_service = service;
 		_calibrationLength = calibrationLength ?? DefaultCalibrationLength;
 		Settings = settings;
-		_preview = new GyroAim(settings.Gyro);
-		Rows = ButtonRemap.Physical.Select(b => new RemapRow(settings, b, () => _targets)).ToList();
-		Edge = new EdgeRemapPanel(service, settings, () => _targets);
+		Target = target ?? new EditTarget(service, settings);
+		_preview = new GyroAim(Target.Gyro);
+		Rows = ButtonRemap.Physical.Select(b => new RemapRow(Target, b, () => _targets)).ToList();
+		Edge = new EdgeRemapPanel(service, settings, () => _targets, Target);
 		Modes = BuildModes();
 		GyroInvert = new ToggleChoices(
 			new ToggleChoice(() => Text.GyroInvertHorizontal(), () => Text.GyroInvertX(), () => InvertX, v => InvertX = v),
@@ -80,7 +81,7 @@ public sealed partial class RemapViewModel : ViewModelBase
 		RightStickInvert = new ToggleChoices(
 			new ToggleChoice(() => "X", () => Text.InvertRightX(), () => InvertRightX, v => InvertRightX = v),
 			new ToggleChoice(() => "Y", () => Text.InvertRightY(), () => InvertRightY, v => InvertRightY = v));
-		settings.PropertyChanged += (_, e) =>
+		Target.PropertyChanged += (_, e) =>
 		{
 			if (e.PropertyName == nameof(SettingsState.Remap))
 			{
@@ -95,7 +96,7 @@ public sealed partial class RemapViewModel : ViewModelBase
 			}
 			else if (e.PropertyName == nameof(SettingsState.Gyro))
 			{
-				_preview = new GyroAim(Settings.Gyro);
+				_preview = new GyroAim(Target.Gyro);
 				GyroInvert.Sync();
 				OnPropertyChanged(string.Empty);
 			}
@@ -103,6 +104,9 @@ public sealed partial class RemapViewModel : ViewModelBase
 	}
 
 	public SettingsState Settings { get; }
+
+	// What the page edits: the selected controller's own profile, or the global settings.
+	public EditTarget Target { get; }
 	public IReadOnlyList<RemapRow> Rows { get; }
 
 	// DualSense Edge back paddles and presentation (shown only while an Edge is connected).
@@ -148,34 +152,34 @@ public sealed partial class RemapViewModel : ViewModelBase
 	public string ResetText => Text.ResetToDefault();
 
 	// Buttons
-	public bool SwapSticks { get => Settings.Remap.SwapSticks; set => SetRemap(r => r with { SwapSticks = value }); }
-	public bool InvertLeftX { get => Settings.Remap.InvertLeftX; set => SetRemap(r => r with { InvertLeftX = value }); }
-	public bool InvertLeftY { get => Settings.Remap.InvertLeftY; set => SetRemap(r => r with { InvertLeftY = value }); }
-	public bool InvertRightX { get => Settings.Remap.InvertRightX; set => SetRemap(r => r with { InvertRightX = value }); }
-	public bool InvertRightY { get => Settings.Remap.InvertRightY; set => SetRemap(r => r with { InvertRightY = value }); }
+	public bool SwapSticks { get => Target.Remap.SwapSticks; set => SetRemap(r => r with { SwapSticks = value }); }
+	public bool InvertLeftX { get => Target.Remap.InvertLeftX; set => SetRemap(r => r with { InvertLeftX = value }); }
+	public bool InvertLeftY { get => Target.Remap.InvertLeftY; set => SetRemap(r => r with { InvertLeftY = value }); }
+	public bool InvertRightX { get => Target.Remap.InvertRightX; set => SetRemap(r => r with { InvertRightX = value }); }
+	public bool InvertRightY { get => Target.Remap.InvertRightY; set => SetRemap(r => r with { InvertRightY = value }); }
 
 	// Gyro
 	public GyroModeOption? SelectedMode
 	{
-		get => Modes.FirstOrDefault(m => m.Mode == Settings.Gyro.Mode);
+		get => Modes.FirstOrDefault(m => m.Mode == Target.Gyro.Mode);
 		set
 		{
-			if (value != null && value.Mode != Settings.Gyro.Mode)
+			if (value != null && value.Mode != Target.Gyro.Mode)
 			{
 				SetGyro(g => g with { Mode = value.Mode });
 			}
 		}
 	}
 
-	public bool IsGyroOn => Settings.Gyro.Mode != GyroMode.Off;
-	public bool HasActivationButton => Settings.Gyro.Mode is GyroMode.WhileL2 or GyroMode.WhileR1;
-	public bool Toggle { get => Settings.Gyro.Toggle; set => SetGyro(g => g with { Toggle = value }); }
-	public double SensitivityX { get => Settings.Gyro.SensitivityX; set => SetGyro(g => g with { SensitivityX = Math.Round(value, 1) }); }
-	public double SensitivityY { get => Settings.Gyro.SensitivityY; set => SetGyro(g => g with { SensitivityY = Math.Round(value, 1) }); }
-	public bool InvertX { get => Settings.Gyro.InvertX; set => SetGyro(g => g with { InvertX = value }); }
-	public bool InvertY { get => Settings.Gyro.InvertY; set => SetGyro(g => g with { InvertY = value }); }
-	public double Smoothing { get => Settings.Gyro.Smoothing; set => SetGyro(g => g with { Smoothing = value }); }
-	public double Deadzone { get => Settings.Gyro.Deadzone; set => SetGyro(g => g with { Deadzone = Math.Round(value, 1) }); }
+	public bool IsGyroOn => Target.Gyro.Mode != GyroMode.Off;
+	public bool HasActivationButton => Target.Gyro.Mode is GyroMode.WhileL2 or GyroMode.WhileR1;
+	public bool Toggle { get => Target.Gyro.Toggle; set => SetGyro(g => g with { Toggle = value }); }
+	public double SensitivityX { get => Target.Gyro.SensitivityX; set => SetGyro(g => g with { SensitivityX = Math.Round(value, 1) }); }
+	public double SensitivityY { get => Target.Gyro.SensitivityY; set => SetGyro(g => g with { SensitivityY = Math.Round(value, 1) }); }
+	public bool InvertX { get => Target.Gyro.InvertX; set => SetGyro(g => g with { InvertX = value }); }
+	public bool InvertY { get => Target.Gyro.InvertY; set => SetGyro(g => g with { InvertY = value }); }
+	public double Smoothing { get => Target.Gyro.Smoothing; set => SetGyro(g => g with { Smoothing = value }); }
+	public double Deadzone { get => Target.Gyro.Deadzone; set => SetGyro(g => g with { Deadzone = Math.Round(value, 1) }); }
 	public string SensitivityXText => Text.MultiplierValue(SensitivityX);
 	public string SensitivityYText => Text.MultiplierValue(SensitivityY);
 	public string SmoothingText => Text.PercentValue(Math.Round(Smoothing));
@@ -228,9 +232,9 @@ public sealed partial class RemapViewModel : ViewModelBase
 	private static IReadOnlyList<GyroModeOption> BuildModes() =>
 		[new(GyroMode.Off), new(GyroMode.Always), new(GyroMode.WhileL2), new(GyroMode.WhileR1)];
 
-	private void SetRemap(Func<RemapSettings, RemapSettings> change) => Settings.Remap = change(Settings.Remap);
+	private void SetRemap(Func<RemapSettings, RemapSettings> change) => Target.Remap = change(Target.Remap);
 
-	private void SetGyro(Func<GyroSettings, GyroSettings> change) => Settings.Gyro = change(Settings.Gyro);
+	private void SetGyro(Func<GyroSettings, GyroSettings> change) => Target.Gyro = change(Target.Gyro);
 
 	private bool CanCalibrate() => !IsCalibrating;
 
@@ -268,12 +272,12 @@ public sealed partial class RemapViewModel : ViewModelBase
 	}
 
 	[RelayCommand]
-	private void ResetRemap() => Settings.Remap = RemapSettings.Default;
+	private void ResetRemap() => Target.Remap = RemapSettings.Default;
 
 	// Keeps the calibration (it belongs to the controller, not to the preference).
 	[RelayCommand]
-	private void ResetGyro() => Settings.Gyro = GyroSettings.Default with
+	private void ResetGyro() => Target.Gyro = GyroSettings.Default with
 	{
-		BiasX = Settings.Gyro.BiasX, BiasY = Settings.Gyro.BiasY, BiasZ = Settings.Gyro.BiasZ
+		BiasX = Target.Gyro.BiasX, BiasY = Target.Gyro.BiasY, BiasZ = Target.Gyro.BiasZ
 	};
 }

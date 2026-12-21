@@ -78,6 +78,8 @@ public sealed partial class SettingsState
 			// After the constructor: the save timer exists then.
 			Avalonia.Threading.Dispatcher.UIThread.Post(ScheduleSave);
 		}
+		// Each controller gets the player slot it had last run (saved with the remembered controllers).
+		_service.RememberSlots(registry.Slots);
 		_service.UseKnownIdentities(address => registry.FindIdByAddress(address) ?? MissedAddress());
 		_service.StateChanged += (_, _) => RunOnUi(() => KnownControllers.Observe(_service.Controllers));
 	}

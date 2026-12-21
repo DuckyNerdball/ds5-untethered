@@ -336,7 +336,7 @@ public sealed class HapticsPageMovedTests
 		editor.SelectedSegment = GamePanelViewModel.TriggersSegment;
 		FitCheck.Settle(window);
 		// Every Triggers row: Custom Trigger, then the fallback card with the game's trigger strength.
-		Assert.True(Named<Grid>(view, "PanelCustomTrigger").IsEffectivelyVisible);
+		Assert.True(Named<Kopru.App.Controls.TwoColumnPanel>(view, "PanelCustomTrigger").IsEffectivelyVisible);
 		Assert.True(Named<Border>(view, "TriggersFallbackCard").IsEffectivelyVisible);
 		Assert.True(Named<Grid>(view, "PanelFallbackTriggerStrength").IsEffectivelyVisible);
 		Assert.True(Named<ComboBox>(view, "PanelFallbackPicker").IsEffectivelyVisible);

@@ -5,14 +5,19 @@ namespace Kopru.Core.Audio;
 public sealed record AudioDeviceEntry(string Id, string Name, bool IsPad, int? Port);
 
 // What the pickers show: the active endpoints of each flow, the defaults, whether the default microphone is muted
-// (null: unknown), and whether setting the default works here.
+// (null: unknown), and whether setting the default works here. RenderVolume / RenderMuted: the default output's master
+// volume (0..1) and mute switch, what Windows' volume slider shows (null: unknown or no default output). CaptureVolume:
+// the default microphone's level (0..1), Windows' microphone volume.
 public sealed record AudioDeviceSnapshot(
 	IReadOnlyList<AudioDeviceEntry> Render,
 	IReadOnlyList<AudioDeviceEntry> Capture,
 	string? RenderDefault,
 	string? CaptureDefault,
 	bool? CaptureMuted,
-	bool CanSetDefault)
+	bool CanSetDefault,
+	float? RenderVolume = null,
+	bool? RenderMuted = null,
+	float? CaptureVolume = null)
 {
 	public static readonly AudioDeviceSnapshot Empty = new([], [], null, null, null, true);
 
@@ -80,17 +85,108 @@ public sealed class AudioDevices : IAudioDefaultsListener
 	// Reads everything again.
 	public void RefreshNow() => post(Refresh);
 
-	// The default microphone's mute switch has no notification here (that would need a callback per endpoint): it is
-	// read again on every refresh and polled with this.
+	// The default microphone's mute switch and the default output's volume and mute switch have no notification here
+	// (that would need a callback per endpoint): they are read again on every refresh and polled with this, so the volume
+	// keys and Windows' own sliders show here too.
 	public void RefreshMute() => post(() =>
 	{
 		AudioDeviceSnapshot s = Snapshot;
 		bool? muted = s.CaptureDefault is { } id ? Safe(() => system.GetMute(id)) : null;
-		if (muted != s.CaptureMuted)
+		float? micVolume = s.CaptureDefault is { } mic ? Safe(() => system.GetVolume(mic)) : null;
+		(float? volume, bool? outputMuted) = OutputLevel(s.RenderDefault);
+		if (muted != s.CaptureMuted || volume != s.RenderVolume || outputMuted != s.RenderMuted || micVolume != s.CaptureVolume)
 		{
-			Publish(s with { CaptureMuted = muted });
+			Publish(s with { CaptureMuted = muted, RenderVolume = volume, RenderMuted = outputMuted, CaptureVolume = micVolume });
 		}
 	});
+
+	private readonly object volumeLock = new();
+	private readonly float?[] pendingVolume = new float?[2];
+	private readonly List<Action>?[] volumeDone = new List<Action>?[2];
+
+	// Sets the default output's master volume (0..1); done after it was set and read back. A drag sends many: while one
+	// waits for the worker only the latest level is set (every done still runs, once, after it).
+	public void SetOutputVolume(float level, Action? done = null) => SetVolume(AudioFlow.Render, level, done);
+
+	// The same for the default microphone's level.
+	public void SetInputVolume(float level, Action? done = null) => SetVolume(AudioFlow.Capture, level, done);
+
+	private void SetVolume(AudioFlow flow, float level, Action? done)
+	{
+		int i = flow == AudioFlow.Render ? 0 : 1;
+		bool queue;
+		lock (volumeLock)
+		{
+			queue = pendingVolume[i] == null;
+			pendingVolume[i] = Math.Clamp(level, 0f, 1f);
+			if (done != null)
+			{
+				(volumeDone[i] ??= []).Add(done);
+			}
+		}
+		if (!queue)
+		{
+			return;
+		}
+		post(() =>
+		{
+			float next;
+			List<Action>? dones;
+			lock (volumeLock)
+			{
+				next = pendingVolume[i]!.Value;
+				pendingVolume[i] = null;
+				dones = volumeDone[i];
+				volumeDone[i] = null;
+			}
+			if ((flow == AudioFlow.Render ? Snapshot.RenderDefault : Snapshot.CaptureDefault) is { } id)
+			{
+				try
+				{
+					system.SetVolume(id, next);
+				}
+				catch (Exception e)
+				{
+					log($"{(flow == AudioFlow.Render ? "system" : "microphone")} volume: could not set the volume ({e.GetType().Name})");
+				}
+			}
+			PublishOutputLevel();
+			dones?.ForEach(d => d());
+		});
+	}
+
+	// Mutes or unmutes the default output; done after it was set and read back.
+	public void SetOutputMute(bool muted, Action? done = null) => post(() =>
+	{
+		if (Snapshot.RenderDefault is { } id)
+		{
+			try
+			{
+				system.SetMute(id, muted);
+			}
+			catch (Exception e)
+			{
+				log($"system volume: could not {(muted ? "mute" : "unmute")} the sound output ({e.GetType().Name})");
+			}
+		}
+		PublishOutputLevel();
+		done?.Invoke();
+	});
+
+	private void PublishOutputLevel()
+	{
+		AudioDeviceSnapshot s = Snapshot;
+		(float? volume, bool? muted) = OutputLevel(s.RenderDefault);
+		float? micVolume = s.CaptureDefault is { } mic ? Safe(() => system.GetVolume(mic)) : null;
+		bool? micMuted = s.CaptureDefault is { } m ? Safe(() => system.GetMute(m)) : null;
+		if (volume != s.RenderVolume || muted != s.RenderMuted || micVolume != s.CaptureVolume || micMuted != s.CaptureMuted)
+		{
+			Publish(s with { RenderVolume = volume, RenderMuted = muted, CaptureVolume = micVolume, CaptureMuted = micMuted });
+		}
+	}
+
+	private (float? Volume, bool? Muted) OutputLevel(string? id) =>
+		id == null ? (null, null) : (Safe(() => system.GetVolume(id)), Safe(() => system.GetMute(id)));
 
 	// Polls RefreshMute (the app; tests call it directly). The timer is kept here, so it lives as long as this object.
 	public IDisposable PollMute(TimeSpan interval)
@@ -168,13 +264,19 @@ public sealed class AudioDevices : IAudioDefaultsListener
 	{
 		string? capture = CaptureDefault();
 		bool? muted = capture != null ? Safe(() => system.GetMute(capture)) : null;
+		string? render = Safe(() => system.GetDefault(AudioFlow.Render, AudioRole.Multimedia)) ?? Safe(() => system.GetDefault(AudioFlow.Render, AudioRole.Console));
+		(float? volume, bool? outputMuted) = OutputLevel(render);
+		float? micVolume = capture != null ? Safe(() => system.GetVolume(capture)) : null;
 		var next = new AudioDeviceSnapshot(
 			List(AudioFlow.Render),
 			List(AudioFlow.Capture),
-			Safe(() => system.GetDefault(AudioFlow.Render, AudioRole.Multimedia)) ?? Safe(() => system.GetDefault(AudioFlow.Render, AudioRole.Console)),
+			render,
 			capture,
 			muted,
-			canSet);
+			canSet,
+			volume,
+			outputMuted,
+			micVolume);
 		if (!Same(next, Snapshot))
 		{
 			Publish(next);
@@ -197,7 +299,8 @@ public sealed class AudioDevices : IAudioDefaultsListener
 
 	private static bool Same(AudioDeviceSnapshot a, AudioDeviceSnapshot b) =>
 		a.Render.SequenceEqual(b.Render) && a.Capture.SequenceEqual(b.Capture) && a.RenderDefault == b.RenderDefault
-		&& a.CaptureDefault == b.CaptureDefault && a.CaptureMuted == b.CaptureMuted && a.CanSetDefault == b.CanSetDefault;
+		&& a.CaptureDefault == b.CaptureDefault && a.CaptureMuted == b.CaptureMuted && a.CanSetDefault == b.CanSetDefault
+		&& a.RenderVolume == b.RenderVolume && a.RenderMuted == b.RenderMuted && a.CaptureVolume == b.CaptureVolume;
 
 	private static T? Safe<T>(Func<T?> read)
 	{

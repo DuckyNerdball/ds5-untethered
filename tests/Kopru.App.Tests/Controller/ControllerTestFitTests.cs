@@ -72,6 +72,56 @@ public sealed class ControllerTestFitTests
 		Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
 	}
 
+	// The Tests and Cable tab (output tests, Cable and Power cards) fits without vertical scrolling at every size in the matrix,
+	// in both languages: its content is no taller than the page's viewport, and no text is cut off.
+	[AvaloniaFact]
+	public void OutputsTab_FitsWithoutScrolling_AtEverySize_InBothLanguages()
+	{
+		List<string> problems = [];
+		Language? before = Localizer.Chosen;
+		try
+		{
+			foreach ((Language language, string code) in FitCheck.ShippedLanguages())
+			{
+				Localizer.Chosen = language;
+				var service = new FakeControllerService(animate: false);
+				var vm = new MainWindowViewModel(service, new AppEnvironment(new MemorySettingsStore(new AppSettings { GameListCheckedAt = DateTimeOffset.Now, Language = code })));
+				vm.Overview.ToggleBridgeCommand.Execute(null);
+				service.Tick();
+				foreach ((double width, double height) in Matrix)
+				{
+					var window = new MainWindow { DataContext = vm, Width = width, Height = height };
+					window.Show();
+					vm.OpenController(ControllerPageViewModel.OutputsTab);
+					Settle(window);
+					ControllerView page = window.GetVisualDescendants().OfType<ControllerView>().Single(v => v.IsEffectivelyVisible);
+					ScrollViewer scroll = page.GetVisualDescendants().OfType<ScrollViewer>().First();
+					Control power = page.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "PowerPanel");
+					Control cable = page.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "CablePanel");
+					problems.AddRange(FitCheck.Scrolls(scroll, "outputs").Concat(FitCheck.CutText(power)).Concat(FitCheck.CutText(cable)).Select(p => $"{code} {width}x{height}: {p}"));
+					// The two cards side by side end level (Cable stretches to the row Power sets)
+					double cableBottom = FitCheck.Bounds(cable, page).Bottom, powerBottom = FitCheck.Bounds(power, page).Bottom;
+					if (Math.Abs(cableBottom - powerBottom) > 0.5)
+					{
+						problems.Add($"{code} {width}x{height}: Cable ends at {cableBottom:F1}, Power at {powerBottom:F1}");
+					}
+					if (Environment.GetEnvironmentVariable("KOPRU_FIT_RENDER_DIR") is { Length: > 0 } dir)
+					{
+						Directory.CreateDirectory(dir);
+						using var frame = window.CaptureRenderedFrame();
+						frame!.Save(Path.Combine(dir, $"controller-outputs-{width}x{height}-{code}.png"));
+					}
+					window.Close();
+				}
+			}
+		}
+		finally
+		{
+			Localizer.Chosen = before;
+		}
+		Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+	}
+
 	// Every tab label of the controller page is whole whichever tab is selected (the selected one is bold, so wider), in
 	// both languages, at the minimum, the design and a large window.
 	[AvaloniaFact]

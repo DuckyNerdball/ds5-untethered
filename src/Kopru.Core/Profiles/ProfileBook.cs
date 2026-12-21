@@ -322,7 +322,17 @@ public sealed class ProfileBook
 	{
 		lock (gate)
 		{
-			int i = profiles.FindIndex(p => p.Id == activeId);
+			return Step(activeId, step);
+		}
+	}
+
+	// The profile after (step 1) or before (step -1) the given one (a controller's own profile), wrapping around; an
+	// unknown id counts as the first profile's place.
+	public string Step(string from, int step)
+	{
+		lock (gate)
+		{
+			int i = Math.Max(0, profiles.FindIndex(p => p.Id == from));
 			int n = profiles.Count;
 			return profiles[(((i + step) % n) + n) % n].Id;
 		}

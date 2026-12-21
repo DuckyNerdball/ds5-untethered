@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Kopru.App.ViewModels" xmlns:v="using:Kopru.App.Views" x:Class="Kopru.App.Views.ComboEditorView" x:DataType="vm:ComboEditorViewModel">
+  <UserControl.Styles>
+    <Style Selector="WrapPanel.chips > ToggleButton">
+      <Setter Property="Margin" Value="0,0,8,8" />
+    </Style>
+  </UserControl.Styles>
+  <!-- One combo: its buttons as chips (2 to 4), the shortcut as modifier chips with a key picker or recorded from the keyboard,
+       why it cannot be saved yet, Cancel and Save -->
+  <StackPanel Spacing="{StaticResource GapSmall}" Margin="0,0,12,0">
+    <TextBlock Classes="h2" Text="{Binding Title}" Margin="0,0,0,4" />
+
+    <TextBlock Classes="label" FontWeight="SemiBold" Text="{Binding ButtonsLabel}" />
+    <TextBlock Classes="caption" Text="{Binding ButtonsHint}" />
+    <ItemsControl ItemsSource="{Binding ButtonChoices}" Name="ComboButtonChips">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel Classes="chips" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ComboButtonChoice">
+          <ToggleButton Theme="{StaticResource ChipToggle}" Margin="0,0,8,8" IsChecked="{Binding IsSelected}" IsEnabled="{Binding IsEnabled}"
+                        Content="{Binding Name}" AutomationProperties.Name="{Binding Name}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Border Classes="divider" />
+    <TextBlock Classes="label" FontWeight="SemiBold" Text="{Binding KeysLabel}" Margin="0,4,0,0" />
+    <WrapPanel Classes="chips" Name="ComboKeyRow">
+      <ToggleButton Theme="{StaticResource ChipToggle}" IsChecked="{Binding Control}" Content="{Binding ControlName}" />
+      <ToggleButton Theme="{StaticResource ChipToggle}" IsChecked="{Binding Shift}" Content="{Binding ShiftName}" />
+      <ToggleButton Theme="{StaticResource ChipToggle}" IsChecked="{Binding Alt}" Content="{Binding AltName}" />
+      <ToggleButton Theme="{StaticResource ChipToggle}" IsChecked="{Binding Windows}" Content="{Binding WindowsName}" />
+      <ComboBox Name="ComboKeyPicker" Width="{StaticResource ControlWidthPicker}" Margin="0,0,8,8" ItemsSource="{Binding KeyOptions}"
+                SelectedItem="{Binding SelectedKey}" PlaceholderText="{Binding KeyLabel}" AutomationProperties.Name="{Binding KeyLabel}"
+                MaxDropDownHeight="320">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ComboKeyOption"><TextBlock Text="{Binding Name}" TextWrapping="NoWrap" /></DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <ToggleButton Theme="{StaticResource ChipToggle}" Name="ComboRecordButton" IsChecked="{Binding IsRecording}" Content="{Binding RecordText}"
+                    AutomationProperties.Name="{Binding RecordText}" />
+    </WrapPanel>
+    <TextBlock Classes="caption" Text="{Binding KeysCaption}" IsVisible="{Binding IsRecording}" Name="ComboRecordingText" />
+    <TextBlock Classes="caption" Foreground="{StaticResource DangerBrush}" Text="{Binding Problem}" Name="ComboProblemText"
+               IsVisible="{Binding HasProblem}" />
+
+    <StackPanel Orientation="Horizontal" Spacing="{StaticResource GapSmall}" HorizontalAlignment="Right" Margin="0,8,0,0">
+      <Button Theme="{StaticResource QuietButton}" Command="{Binding CancelCommand}" Content="{Binding CancelText}" Name="ComboCancelButton" />
+      <Button Theme="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" Content="{Binding SaveText}" Name="ComboSaveButton" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -131,6 +131,69 @@ public class NotificationTests
 		Assert.Equal([NotificationType.BatteryCritical], h.Types);
 	}
 
+	// The low battery level setting (steps of 10): the low warning once at <= the level, the critical one at 10 % while the
+	// level is above 10; at 10 only the critical warning; at 0 neither.
+	[AvaloniaTheory]
+	[InlineData(20, new double[] { 30, 21, 20, 15, 11, 10, 5 }, new[] { NotificationType.BatteryLow, NotificationType.BatteryCritical }, 20.0)]
+	[InlineData(50, new double[] { 60, 51, 50, 49, 30, 20, 11, 10, 5 }, new[] { NotificationType.BatteryLow, NotificationType.BatteryCritical }, 50.0)]
+	[InlineData(100, new double[] { 100, 99, 50, 10, 5 }, new[] { NotificationType.BatteryLow, NotificationType.BatteryCritical }, 100.0)]
+	[InlineData(10, new double[] { 30, 20, 15, 11, 10, 9, 5 }, new[] { NotificationType.BatteryCritical }, 10.0)]
+	[InlineData(0, new double[] { 30, 20, 10, 5, 1 }, new NotificationType[0], null)]
+	public void Battery_LowLevelSetting_DecidesTheWarnings(double level, double[] steps, NotificationType[] expected, double? firstValue)
+	{
+		var h = new Harness();
+		h.Settings.LowBatteryAlert = level;
+		foreach (double p in steps)
+		{
+			h.Later();
+			h.Change(f => f.BatteryPercent = p);
+		}
+		Assert.Equal(expected, h.Types);
+		if (firstValue != null)
+		{
+			Assert.Equal(firstValue, h.Raised[0].Value);
+		}
+	}
+
+	// A level above 20 re-arms only BatteryRearmMargin above itself (no repeat while the level holds); charging re-arms.
+	[AvaloniaFact]
+	public void Battery_HighLevel_WarnsOncePerDischarge()
+	{
+		var h = new Harness();
+		h.Settings.LowBatteryAlert = 60;
+		foreach (double p in new double[] { 60, 60, 59, 62, 64, 60 })
+		{
+			h.Later();
+			h.Change(f => f.BatteryPercent = p);
+		}
+		Assert.Equal([NotificationType.BatteryLow], h.Types);
+		h.Later();
+		h.Change(f => f.BatteryPercent = 66);
+		h.Later();
+		h.Change(f => f.BatteryPercent = 60);
+		Assert.Equal([NotificationType.BatteryLow, NotificationType.BatteryLow], h.Types);
+		h.Later();
+		h.Change(f => f.IsCharging = true);
+		h.Later();
+		h.Change(f => { f.IsCharging = false; f.BatteryPercent = 58; });
+		Assert.Equal(3, h.Raised.Count);
+	}
+
+	[AvaloniaFact]
+	public void Battery_LowLevel_SnapsToStepsOfTen()
+	{
+		Assert.Equal(20, SettingsState.ClampBatteryAlert(20));
+		Assert.Equal(20, SettingsState.ClampBatteryAlert(17));
+		Assert.Equal(0, SettingsState.ClampBatteryAlert(-5));
+		Assert.Equal(100, SettingsState.ClampBatteryAlert(250));
+		Assert.Equal(20, SettingsState.ClampBatteryAlert(double.NaN));
+		var h = new Harness();
+		Assert.Equal(20, h.Settings.LowBatteryAlert);
+		Assert.Equal(Text.PercentValue(20), h.Settings.LowBatteryAlertText);
+		h.Settings.LowBatteryAlert = 0;
+		Assert.Equal(Text.QuickStateOff(), h.Settings.LowBatteryAlertText);
+	}
+
 	[AvaloniaFact]
 	public void Charging_Complete_IsAnnouncedOnce()
 	{
@@ -672,6 +735,9 @@ public class NotificationTests
 		h.Vm.Navigate(AppPage.SettingsGeneral);
 		Assert.Same(h.Vm.SettingsPage, h.Vm.CurrentPage);
 		Assert.True(h.Vm.SettingsPage.IsGeneralTab);
+		h.Vm.Navigate(AppPage.ControllerPower);
+		Assert.Same(h.Vm.Controller, h.Vm.CurrentPage);
+		Assert.True(h.Vm.Controller.IsOutputsTab);
 		h.Vm.Navigate(AppPage.Overview);
 		Assert.Same(h.Vm.Overview, h.Vm.CurrentPage);
 	}
@@ -689,6 +755,7 @@ public class NotificationTests
 			h.Settings.NotificationsEnabled = false;
 			h.Settings.NotifyConnection = false;
 			h.Settings.NotifyBattery = false;
+			h.Settings.LowBatteryAlert = 40;
 			h.Settings.NotifyGame = false;
 			h.Settings.NotifySteamInput = false;
 			h.Settings.NotifyPowerOff = false;
@@ -703,6 +770,7 @@ public class NotificationTests
 			Assert.False(loaded.NotificationsEnabled);
 			Assert.False(loaded.NotifyConnection);
 			Assert.False(loaded.NotifyBattery);
+			Assert.Equal(40, loaded.LowBatteryAlert);
 			Assert.False(loaded.NotifyGame);
 			Assert.False(loaded.NotifySteamInput);
 			Assert.False(loaded.NotifyPowerOff);
@@ -729,6 +797,7 @@ public class NotificationTests
 			Assert.Equal(120, s.GameHapticsLevel);
 			Assert.True(s.NotificationsEnabled);
 			Assert.True(s.NotifyConnection && s.NotifyBattery && s.NotifyGame && s.NotifySteamInput && s.NotifyPowerOff && s.NotifyErrors && s.NotifyHidHide);
+			Assert.Equal(20, s.LowBatteryAlert);
 			Assert.False(s.QuietWhilePlaying);
 			Assert.True(s.KeepInTray);
 			Assert.False(s.TrayHintShown);
@@ -769,7 +838,7 @@ public class NotificationTests
 		yield return ("steam-input", new(NotificationType.SteamInput, NotificationKind.Warning, Text.NotifySteamInputTitle(l),
 			Text.NotifySteamInputBody(l), AppPage.SupportedGames));
 		yield return ("powered-off", new(NotificationType.PoweredOffIdle, NotificationKind.Info, Text.NotifyPoweredOffTitle(l),
-			Text.NotifyPoweredOffBody(l), AppPage.SettingsGeneral));
+			Text.NotifyPoweredOffBody(l), AppPage.ControllerPower));
 		yield return ("bridge-error", new(NotificationType.BridgeError, NotificationKind.Error, Text.NotifyBridgeErrorTitle(l),
 			Text.NotifyBridgeUsbIpMissing(l), AppPage.Overview));
 		yield return ("hidhide", new(NotificationType.HidHideMissing, NotificationKind.Warning, Text.NotifyHidHideTitle(l),

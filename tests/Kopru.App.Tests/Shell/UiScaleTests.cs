@@ -20,7 +20,9 @@ public sealed class UiScaleTests
 	[InlineData(1100, 700, 1.0)]   // the design size
 	[InlineData(1400, 800, 1.10)]  // limited by the height (800 / 700 = 1.14 -> 1.10)
 	[InlineData(1680, 1050, 1.50)]
-	[InlineData(2560, 1440, 1.75)] // capped; the rest stays centred
+	[InlineData(2560, 1440, 2.0)]  // capped; the rest stays centred
+	[InlineData(3840, 2160, 2.0)]  // 4K at 100 %: the design at 1920x1080
+	[InlineData(1366, 768, 1.0)]   // 1.05 stays 1 (1 DIP lines stay whole pixels)
 	[InlineData(1300, 1300, 1.15)] // limited by the width (1300 / 1100 = 1.18 -> 1.15)
 	public void Factor_FollowsTheSmallerRatio_InSteps_BetweenMinAndMax(double width, double height, double expected) =>
 		Assert.Equal(expected, UiScale.Factor(width, height), 3);

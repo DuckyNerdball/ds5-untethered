@@ -169,8 +169,9 @@ public sealed class LanguageSwitchAppTests
 			List<string> texts = Visible(picker).ToList();
 			if (picker.SelectedItem is { } item and not ColourPreset)
 			{
-				// It shows its choice under the choice's current name.
-				string name = NameOf(item);
+				// It shows its choice under the choice's current name (a closed quick sound picker its short one: the
+				// controller's own just "Controller").
+				string name = picker.Classes.Contains("quickDevice") && item is AudioDeviceItem device ? device.QuickName : NameOf(item);
 				Assert.True(texts.Contains(name), $"{where}: shows [{string.Join(", ", texts)}], not \"{name}\"");
 				Assert.Contains(item, picker.ItemsSource!.Cast<object>());
 			}

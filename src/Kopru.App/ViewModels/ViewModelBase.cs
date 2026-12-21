@@ -10,7 +10,8 @@ public abstract class ViewModelBase : ObservableObject
 {
 	protected ViewModelBase()
 	{
-		Localizer.LanguageChanged += _ => RunOnUi(OnLanguageChanged);
+		// Weakly: a view model of a closed window or panel is not kept alive (and called) by the language switch.
+		WeakLanguage.Subscribe(this, static vm => RunOnUi(vm.OnLanguageChanged));
 	}
 
 	protected virtual void OnLanguageChanged() => OnPropertyChanged(string.Empty);

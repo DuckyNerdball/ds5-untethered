@@ -254,7 +254,7 @@ public class BridgeManagerTests
 	}
 
 	[Fact]
-	public void PlayerLeds_ShowTheSlot_UnlessTheUserChoseAPattern()
+	public void PlayerLeds_ShowTheSlot_WithAnyPattern_UnlessTurnedOff()
 	{
 		LightSettings light = LightSettings.FromRgb(0x112233);
 		Assert.Same(light, BridgeManager.LightForSlot(light, 1));
@@ -262,9 +262,14 @@ public class BridgeManagerTests
 		Assert.Equal(PlayerLedPattern.Four, BridgeManager.LightForSlot(light, 4).Options.PlayerPattern);
 
 		LightSettings all = light with { Options = light.Options with { PlayerPattern = PlayerLedPattern.All } };
-		Assert.Same(all, BridgeManager.LightForSlot(all, 3));
+		Assert.Equal(PlayerLedPattern.Three, BridgeManager.LightForSlot(all, 3).Options.PlayerPattern);
+		Assert.Same(all, BridgeManager.LightForSlot(all, 1));
+		LightSettings three = light with { Options = light.Options with { PlayerPattern = PlayerLedPattern.Three } };
+		Assert.Equal(PlayerLedPattern.Two, BridgeManager.LightForSlot(three, 2).Options.PlayerPattern);
 		LightSettings off = LightSettings.FromRgb(0x112233, playerLeds: false);
 		Assert.Same(off, BridgeManager.LightForSlot(off, 3));
+		LightSettings patternOff = light with { Options = light.Options with { PlayerPattern = PlayerLedPattern.Off } };
+		Assert.Same(patternOff, BridgeManager.LightForSlot(patternOff, 4));
 	}
 
 	[Fact]

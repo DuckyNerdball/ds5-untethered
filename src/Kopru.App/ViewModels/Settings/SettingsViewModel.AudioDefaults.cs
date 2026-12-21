@@ -13,6 +13,9 @@ public sealed partial class SettingsViewModel
 	public string MicButtonModeLabel => Text.MicButtonModeLabel();
 	public string MicButtonModeHint => Text.MicButtonModeHint();
 
+	public string MicLedWhenLiveLabel => Text.MicLedWhenLive();
+	public string MicLedWhenLiveShort => Text.MicLedWhenLiveShort();
+
 	// 0 = Sessize Al, 1 = Tamamen Kapat (the Quick Settings row uses the same order).
 	public IReadOnlyList<LabelledChoice> MicButtonModes { get; } = [new(() => Text.MicButtonMute()), new(() => Text.MicButtonTurnOff())];
 

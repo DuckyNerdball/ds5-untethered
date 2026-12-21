@@ -113,44 +113,109 @@ public sealed partial class SettingsState
 		LoadValues(profile.Values);
 		if (feedback)
 		{
-			int index = _profiles.IndexOf(id);
-			_service.ShowProfileIndicator(index);
-			ShortcutFeedback?.Invoke(Text.ShortcutProfileTitle(), Text.ShortcutProfileBody(index, DisplayName(profile)));
+			ProfileFeedback(profile, null);
 		}
 		return true;
 	}
 
-	public void HandleShortcut(ShortcutAction action)
+	// The profile's number on the player LEDs (of that slot's controller, or the selected one) and a toast.
+	private void ProfileFeedback(ControllerProfile profile, int? slot)
 	{
+		int index = _profiles.IndexOf(profile.Id);
+		if (slot is int s)
+		{
+			_service.ShowProfileIndicator(index, s);
+		}
+		else
+		{
+			_service.ShowProfileIndicator(index);
+		}
+		ShortcutFeedback?.Invoke(Text.ShortcutProfileTitle(), Text.ShortcutProfileBody(index, DisplayName(profile)));
+	}
+
+	// The id of the controller in a player slot (1-4), or null (no such controller, or the service has no list).
+	private string? ControllerIdAt(int slot) => _service.Controllers.FirstOrDefault(c => c.Slot == slot)?.Id;
+
+	// A controller shortcut acts on the controller that pressed it (slot 1-4; one controller alone works as it always did):
+	// - power off (PS + Triangle), mouse mode (PS + Options, the touchpad double press, the PS tap that opens the app) and
+	//   the mic button: that controller only;
+	// - profile and haptics shortcuts on a controller that runs its own profile (AssignControllerProfile): that controller's
+	//   profile assignment and that profile's values; the global settings stay as they are (unless that profile is also
+	//   the active global one, whose values are the same profile);
+	// - profile and haptics shortcuts on a controller on the global settings: the global (active) profile, as before.
+	public void HandleShortcut(ShortcutAction action, int slot = 1)
+	{
+		string? controller = ControllerIdAt(slot);
+		string? own = controller == null ? null : ControllerProfileId(controller);
 		switch (action)
 		{
 			case ShortcutAction.NextProfile:
-				ActivateProfile(_profiles.Step(1), feedback: true);
-				break;
 			case ShortcutAction.PreviousProfile:
-				ActivateProfile(_profiles.Step(-1), feedback: true);
+				int direction = action == ShortcutAction.NextProfile ? 1 : -1;
+				if (own != null)
+				{
+					string next = _profiles.Step(own, direction);
+					AssignControllerProfile(controller!, next);
+					ProfileFeedback(_profiles.Find(next)!, slot);
+				}
+				else
+				{
+					ActivateProfile(_profiles.Step(direction), feedback: true);
+				}
 				break;
 			case ShortcutAction.HapticsUp:
 			case ShortcutAction.HapticsDown:
 				double step = action == ShortcutAction.HapticsUp ? HapticsStep : -HapticsStep;
-				GameHapticsLevel = Math.Clamp(Math.Round((GameHapticsLevel + step) / HapticsStep) * HapticsStep, 0, HapticsMax);
-				ShortcutFeedback?.Invoke(Text.ShortcutHapticsTitle(), Text.ShortcutHapticsBody(GameHapticsLevel));
+				if (own != null && own != _profiles.ActiveId && _profiles.Find(own) is { } profile)
+				{
+					double level = StepHaptics(profile.Values.GameHapticsLevel, step);
+					_profiles.Update(own, profile.Values with { GameHapticsLevel = level });
+					ShortcutFeedback?.Invoke(Text.ShortcutHapticsTitle(), Text.ShortcutHapticsBody(level));
+				}
+				else
+				{
+					GameHapticsLevel = StepHaptics(GameHapticsLevel, step);
+					ShortcutFeedback?.Invoke(Text.ShortcutHapticsTitle(), Text.ShortcutHapticsBody(GameHapticsLevel));
+				}
 				break;
 			case ShortcutAction.ToggleDesktopMode:
-				SetDesktopMode(!DesktopModeOn, ShortcutSource);
+				if (DesktopModeOn && MouseSlot() != slot)
+				{
+					// Another controller drives the mouse: this one takes it over.
+					MoveDesktopMode(slot, ShortcutSource);
+				}
+				else
+				{
+					SetDesktopMode(!DesktopModeOn, ShortcutSource, slot);
+				}
 				break;
 			case ShortcutAction.TouchpadDoublePress:
-				// Only ever turns mouse mode on (while on, a touchpad press is a left click).
-				SetDesktopMode(true, TouchpadDoublePressSource);
+				// Only ever turns mouse mode on (while on, a touchpad press is a left click); raised only by a controller that
+				// is not driving the mouse, so with mouse mode on another controller's double press takes the mouse over.
+				if (DesktopModeOn)
+				{
+					MoveDesktopMode(slot, TouchpadDoublePressSource);
+				}
+				else
+				{
+					SetDesktopMode(true, TouchpadDoublePressSource, slot);
+				}
+				break;
+			case ShortcutAction.OpenApp:
+				// OpenWithPs (raised after this) turns mouse mode on for the controller that tapped PS.
+				_psSlot = slot;
 				break;
 			case ShortcutAction.PowerOff:
-				_ = _service.PowerOffAsync();
+				_ = _service.PowerOffAsync(slot);
 				break;
 			case ShortcutAction.MicButton:
-				PressMicButton();
+				PressMicButton(fromButton: true, slot);
 				break;
 		}
 	}
+
+	private static double StepHaptics(double level, double step) =>
+		Math.Clamp(Math.Round((level + step) / HapticsStep) * HapticsStep, 0, HapticsMax);
 
 	// Constructor: the saved profiles (or the loaded settings as the default profile), then the active one's values.
 	private void InitProfiles(AppSettings? saved)
@@ -179,8 +244,8 @@ public sealed partial class SettingsState
 		_profileGameKey = _service.Games.ActiveGame?.Key;
 		_profileGameTarget = _profileGameKey == null ? null : _profiles.ResolveForGame(_profileGameKey);
 		_service.Games.StateChanged += _ => RunOnUi(OnGameChanged);
-		_service.Shortcut += (_, action) => RunOnUi(() => HandleShortcut(action));
-		Localizer.LanguageChanged += _ => RunOnUi(() => NotifyProfileName());
+		_service.ShortcutFromSlot += (_, e) => RunOnUi(() => HandleShortcut(e.Action, e.Slot));
+		WeakLanguage.Subscribe(this, static s => RunOnUi(() => s.NotifyProfileName()));
 	}
 
 	// The known game in front changed: its profile, or the default one.

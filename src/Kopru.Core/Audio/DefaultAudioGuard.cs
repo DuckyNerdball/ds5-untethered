@@ -70,6 +70,12 @@ public interface IAudioDefaultsSystem
 
 	// Throws on failure.
 	void SetMute(string id, bool muted) => throw new NotSupportedException();
+
+	// The endpoint's master volume, 0..1 (what Windows' volume slider shows); null when it can't be read.
+	float? GetVolume(string id) => null;
+
+	// Throws on failure.
+	void SetVolume(string id, float level) => throw new NotSupportedException();
 }
 
 // The bridge's virtual pad lifecycle (BridgeHost calls these for every slot; they never block nor throw).

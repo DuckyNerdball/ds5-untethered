@@ -212,6 +212,11 @@ public sealed class GamePanelVibrationPickerTests
 			Assert.DoesNotContain(editorView.GetVisualDescendants().OfType<Control>(), c => c.Name is "VibrationViewActiveMark" or "PanelActiveChip" && c.IsEffectivelyVisible);
 		}
 		Assert.Equal(Text.AudioHapticsRumbleNote(), Named<TextBlock>(editorView, "PanelAudioNote").Text);
+		// Waiting for a game, the editor says how to add one to the list, not "this game" (its view was built before it
+		// became the editor).
+		editor.AudioHaptics.On = true;
+		FitCheck.Settle(editorWindow);
+		Assert.Equal(Text.AudioHapticsWaitingNote(), Named<TextBlock>(editorView, "PanelAudioWaitingNote").Text);
 		editorWindow.Close();
 	}
 

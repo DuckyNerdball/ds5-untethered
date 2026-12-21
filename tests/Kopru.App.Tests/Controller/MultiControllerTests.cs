@@ -26,11 +26,13 @@ internal sealed class NamedLink(string name) : IHidLink
 
 	public HidDevice Device { get; } = new(@"\\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_" + name, 0x054C, 0x0CE6, 78, 547, 64);
 
-	public void Feed(byte status)
+	// jack: the input's jack bits (Kopru.Core.Audio.AudioOutput.StatusPlugged: 1 headphones, 2 microphone).
+	public void Feed(byte status, byte jack = 0)
 	{
 		byte[] report = new byte[78];
 		report[0] = 0x31;
 		report[2 + BatteryStatus.StatusOffset] = status;
+		report[2 + Kopru.Core.Audio.AudioOutput.StatusPlugged] = jack;
 		BinaryPrimitives.WriteUInt32LittleEndian(report.AsSpan(74), Crc.Compute(Crc.InputSeed, report.AsSpan(0, 74)));
 		inputs.Add(report);
 	}

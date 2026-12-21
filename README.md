@@ -28,7 +28,7 @@
 
 <p align="center"><a href="#english">English</a> · <a href="#türkçe">Türkçe</a> · <a href="#quick-start">Quick Start</a> · <a href="#troubleshooting">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://ds5untethered.com/">Website</a> · <a href="https://drive.google.com/file/d/1dSZgX1E2ETb50e1AbPEG-hCaTthpGGVd/view">Media kit</a></p>
 
-<p align="center"><img src="docs/screens/v0.2.3/overview-en.jpg" alt="DS5 Untethered Overview with a connected DualSense and a live latency reading" width="820"></p>
+<p align="center"><img src="docs/screens/v0.2.8/overview-2pads-en.jpg" alt="DS5 Untethered Overview with two connected DualSense controllers, each on its own card, Quick Settings and the Sound part" width="820"></p>
 
 <p align="center"><sub>Unofficial project, not affiliated with Sony. See the <a href="#disclaimer">Disclaimer</a> (<a href="#yasal-uyarı">Yasal uyarı</a>).</sub></p>
 
@@ -79,8 +79,18 @@ flowchart LR
   one with a name from the game's settings (Games page), rename or duplicate it, and switch between them on the Overview
   or in the game's settings. A switch while the game runs applies at once.
 - **Quick changes without leaving the game.** Press the ø button briefly: the app comes to the front and Mouse Mode turns on, so
-  the touchpad works as a mouse. Change what you want, then press Back To Game: the game is in front again and Mouse
+  the touchpad works as a mouse. Change what you want, then press Switch To Game Mode: the game is in front again and Mouse
   Mode turns off.
+- **Each controller on its own, up to 4.** Each controller gets its own card on the Overview with its own profile picker, and its
+  ø + Triangle, mic button, shortcuts and Mouse Mode act on that controller only. The Light and Controller pages edit the
+  selected controller's profile. Recommended: 2 controllers with full haptics, the speaker on one of them; 3 and 4 are
+  experimental.
+- **Sound on the Overview.** System Volume, the controller's speaker or headphones and the microphone, each with mute
+  and -/+, plus the output and microphone pickers, Mic Button and Mic Light (off keeps the mute light dark). The
+  Volume Mixer sets the volume of each app that plays sound.
+- **Rumble Feel: Classic.** The game's rumble plays on the controller's own rumble motors. It is a profile setting, so you
+  can choose it per game through the game's profile, and it works over Bluetooth and the USB cable.
+- **Keyboard Shortcuts.** In Settings > Shortcuts, a button combo on the controller can send a keyboard shortcut.
 
 ### Download
 
@@ -156,6 +166,9 @@ DS5 Untethered is free and stays free. If it is useful to you, you can support i
   within a few metres; if nothing changes, try a Bluetooth 5 or newer adapter.
 - **The controller is paired in Windows, but the app shows "Not Connected".** It is off or asleep: press the ø button.
   If the app shows "Not Paired", hold Create and the ø button until the light blinks, then pair it.
+- **The app says "Windows didn't start the controller".** Restart the PC with Restart (not Shut down), then try again.
+- **The app says "Adapter Overloaded".** The controllers share the adapter: use one controller fewer, or turn the
+  speaker off on the extra ones.
 - **The controller is plugged in with a USB cable.** What happens depends on Controller > Tests & Cable. With
   Charge Only (the default) the cable only charges: everything stays on Bluetooth and games still see one controller.
   With Use The Cable the app runs the controller over USB and disconnects Bluetooth; after unplugging,
@@ -182,7 +195,7 @@ Done and verified on hardware:
   controller; the controller's mute button turns the microphone on and off.
 - Controller speaker: sound played to the controller's speaker is heard by its own microphone.
 - Mouse Mode: touchpad pointer, one click per press, Right Click setting (Off by default, Right Side or Two
-  Fingers), a short ø button press that opens the app also turns it on, and Back To Game.
+  Fingers), a short ø button press that opens the app also turns it on, and Switch To Game Mode.
 - In-app updates from this repository's Releases (0.1.8 updated itself to 0.1.9).
 - DualShock 4 type: it presents itself like a real wired DualShock 4; verified in one game with native DualShock 4
   support so far.
@@ -196,8 +209,8 @@ Done and tested in code, not yet verified on hardware:
   10 21H2 the app uses Xbox 360 instead.
 - Stopping rumble that keeps going after a game closes; fewer microphone dropouts (adaptive buffer, lost-packet
   concealment).
-- The app: setup page, Overview, Games, Haptics And Triggers, one Controller page (Test, Tests & Cable, Remap and
-  Gyro), Light, Settings, the icon next to the clock and notifications; the bridge is shown as the "Virtual
+- The app: setup page, Overview, Games, one Controller page (Test, Buttons, Gyro & Sticks, Tests & Cable), Light,
+  Settings, the icon next to the clock and notifications; the bridge is shown as the "Virtual
   Controller" and starts by itself (stop it in Settings > General or from the menu of its icon next to the clock).
   The controller pictures show the real colour of the controller's light.
 - Controller Type per game (DualSense, DualShock 4, Xbox Series or Xbox 360): games with DualSense support get their
@@ -212,7 +225,12 @@ Done and tested in code, not yet verified on hardware:
 - DSX Mod Support (off by default): game mods made for DSX can send trigger and light effects.
 - Trigger strength, remapping, gyro aim, light effects.
 - Microphone button light and notifications, controller speaker in games.
-- DualSense Edge, up to four controllers that are remembered and can be named.
+- DualSense Edge.
+- Up to four controllers at once, remembered in their slots and nameable, each with its own profile, shortcuts,
+  battery and link notices, Turn Sound Into Haptics, and an adapter test that measures them together. Two with full
+  haptics is the recommended setup; three and four are experimental.
+- Sound on the Overview (volume, microphone level, pickers) and the Volume Mixer; Rumble Feel: Classic; a look-ahead limiter
+  on the controller speaker and headphones; Keyboard Shortcuts; Low Battery Alert level.
 
 Not done yet:
 - Installing the two drivers from the installer, code signing.
@@ -240,11 +258,13 @@ powershell -ExecutionPolicy Bypass -File tools\test.ps1
 
 ### Screenshots
 
-| Per-game profiles | Haptics and triggers |
+| Sound and Volume Mixer | Rumble Feel: Classic |
 |---|---|
-| ![Per-game profiles](docs/screens/v0.2.3/profiles-en.jpg) | ![Haptics and triggers](docs/screens/v0.2.3/haptics-and-triggers-en.jpg) |
+| ![The Overview's Sound part with the Volume Mixer open, one volume and mute per app](docs/screens/v0.2.8/sound-mixer-en.jpg) | ![A game's Vibration settings with Rumble Feel set to Classic](docs/screens/v0.2.8/classic-rumble-en.jpg) |
+| **Light per controller** | **Named profiles** |
+| ![The Light page editing the selected controller's own profile](docs/screens/v0.2.8/light-per-pad-en.jpg) | ![The Profile picker on the Overview open, with the profiles Default, Racing and Relaxed](docs/screens/v0.2.8/profiles-en.jpg) |
 | **Gyro aiming** | **Sound into haptics** |
-| ![Gyro aiming](docs/screens/v0.2.3/gyro-aiming-en.jpg) | ![Sound into haptics](docs/screens/v0.2.3/sound-into-haptics-en.jpg) |
+| ![Controller page, Gyro & Sticks tab: Gyro Aiming, Gyro Calibration and Stick Swap & Invert](docs/screens/v0.2.3/gyro-aiming-en.jpg) | ![A game's Vibration tab: Classic Rumble beside Sound To Haptics with Turn Sound Into Haptics on](docs/screens/v0.2.3/sound-into-haptics-en.jpg) |
 
 Find cover images, screenshots, short videos and a setup guide in the [media kit](https://drive.google.com/file/d/1dSZgX1E2ETb50e1AbPEG-hCaTthpGGVd/view).
 
@@ -317,13 +337,20 @@ flowchart LR
   oluşturabilir, mevcut profilleri yeniden adlandırabilir veya çoğaltabilirsiniz. Her profil kendi haptik titreşim,
   tetik ve standart titreşim ayarlarını saklar. Genel Bakış'tan veya oyunun ayarlarından profil seçebilirsiniz;
   oyun açıkken profil değiştirdiğinizde yeni ayarlar hemen uygulanır.
-- **Kumandayı bırakmadan ayar değiştirme.** Oyundayken PS tuşuna kısa basınca uygulama öne gelir ve Fare Modu açılır.
-  Dokunmatik yüzeyi fare olarak kullanıp ayarlarınızı değiştirebilirsiniz. Oyuna Dön'e bastığınızda oyun yeniden
-  öne gelir ve Fare Modu kapanır.
+- **Kumandayı bırakmadan ayar değiştirme.** Oyundayken ø tuşuna kısaca bastığınızda uygulama öne gelir ve Fare Modu açılır.
+  Dokunmatik yüzeyi fare olarak kullanıp ayarlarınızı değiştirebilirsiniz.
+  İstediğiniz ayarları değiştirip Oyun Moduna Geç düğmesine basın. Oyun yeniden öne gelir ve Fare Modu kapanır.
+- **En fazla 4 kumanda, her biri bağımsız.** Genel Bakış'ta her kumandanın kendi kartı ve bu kartta bir profil seçicisi var. ø + Üçgen, mikrofon tuşu, kısayollar ve Fare Modu yalnızca ilgili kumandayı etkiler.
+  Işık ve Kumanda sayfalarından seçili kumandanın profilini düzenleyebilirsiniz.
+  Tam haptik titreşimle 2 kumanda kullanmanız ve hoparlörü yalnızca birinde açmanız önerilir. 3 ve 4 kumandayla kullanım deneyseldir.
+- **Genel Bakış'ta ses.** Sistem Sesi, kumandanın hoparlörü ya da kulaklığı ve mikrofon için ayrı ayrı sessize alma ve -/+ düğmeleri var. Ses Çıkışı ve Mikrofon seçicileri, Mikrofon Tuşu ve Mikrofon Işığı da burada (Mikrofon Işığı kapalıyken tuşun ışığı sönük kalır).
+  Ses Karıştırıcısı ile ses çalan her uygulamanın ses düzeyini ayrı ayrı ayarlayabilirsiniz.
+- **Titreşim Hissi: Klasik.** Oyunun titreşimini kumandanın kendi titreşim motorları verir. Bu ayarı her oyunun profilinden ayrı ayrı seçebilirsiniz. Bluetooth üzerinden de USB kablosuyla da çalışır.
+- **Klavye Kısayolları.** Ayarlar > Kısayollar bölümünde kumandadaki bir tuş kombinasyonuna klavye kısayolu atayabilirsiniz.
 - **Xbox oyunlarında tetik titreşimi.** 0.2.0 ile gelen Xbox Series kumanda türü, Xbox'ın Impulse Triggers
   özelliğini kullanan oyunların gönderdiği tetik titreşimini DualSense'in tetik motorlarına aktarır. Özellikle yarış
-  oyunlarında gaz, fren, ABS ve patinaj gibi etkiler için kullanılır. Ayarlar > Kumandalar bölümündeki Tetikler
-  kartından veya Oyunlar sayfasındaki Xbox Tetik Titreşimi bölümünden açabilirsiniz. Her profilde Xbox Gibi,
+  oyunlarında gaz, fren, ABS ve patinaj gibi etkiler için kullanılır. Bu özelliği Ayarlar > Haptik sekmesinden
+  veya Oyunlar sayfasındaki Xbox Tetik Titreşimi bölümünden açabilirsiniz. Her profilde Xbox Gibi,
   Yumuşak, Keskin veya Kapalı seçilebilir. **Bu özellik deneyseldir ve varsayılan olarak kapalıdır.**
   Otomatik seçim, özellik açıkken ilgili oyunlar için Xbox Series türünü kullanır; yerel DualSense desteği olan
   oyunlarda öncelik yine DualSense'tedir. Xbox Series türü için Windows 10 21H2 veya sonrası gerekir.
@@ -404,8 +431,10 @@ Hata bildirimleri, öneriler ve kod katkıları da projenin gelişmesine yardım
 - **Bluetooth Adaptör Testi "Sınırda" ya da "Uygun değil" diyor.** Adaptörü öndeki bir USB 2.0 girişine ya da kısa bir
   USB uzatma kablosuyla masanın üstüne alın; USB 3.0 (mavi) girişlerden ve 2,4 GHz alıcılardan uzak tutun. Kumandayı
   birkaç metre içinde tutun; sonuç değişmezse Bluetooth 5 ya da daha yeni bir adaptör deneyin.
-- **Kumanda Windows'ta eşleşmiş ama uygulama "Bağlı Değil" gösteriyor.** Kumanda kapalı ya da uykuda: PS tuşuna basın.
+- **Kumanda Windows'ta eşleşmiş ama uygulama "Bağlı Değil" gösteriyor.** Kumanda kapalıysa ya da uyku modundaysa ø tuşuna basın.
   Uygulama "Eşleşmemiş" gösteriyorsa Create ve ø tuşlarını ışık yanıp sönene kadar basılı tutup eşleştirin.
+- **Uygulama "Windows sanal kumandayı başlatmadı" diyor.** Kapat seçeneğini kullanmadan, Yeniden Başlat ile bilgisayarı yeniden başlatıp tekrar deneyin.
+- **Uygulama "Adaptör Aşırı Yüklü" diyor.** Kumandalar aynı adaptörü kullanır. Bir kumanda eksiltin ya da fazladan kumandaların hoparlörünü kapatın.
 - **Kumanda USB kablosuyla takılı.** Kumandanın nasıl bağlanacağını Kumanda > Testler ve Kablo bölümünden seçebilirsiniz.
   Sadece Şarj Et (varsayılan) seçiliyken kablo yalnızca şarj eder. Kumanda Bluetooth üzerinden çalışmaya devam eder ve oyunlar yine tek kumanda görür.
   Kablo Üzerinden Çalış seçiliyken kumanda USB üzerinden çalışır ve Bluetooth bağlantısı kesilir.
@@ -432,7 +461,7 @@ Gerçek kumandayla doğrulananlar:
   Kumandadaki mikrofon tuşu mikrofonu açıp kapatıyor.
 - Kumanda hoparlörü: kumandanın hoparlöründen çalınan sesi kumandanın kendi mikrofonu duyuyor.
 - Fare Modu: dokunmatik yüzeyle imleç, her basışa tek tık, Sağ Tık ayarı (varsayılan Kapalı, Sağ Taraf ya da İki
-  Parmak), uygulamayı açan kısa ø tuşu basışıyla açılması ve Oyuna Dön düğmesi.
+  Parmak), uygulamayı açan kısa ø tuşu basışıyla açılması ve Oyun Moduna Geç düğmesi.
 - Bu deponun Releases sayfasından uygulama içi güncelleme (0.1.8 kendini 0.1.9'a güncelledi).
 - DualShock 4 türü: kendini gerçek bir kablolu DualShock 4 gibi tanıtıyor; şimdilik DualShock 4'ü doğrudan destekleyen
   bir oyunda doğrulandı.
@@ -447,8 +476,8 @@ Otomatik testleri tamamlanan, donanım doğrulaması bekleyenler:
   sürümlerde bunun yerine Xbox 360 türü kullanılır.
 - Oyun kapandıktan sonra süren titreşimin durdurulması; mikrofonun daha az kesilmesi (bağlantıya göre ayarlanan ses tamponu ve kayıp
   ses paketlerinin telafi edilmesi).
-- Uygulama: kurulum sayfası, Genel Bakış, Oyunlar, Titreşim ve Tetikler, tek bir Kumanda sayfası (Test, Testler ve
-  Kablo, Tuş Atama ve Gyro), Işık, Ayarlar, saat yanındaki simge ve bildirimler. Köprü arayüzde "Sanal Kumanda"
+- Uygulamanın kurulum sayfası, Genel Bakış, Oyunlar, tek bir Kumanda sayfası (Test, Tuşlar, Gyro ve Çubuklar, Testler ve Kablo), Işık, Ayarlar, saat yanındaki simge ve bildirimler.
+  Köprü arayüzde "Sanal Kumanda"
   adıyla görünür ve kendiliğinden başlar (Ayarlar > Genel'den ya da saat yanındaki simgenin menüsünden durdurulur).
   Kumanda görselleri kumandanın ışığını gerçek rengiyle gösterir.
 - Oyun başına Kumanda Türü (DualSense, DualShock 4, Xbox Series ya da Xbox 360): DualSense destekleyen oyunların kendi
@@ -465,7 +494,9 @@ Otomatik testleri tamamlanan, donanım doğrulaması bekleyenler:
 - DSX Mod Desteği (varsayılan olarak kapalı): DSX için yapılmış oyun modları tetik ve ışık efektlerini gönderebilir.
 - Tetik gücü, tuş atama, gyro ile nişan alma, ışık efektleri.
 - Mikrofon tuşunun ışığı ve bildirimleri, oyunlarda kumanda hoparlörü.
-- DualSense Edge; en fazla dört kumanda; uygulama kumandaları hatırlar ve her birine isim verilebilir.
+- DualSense Edge.
+- Aynı anda en fazla dört kumanda kullanılabilir. Kumandalar kendi yuvalarında hatırlanır ve her birine ad verilebilir. Her kumandanın kendi profili, kısayolları, pil ve bağlantı bildirimleri ve Sesi Titreşime Çevir ayarı var. Adaptör testi kumandaları birlikte ölçer. Tam haptik titreşimle iki kumanda önerilir. Üç ve dört kumandayla kullanım deneyseldir.
+- Genel Bakış'ta ses ayarları (ses düzeyi, Mikrofon Seviyesi ve aygıt seçicileri), Ses Karıştırıcısı, Titreşim Hissi: Klasik, kumanda hoparlörü ve kulaklığı için sesi önceden analiz eden bir sınırlayıcı, Klavye Kısayolları ve Düşük Pil Uyarısı seviyesi.
 
 Henüz yapılmadı:
 - İki sürücünün kurulum programından kurulması, kod imzalama.
@@ -493,11 +524,13 @@ powershell -ExecutionPolicy Bypass -File tools\test.ps1
 
 ### Ekran görüntüleri
 
-<p align="center"><img src="docs/screens/v0.2.3/overview-tr.jpg" alt="DS5 Untethered Genel Bakış ekranı" width="820"></p>
+<p align="center"><img src="docs/screens/v0.2.8/overview-2pads-tr.jpg" alt="DS5 Untethered'ın Genel Bakış sayfasında her biri kendi kartında gösterilen iki bağlı DualSense kumanda, Hızlı Ayarlar ve Ses bölümü" width="820"></p>
 
-| Oyuna özel profiller | Titreşim ve tetikler |
+| Ses ve Ses Karıştırıcısı | Titreşim Hissi: Klasik |
 |---|---|
-| ![Oyuna özel profiller](docs/screens/v0.2.3/profiles-tr.jpg) | ![Titreşim ve tetikler](docs/screens/v0.2.3/haptics-and-triggers-tr.jpg) |
+| ![Genel Bakış'taki Ses bölümünde Ses Karıştırıcısı açık. Her uygulama için ayrı ses düzeyi ve sessize alma denetimi var.](docs/screens/v0.2.8/sound-mixer-tr.jpg) | ![Bir oyunun Titreşim ayarlarında Titreşim Hissi için Klasik seçili](docs/screens/v0.2.8/classic-rumble-tr.jpg) |
+| **Her kumanda için ışık** | **Adlandırılmış profiller** |
+| ![Seçili kumandanın kendi profilinin düzenlendiği Işık sayfası](docs/screens/v0.2.8/light-per-pad-tr.jpg) | ![Genel Bakış'ta profil seçme menüsü açık. Varsayılan, Yarış ve Rahat profilleri görünüyor.](docs/screens/v0.2.8/profiles-tr.jpg) |
 | **Gyro ile nişan alma** | **Sesi titreşime çevir** |
 | ![Gyro ile nişan alma](docs/screens/v0.2.3/gyro-aiming-tr.jpg) | ![Sesi titreşime çevir](docs/screens/v0.2.3/sound-into-haptics-tr.jpg) |
 

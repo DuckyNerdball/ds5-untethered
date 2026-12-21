@@ -2,27 +2,50 @@
              xmlns:c="using:Kopru.App.Controls"
              x:Class="Kopru.App.Views.ControllerView" x:DataType="vm:ControllerPageViewModel">
   <Panel>
+  <Panel.Styles>
+    <Style Selector="Button#ResetButton.besideTile">
+      <Setter Property="Margin" Value="0,0,12,0" />
+    </Style>
+  </Panel.Styles>
   <ScrollViewer Classes="page">
     <StackPanel Spacing="{StaticResource GapLarge}" Classes="page">
       <!-- Header and tabs left; the controller's colour tile right, as tall as both together (it opens the look picker). One
            row, so the tile only stretches to the left side's height and never adds to it while it is no taller. -->
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Gap}">
+      <!-- (No column spacing: the tile brings its own left margin and Reset keeps 12 more from it, 24 as before; without a tile
+           Reset ends on the cards' right edge) -->
+      <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="{StaticResource GapLarge}">
           <!-- Header: title, description and the controller picker -->
           <Grid Classes="pageHeader">
             <StackPanel Spacing="4">
-              <TextBlock Classes="h1" Text="{Binding Title}" />
-              <TextBlock Classes="body" Text="{Binding Intro}" />
-              <v:ControllerSelector DataContext="{Binding Test.Picker}" Margin="0,6,0,0" />
+              <!-- The title with the controller chips on its row (16 apart; only with several controllers); under it the intro, or with
+                   several controllers (or one on a profile of its own) what the page edits: the selected controller's own profile or
+                   the global one, its name semibold -->
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock Classes="h1" Text="{Binding Title}" VerticalAlignment="Center" />
+                <v:ControllerSelector DataContext="{Binding Test.Picker}" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Classes="body" Text="{Binding Intro}" IsVisible="{Binding !Target.ShowsEditing}" />
+              <TextBlock Name="EditingLine" Classes="body" IsVisible="{Binding Target.ShowsEditing}" TextWrapping="Wrap">
+                <Run Text="{Binding Target.EditingLabel}" /><Run Text=" " /><Run Text="{Binding Target.EditingName}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" /><Run Text=" " /><Run Text="{Binding Target.EditingScope}" />
+              </TextBlock>
             </StackPanel>
           </Grid>
 
           <!-- Test first (what the controller sends, fixed right beside it), then the output tests, the buttons, gyro and
                sticks, and the Edge's paddles (only while an Edge is connected); the Test tab's reset at the line's right end -->
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Gap}">
-            <ListBox Theme="{StaticResource Segmented}" ItemsSource="{Binding Tabs}" SelectedIndex="{Binding SelectedTab}" HorizontalAlignment="Left" MinWidth="420"
+            <!-- Each tab as wide as its own label (not the widest one's), so the strip leaves the (short) reset label whole beside
+                 the colour tile in every language -->
+            <ListBox Theme="{StaticResource Segmented}" ItemsSource="{Binding Tabs}" SelectedIndex="{Binding SelectedTab}" HorizontalAlignment="Left"
                      VerticalAlignment="Center" Name="ControllerTabs">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
               <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="Padding" Value="16,0" />
+                </Style>
                 <!-- A tab that is not there now (Edge without an Edge) leaves no gap in the strip -->
                 <Style Selector="ListBoxItem" x:DataType="vm:TabOption">
                   <Setter Property="IsVisible" Value="{Binding IsVisible}" />
@@ -42,13 +65,15 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <Button Grid.Column="1" Name="ResetButton" Theme="{StaticResource QuietButton}" Content="{Binding Tuning.ResetText}" Command="{Binding Tuning.ResetCommand}"
-                    IsVisible="{Binding IsTestTab}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <Button Grid.Column="1" Name="ResetButton" Theme="{StaticResource QuietButton}" Content="{Binding Tuning.ResetShortText}" Command="{Binding Tuning.ResetCommand}"
+                    ToolTip.Tip="{Binding Tuning.ResetTip}" AutomationProperties.HelpText="{Binding Tuning.ResetTip}"
+                    IsVisible="{Binding IsTestTab}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Classes.besideTile="{Binding Look.IsAvailable}" />
           </Grid>
         </StackPanel>
 
         <!-- The controller's colour tile (LookCard): it opens the look picker -->
-        <v:LookCard Grid.Column="1" Name="LookCardControl" DataContext="{Binding Look}" />
+        <v:LookCard Grid.Column="1" Name="LookCardControl" DataContext="{Binding Look}" IsVisible="{Binding IsAvailable}" Margin="12,0,0,0" />
       </Grid>
 
       <Panel IsVisible="{Binding IsTestTab}">
@@ -58,26 +83,62 @@
       <Panel IsVisible="{Binding IsOutputsTab}">
         <StackPanel Spacing="{StaticResource GapLarge}">
           <v:OutputTestsView DataContext="{Binding Test}" />
-          <!-- Cable: what the controller's cable does while it is in (talk to the controller over it, experimental; or
-               charge only). -->
-          <Border Classes="panel" Name="CablePanel">
-            <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="{Binding CableGroupLabel}" Margin="0,0,0,6" />
-              <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Name="CableModeRow" Background="Transparent" ToolTip.Tip="{Binding CableModeHint}">
-                <StackPanel Classes="text">
-                  <TextBlock Classes="label" Text="{Binding CableModeLabel}" />
-                  <TextBlock Classes="body" Text="{Binding CableModeShort, Converter={x:Static v:KeepLastWords.Instance}}" />
+          <!-- Cable and Power side by side, compact rows (their explanations are in the tooltips), so the tab fits without
+               scrolling. Cable: what the controller's cable does while it is in (talk to the controller over it,
+               experimental; or charge only). Power: when an unused controller counts as idle (and whether it is then turned
+               off), and the automatic switch to Low Power below 20% battery. -->
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource GapLarge}">
+            <Border Classes="panel fill" Name="CablePanel">
+              <!-- Title, label, picker and hint share one left edge; the picker spans the card's content width. -->
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="{Binding CableGroupLabel}" />
+                <!-- Label above the picker: side by side, a longer label (or a translation) left the picker too narrow for
+                     "Charge Only" in a half-width card. The Power card beside it is taller, so the row does not grow. -->
+                <StackPanel Name="CableModeRow" Spacing="6" Background="Transparent" ToolTip.Tip="{Binding CableModeHint}">
+                  <TextBlock Classes="label" Text="{Binding CableModeLabel}" TextWrapping="Wrap" />
+                  <ComboBox Name="CableModePicker" ItemsSource="{Binding CableModes}" SelectedItem="{Binding SelectedCableMode}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0"
+                            AutomationProperties.Name="{Binding CableModeLabel}" AutomationProperties.HelpText="{Binding CableModeHint}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CableModeOption"><TextBlock Text="{Binding Name}" TextWrapping="NoWrap" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
                 </StackPanel>
-                <ComboBox Grid.Column="1" Classes="control wide" Name="CableModePicker" ItemsSource="{Binding CableModes}" SelectedItem="{Binding SelectedCableMode}"
-                          HorizontalAlignment="Right"
-                          AutomationProperties.Name="{Binding CableModeLabel}" AutomationProperties.HelpText="{Binding CableModeHint}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:CableModeOption"><TextBlock Text="{Binding Name}" TextWrapping="NoWrap" /></DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </Grid>
-            </StackPanel>
-          </Border>
+                <!-- What the chosen mode does (changes with the mode), muted, at most two lines -->
+                <TextBlock Classes="body" Name="CableModeShortText" Text="{Binding CableModeShort}" TextWrapping="Wrap" MaxLines="2"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CableModeHint}" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Classes="panel" Name="PowerPanel">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="h2" Text="{Binding PowerGroupLabel}" />
+                <StackPanel Name="IdlePowerGroup">
+                  <Grid Classes="settingRow compact" ColumnDefinitions="Auto,*" Name="IdleTimeRow" Background="Transparent" ToolTip.Tip="{Binding IdlePowerOffHint}">
+                    <TextBlock Classes="label" Text="{Binding IdlePowerOffLabel}" />
+                    <Grid Grid.Column="1" Classes="sliderValue" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Gap}" MaxWidth="{StaticResource ControlWidth}">
+                      <Slider Name="IdleTimeSlider" Maximum="60" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Settings.IdlePowerOffMinutes}"
+                              VerticalAlignment="Center" AutomationProperties.Name="{Binding IdlePowerOffLabel}" AutomationProperties.HelpText="{Binding IdlePowerOffHint}" />
+                      <TextBlock Grid.Column="1" Classes="value" Text="{Binding Settings.IdlePowerOffText}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Grid>
+                  <Border BorderThickness="2,0,0,0" BorderBrush="{StaticResource BorderBrush}" Padding="12,0,0,0" Margin="0,0,0,4">
+                    <Grid Classes="settingRow compact" Name="PowerOffWhenIdleRow" ColumnDefinitions="*,Auto" IsEnabled="{Binding Settings.IdleTimerActive}"
+                          Background="Transparent" ToolTip.Tip="{Binding PowerOffWhenIdleHint}">
+                      <TextBlock Classes="label" Text="{Binding PowerOffWhenIdleLabel}" />
+                      <ToggleSwitch Grid.Column="1" Name="PowerOffWhenIdleSwitch" IsChecked="{Binding Settings.PowerOffWhenIdle}" OnContent="{x:Null}" OffContent="{x:Null}"
+                                    AutomationProperties.Name="{Binding PowerOffWhenIdleLabel}" AutomationProperties.HelpText="{Binding PowerOffWhenIdleHint}" />
+                    </Grid>
+                  </Border>
+                </StackPanel>
+                <Border Classes="divider" />
+                <Grid Classes="settingRow compact" ColumnDefinitions="*,Auto" Name="AutoLowPowerRow" Background="Transparent" ToolTip.Tip="{Binding AutoLowPowerHint}">
+                  <TextBlock Classes="label" Text="{Binding AutoLowPowerLabel}" />
+                  <ToggleSwitch Grid.Column="1" Name="AutoLowPowerSwitch" IsChecked="{Binding Settings.AutoLowPower}" OnContent="{x:Null}" OffContent="{x:Null}"
+                                AutomationProperties.Name="{Binding AutoLowPowerLabel}" AutomationProperties.HelpText="{Binding AutoLowPowerHint}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </Grid>
         </StackPanel>
       </Panel>
 

@@ -117,8 +117,70 @@ public sealed class BluetoothSession : IDisposable
 	// Report 0x31 keeps the actuators free for the haptics stream (no rumble bits, power controls at 0).
 	public bool HapticsMode { get; set; } = true;
 
-	// How much the controller buffers before playing: 0x20 is about 50 ms, 0x08 about 25 ms.
-	public byte HapticsBufferDepth { get; set; } = BluetoothReports.DefaultBufferDepth;
+	// Classic rumble (RumbleFeel.Classic): the motors the controller's own rumble emulation plays, (0, 0) when none. Kept
+	// across a switch between Bluetooth and the cable (the next output report carries it on the new link). Under outputGate.
+	private (byte Left, byte Right) classicMotors;
+
+	// What the output report carries as classic rumble now (tests, log).
+	public (byte Left, byte Right) ClassicMotors
+	{
+		get
+		{
+			lock (outputGate)
+			{
+				return classicMotors;
+			}
+		}
+	}
+
+	// Sets the motors the controller's own rumble emulation plays and sends the output report at once (0x31 over
+	// Bluetooth, 0x02 on the cable; nothing while the value is unchanged), as the controller gets them with the app
+	// closed. While a motor runs every output report carries the rumble bits instead of the haptics mode. Over Bluetooth the
+	// controller then plays no haptics stream (report 0x32 is silent with the rumble bits on: found on hardware, 2026-11-09,
+	// OutputBlock.SetHapticsMode); on the cable the haptics audio channels are expected to pause the same way (not yet
+	// checked on hardware). Back to (0, 0): one report with the motors at 0 stops them (the motor values are latched
+	// state), then the next ones are in haptics mode again.
+	public void SetClassicRumble(byte left, byte right)
+	{
+		lock (outputGate)
+		{
+			if (classicMotors == (left, right))
+			{
+				return;
+			}
+			bool stopping = (left, right) == (0, 0);
+			classicMotors = (left, right);
+			if (stopping)
+			{
+				Send(sent => OutputBlock.SetRumble(sent, 0, 0));
+			}
+			UpdateOutput(_ => { });
+		}
+	}
+
+	// Writes the output report again with the classic motors (false, nothing written, while none run): the game's resend of a
+	// held rumble reaches the controller as it does with the app closed.
+	public bool RefreshClassicRumble()
+	{
+		lock (outputGate)
+		{
+			if (classicMotors == (0, 0))
+			{
+				return false;
+			}
+			UpdateOutput(_ => { });
+			return true;
+		}
+	}
+
+	// How much the controller buffers before playing: 0x20 is about 50 ms, 0x08 about 25 ms. Haptics-only reports (0x32)
+	// use it as is, speaker reports (0x36) at least BluetoothReports.SpeakerBufferDepth (the rule: DefaultBufferDepth).
+	public byte HapticsBufferDepth { get; set; } = HapticsDepthOverride ?? BluetoothReports.DefaultBufferDepth;
+
+	// Diagnostic: KOPRU_HAPTICS_DEPTH (1..255) replaces the default buffer depth, for feel tests over Bluetooth.
+	public static readonly byte? HapticsDepthOverride =
+		byte.TryParse(Environment.GetEnvironmentVariable("KOPRU_HAPTICS_DEPTH"), System.Globalization.NumberStyles.Integer,
+			System.Globalization.CultureInfo.InvariantCulture, out byte d) && d > 0 ? d : null;
 
 	public InputState LastInput { get; private set; }
 
@@ -140,8 +202,10 @@ public sealed class BluetoothSession : IDisposable
 			speaker = value;
 			if ((was != null) != (value != null))
 			{
-				Diagnostics.AppLog.Write(value != null ? "bt: speaker stream attached"
-					: $"bt: speaker stream detached ({SpeakerReports} speaker reports, {was!.Underruns} underruns, {was.DroppedSamples} samples dropped)");
+				Diagnostics.AppLog.Write(value != null
+						? string.Create(System.Globalization.CultureInfo.InvariantCulture,
+							$"bt: speaker stream attached (speaker gain {SpeakerAudioSender.SpeakerGainDb:+0.#;-0.#;0} dB, preamp {AudioOutput.Preamp})")
+					: $"bt: speaker stream detached ({SpeakerReports} speaker reports, {was!.Underruns} underruns, {was.DroppedSamples} samples dropped, {SpeakerAudioSender.LimitingText(was.LimitedMilliseconds, was.MaxReductionDb)})");
 			}
 			ApplySpeakerRoute();
 		}
@@ -214,7 +278,7 @@ public sealed class BluetoothSession : IDisposable
 		{
 			return false;
 		}
-		AudioOutput.SetRoute(block, s.Headset, s.OutputVolume);
+		AudioOutput.SetRoute(block, s.Headset, s.OutputVolume, AudioOutput.Preamp);
 		return true;
 	}
 
@@ -353,6 +417,15 @@ public sealed class BluetoothSession : IDisposable
 
 	private long hapticsReports;
 
+	// Haptics reports that went out more than one report interval late, and the times the stream gave up catching up
+	// (ResyncAfterIntervals late), since the session started: a radio too busy to take the reports in time shows here
+	// (the adapter overload check, AdapterLoadMonitor).
+	public long HapticsLateReports => Interlocked.Read(ref hapticsLateReports);
+
+	public long HapticsResyncs => Interlocked.Read(ref hapticsResyncs);
+
+	private long hapticsLateReports, hapticsResyncs;
+
 	// True while the haptics stream runs (it stops itself after a silent stretch; the thread then waits, idle).
 	public bool IsHapticsStreaming
 	{
@@ -489,37 +562,58 @@ public sealed class BluetoothSession : IDisposable
 			change(block);
 			byte[] sent = (byte[])block.Clone();
 			Volatile.Write(ref sentLight, sentLight.After(sent));
-			if (Volatile.Read(ref wired) is { } usb)
+			bool usb = Volatile.Read(ref wired) != null;
+			if (classicMotors != (0, 0))
 			{
-				if (HapticsMode)
+				OutputBlock.SetRumble(sent, classicMotors.Left, classicMotors.Right);
+			}
+			else if (HapticsMode)
+			{
+				if (usb)
 				{
 					OutputBlock.SetUsbHapticsMode(sent);
 				}
-				byte[] report = new byte[Math.Max(usb.Device.OutputLength, UsbReports.OutputSize)];
-				UsbReports.BuildOutput(sent, report);
-				try
+				else
 				{
-					usb.Write(report);
+					OutputBlock.SetHapticsMode(sent);
 				}
-				catch (Exception)
-				{
-					// The cable is going; the wired reader notices.
-				}
-				return;
 			}
-			if (usbOnly)
-			{
-				// The USB link is gone and there is no Bluetooth: nothing to send to.
-				return;
-			}
-			if (HapticsMode)
-			{
-				OutputBlock.SetHapticsMode(sent);
-			}
-			byte[] btReport = new byte[Math.Max(link.Device.OutputLength, BluetoothReports.OutputSize)];
-			BluetoothReports.BuildOutput(sent, NextSequence(), btReport);
-			link.Write(btReport);
+			Send(_ => { }, sent);
 		}
+	}
+
+	// Writes the block (a copy of the output state with `change` applied, or `sent` as is) as the output report: 0x02 on
+	// the cable (wired mode), else 0x31 over Bluetooth (nothing when the cable is gone and there is no Bluetooth). Under
+	// outputGate.
+	private void Send(Action<byte[]> change, byte[]? sent = null)
+	{
+		if (sent == null)
+		{
+			sent = (byte[])block.Clone();
+			change(sent);
+		}
+		if (Volatile.Read(ref wired) is { } usb)
+		{
+			byte[] report = new byte[Math.Max(usb.Device.OutputLength, UsbReports.OutputSize)];
+			UsbReports.BuildOutput(sent, report);
+			try
+			{
+				usb.Write(report);
+			}
+			catch (Exception)
+			{
+				// The cable is going; the wired reader notices.
+			}
+			return;
+		}
+		if (usbOnly)
+		{
+			// The USB link is gone and there is no Bluetooth: nothing to send to.
+			return;
+		}
+		byte[] btReport = new byte[Math.Max(link.Device.OutputLength, BluetoothReports.OutputSize)];
+		BluetoothReports.BuildOutput(sent, NextSequence(), btReport);
+		link.Write(btReport);
 	}
 
 	// A source that streams continuously (the game's audio to the virtual pad) is still sending, sound or silence: the
@@ -527,8 +621,33 @@ public sealed class BluetoothSession : IDisposable
 	// With PauseHapticsInSilence on, only its sound counts (WakeHaptics).
 	public void FeedHaptics()
 	{
-		Volatile.Write(ref lastFed, Time.GetTimestamp());
+		long now = Time.GetTimestamp();
+		long before = Interlocked.Exchange(ref lastFed, now);
+		lock (feedGaps)
+		{
+			if (before != long.MinValue / 2)
+			{
+				feedGaps.Add(Time.GetElapsedTime(before, now).TotalMilliseconds);
+			}
+		}
 		WakeHaptics();
+	}
+
+	// Pauses in the game's audio feed longer than its usual ~10 ms packets (from FeedHaptics), per haptics stream: how
+	// bursty the virtual USB audio arrives (diagnostics for the stream's log line). Locked on itself.
+	public const double FeedGapFloorMs = 15;
+
+	private readonly Kopru.Core.Haptics.GapHistogram feedGaps = new(FeedGapFloorMs, 20, 50, 100, 200);
+
+	// The feed gaps since the last call ("0" when none), and starts counting anew.
+	public string ReadFeedGaps()
+	{
+		lock (feedGaps)
+		{
+			string text = feedGaps.Describe();
+			feedGaps.Clear();
+			return text;
+		}
 	}
 
 	// The clock FeedWindow is measured on (tests simulate time with it).
@@ -820,6 +939,15 @@ public sealed class BluetoothSession : IDisposable
 
 	public void Dispose()
 	{
+		try
+		{
+			// A Classic test rumble still running: the controller keeps the last motor values after the link closes.
+			SetClassicRumble(0, 0);
+		}
+		catch (Exception)
+		{
+			// The controller may already be gone.
+		}
 		stopping = true;
 		// A wired link is dropped quietly first (no resend): its reader leaves once the read is cancelled.
 		if (Interlocked.Exchange(ref wired, null) is { } usb)
@@ -1109,6 +1237,15 @@ public sealed class BluetoothSession : IDisposable
 		bool firstToUsb = false;
 		long stream = ++totals.Streams;
 		Interlocked.Increment(ref hapticsStreams);
+		HapticsTrace? trace = HapticsTrace.Create();
+		// Reports whose 32 frames were not all buffered while the game's audio was arriving (they carry silence where
+		// the sound should go on: a steady rumble plays choppy), and the mixer's fill before each take.
+		long starved = 0;
+		long droppedBefore = Haptics.Glitches.Dropped;
+		(long holdsBefore, _, long trimmedBefore) = Haptics.HoldState;
+		Haptics.ReadGaps();
+		ReadFeedGaps();
+		int fillMin = int.MaxValue, fillMax = 0;
 		try
 		{
 			while (!stopping)
@@ -1121,7 +1258,10 @@ public sealed class BluetoothSession : IDisposable
 				{
 					// A refill source failing must not stop the stream.
 				}
-				bool sound = Haptics.Take(left, right);
+				// While the game's audio feeds the stream, the mixer holds a cushion against its bursts (HapticsMixer.FadeFrames).
+				bool gameFed = Fed;
+				int buffered = Haptics.Buffered;
+				bool sound = Haptics.Take(left, right, gameFed);
 				Audio.IWiredAudioSink? sink = Volatile.Read(ref wiredAudio);
 				SpeakerAudioSender? s = speaker;
 				// While the wired endpoint plays the speaker, no Opus frame is taken from its Bluetooth sender.
@@ -1268,7 +1408,18 @@ public sealed class BluetoothSession : IDisposable
 				{
 					Interlocked.Increment(ref hapticsReports);
 				}
-				timing.Wrote(writeStarted, Stopwatch.GetTimestamp(), slowTicks);
+				long writeEnded = Stopwatch.GetTimestamp();
+				timing.Wrote(writeStarted, writeEnded, slowTicks);
+				if (gameFed)
+				{
+					fillMin = Math.Min(fillMin, buffered);
+					fillMax = Math.Max(fillMax, buffered);
+					if (buffered < BluetoothReports.HapticsFrames)
+					{
+						starved++;
+					}
+				}
+				trace?.Add(writeStarted, writeEnded, buffered, gameFed);
 				if (reports++ == 0 && stream <= StreamLogLimit)
 				{
 					// After the first report, so the log's file write never delays the first hit after silence.
@@ -1279,10 +1430,15 @@ public sealed class BluetoothSession : IDisposable
 				wait.WaitUntil(next, true);
 				long now = Stopwatch.GetTimestamp();
 				long lateBy = timing.Woke(waitStarted, next, now, lateTicks);
+				if (lateBy > interval)
+				{
+					Interlocked.Increment(ref hapticsLateReports);
+				}
 				if (lateBy > ResyncAfterIntervals * interval)
 				{
 					next = now;
 					resyncs++;
+					Interlocked.Increment(ref hapticsResyncs);
 				}
 			}
 		}
@@ -1311,11 +1467,18 @@ public sealed class BluetoothSession : IDisposable
 		totals.Timing.Add(timing);
 		totals.Resyncs += resyncs;
 		totals.ActiveMs += ms;
+		(string holdGaps, int cushionMax) = Haptics.ReadGaps();
+		(long holds, int cushion, long trimmed) = Haptics.HoldState;
+		string feedGapText = ReadFeedGaps();
 		if (stream <= StreamLogLimit)
 		{
+			// holds: times the ring ran dry while the game fed it (faded, then silence until the cushion was back), with the
+			// silence gaps they played; trimmed: frames skipped to keep the latency down; feed gaps: pauses over FeedGapFloorMs
+			// between the game's audio packets.
 			Diagnostics.AppLog.Write(string.Create(System.Globalization.CultureInfo.InvariantCulture,
-				$"bt: haptics stream: stopped after {ms:F0} ms ({reports} reports, {timing.Describe(Stopwatch.Frequency)}, {resyncs} resyncs, timer {PreciseWait.Name(wait)})"));
+				$"bt: haptics stream: stopped after {ms:F0} ms ({reports} reports, {timing.Describe(Stopwatch.Frequency)}, {resyncs} resyncs, {starved} starved, fill {(fillMin == int.MaxValue ? "-" : $"{fillMin}..{fillMax} frames")}, {Haptics.Glitches.Dropped - droppedBefore} frames dropped, timer {PreciseWait.Name(wait)}, {holds - holdsBefore} holds, hold gaps {holdGaps}, cushion {cushion} frames (max {cushionMax}), {trimmed - trimmedBefore} frames trimmed, feed gaps {feedGapText})"));
 		}
+		trace?.Save(stream, Stopwatch.Frequency);
 		if (stream == StreamLogLimit)
 		{
 			Diagnostics.AppLog.Write($"bt: haptics stream: start/stop lines stop here ({StreamLogLimit} streams), totals follow when the session ends");

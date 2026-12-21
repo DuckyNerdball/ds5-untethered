@@ -5,8 +5,9 @@
 #   powershell -ExecutionPolicy Bypass -File tools\test.ps1 [-Shards 8] [-NoBuild] [-Configuration Debug]
 #
 # Phase 1: Core (without the real-time tests) and the App shards, all at once. Each App shard gets a disjoint set of
-# test classes, balanced by the class durations of the previous run (TestResults\test.ps1\durations.json; without it,
-# by test count). Phase 2: the Core tests that measure real timer pacing (Category=RealTime), alone on an idle machine.
+# test classes, balanced by the durations of earlier runs (TestResults\test.ps1\durations.json; without it, by test
+# count); a class heavier than a quarter of a shard's share is split by test method, so one heavy class can't hold a
+# shard. The durations are refreshed after every run from the tests that passed (a failing run keeps the rest). Phase 2: the Core tests that measure real timer pacing (Category=RealTime), alone on an idle machine.
 # Every run has its own results folder and its own TEMP/TMP (some tests use fixed file names under the temp folder).
 # The script checks that every listed test ran exactly once, prints one line per run and the totals, lists failing
 # tests and exits 1 on any failure.
@@ -27,6 +28,8 @@ $appProject = Join-Path $root 'tests\Kopru.App.Tests\Kopru.App.Tests.csproj'
 $coreProject = Join-Path $root 'tests\Kopru.Core.Tests\Kopru.Core.Tests.csproj'
 $resultsRoot = Join-Path $root 'TestResults\test.ps1'
 $durationsFile = Join-Path $resultsRoot 'durations.json'
+# Seconds per test method (all theory rows together), from earlier runs; the class file above is kept for older scripts.
+$methodDurationsFile = Join-Path $resultsRoot 'durations-methods.json'
 # Outside the repository: a temp folder under Desktop or Documents gets indexed/scanned, and a rename can then fail
 # with "access denied".
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("kopru-test-" + $PID)
@@ -97,39 +100,74 @@ function Get-ClassName([string]$testName) {
 	return $name.Substring(0, $name.LastIndexOf('.'))
 }
 
+# "Namespace.Class.Method" (a theory's rows share it).
+function Get-MethodName([string]$testName) {
+	return $testName -replace '\(.*$', ''
+}
+
+function Read-Durations([string]$file) {
+	$map = @{}
+	if (Test-Path $file) {
+		try {
+			(Get-Content $file -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $map[$_.Name] = [double]$_.Value }
+		} catch {
+			$map = @{}
+		}
+	}
+	return $map
+}
+
 $appTests = Get-TestList $appProject
 $coreTests = Get-TestList $coreProject
 
+# Tests per class and per method.
 $classes = @{}
+$methods = @{}
+$classMethods = @{}
 foreach ($test in $appTests) {
 	$class = Get-ClassName $test
-	if (-not $classes.ContainsKey($class)) { $classes[$class] = 0 }
+	$method = Get-MethodName $test
+	if (-not $classes.ContainsKey($class)) { $classes[$class] = 0; $classMethods[$class] = New-Object System.Collections.Generic.List[string] }
 	$classes[$class]++
+	if (-not $methods.ContainsKey($method)) { $methods[$method] = 0; $classMethods[$class].Add($method) }
+	$methods[$method]++
 }
 
-# Weight per class: seconds from the previous run, else the test count (about a second per test).
-$durations = @{}
-if (Test-Path $durationsFile) {
-	try {
-		(Get-Content $durationsFile -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $durations[$_.Name] = [double]$_.Value }
-	} catch {
-		$durations = @{}
+# Weight per method: seconds from earlier runs, else from the class's seconds (shared by its tests), else the test count
+# (about a second per test). A class weighs its methods together.
+$durations = Read-Durations $durationsFile
+$methodDurations = Read-Durations $methodDurationsFile
+$methodWeights = @{}
+foreach ($class in $classes.Keys) {
+	foreach ($method in $classMethods[$class]) {
+		$methodWeights[$method] = if ($methodDurations.ContainsKey($method)) { $methodDurations[$method] }
+			elseif ($durations.ContainsKey($class)) { $durations[$class] * $methods[$method] / $classes[$class] }
+			else { [double]$methods[$method] }
 	}
 }
-$weights = @{}
-foreach ($class in $classes.Keys) {
-	$weights[$class] = if ($durations.ContainsKey($class)) { $durations[$class] } else { [double]$classes[$class] }
-}
 
-# Longest class first onto the lightest shard.
+# Work items: a class (filter "FullyQualifiedName~Class.") or, for a class heavier than a quarter of one shard's share,
+# each of its methods (filter "FullyQualifiedName=Class.Method", every theory row of it). Longest item first onto the
+# lightest shard.
 $Shards = [Math]::Min($Shards, $classes.Count)
-$shardClasses = @(for ($i = 0; $i -lt $Shards; $i++) { , (New-Object System.Collections.Generic.List[string]) })
+$totalWeight = ($methodWeights.Values | Measure-Object -Sum).Sum
+$splitAbove = $totalWeight / $Shards / 4
+$items = New-Object System.Collections.Generic.List[object]
+foreach ($class in $classes.Keys) {
+	$classWeight = ($classMethods[$class] | ForEach-Object { $methodWeights[$_] } | Measure-Object -Sum).Sum
+	if ($classWeight -gt $splitAbove -and $classMethods[$class].Count -gt 1) {
+		foreach ($method in $classMethods[$class]) { $items.Add([pscustomobject]@{ Filter = "FullyQualifiedName=$method"; Weight = $methodWeights[$method]; Name = $method }) }
+	} else {
+		$items.Add([pscustomobject]@{ Filter = "FullyQualifiedName~$class."; Weight = $classWeight; Name = $class })
+	}
+}
+$shardFilters = @(for ($i = 0; $i -lt $Shards; $i++) { , (New-Object System.Collections.Generic.List[string]) })
 $shardLoad = New-Object double[] $Shards
-foreach ($class in ($weights.Keys | Sort-Object -Property @{ Expression = { $weights[$_] }; Descending = $true }, @{ Expression = { $_ } })) {
+foreach ($item in ($items | Sort-Object -Property @{ Expression = { $_.Weight }; Descending = $true }, @{ Expression = { $_.Name } })) {
 	$lightest = 0
 	for ($i = 1; $i -lt $Shards; $i++) { if ($shardLoad[$i] -lt $shardLoad[$lightest]) { $lightest = $i } }
-	$shardClasses[$lightest].Add($class)
-	$shardLoad[$lightest] += $weights[$class]
+	$shardFilters[$lightest].Add($item.Filter)
+	$shardLoad[$lightest] += $item.Weight
 }
 
 if (Test-Path $resultsRoot) {
@@ -166,7 +204,7 @@ try {
 	# Phase 1: Core without the real-time tests, and the App shards.
 	$runs.Add((Start-TestRun 'core' 'Core' $coreProject "Category!=RealTime"))
 	for ($i = 0; $i -lt $Shards; $i++) {
-		$filter = ($shardClasses[$i] | ForEach-Object { "FullyQualifiedName~$_." }) -join '|'
+		$filter = $shardFilters[$i] -join '|'
 		$runs.Add((Start-TestRun ("app-{0}" -f ($i + 1)) ("App {0}/{1}" -f ($i + 1), $Shards) $appProject $filter))
 	}
 	foreach ($run in $runs) { $run.Process.WaitForExit() }
@@ -192,6 +230,8 @@ $failedNames = New-Object System.Collections.Generic.List[string]
 $ran = @{ App = (New-Object System.Collections.Generic.List[string]); Core = (New-Object System.Collections.Generic.List[string]) }
 $totals = @{ App = @{ Failed = 0; Passed = 0; Total = 0 }; Core = @{ Failed = 0; Passed = 0; Total = 0 } }
 $appClassSeconds = @{}
+$appMethodSeconds = @{}
+$appFailedMethods = @{}
 foreach ($run in $runs) {
 	$trx = Join-Path $run.Dir 'results.trx'
 	$kind = if ($run.IsApp) { 'App' } else { 'Core' }
@@ -220,10 +260,15 @@ foreach ($run in $runs) {
 			$failures.Add("$($run.Label)  $($result.testName)$(if ($message) { "  ($message)" })")
 		}
 		$ran[$kind].Add($result.testName)
-		if ($run.IsApp) {
+		if ($run.IsApp -and $result.duration) {
 			$class = Get-ClassName $result.testName
+			$method = Get-MethodName $result.testName
+			$seconds = [TimeSpan]::Parse($result.duration).TotalSeconds
 			if (-not $appClassSeconds.ContainsKey($class)) { $appClassSeconds[$class] = 0.0 }
-			$appClassSeconds[$class] += [TimeSpan]::Parse($result.duration).TotalSeconds
+			$appClassSeconds[$class] += $seconds
+			if (-not $appMethodSeconds.ContainsKey($method)) { $appMethodSeconds[$method] = 0.0 }
+			$appMethodSeconds[$method] += $seconds
+			if ($result.outcome -ne 'Passed') { $appFailedMethods[$method] = $true }
 		}
 	}
 	$totals[$kind].Failed += $failedCount
@@ -258,10 +303,26 @@ if ($failures.Count -gt 0) {
 	$failures | ForEach-Object { Write-Host "  $_" }
 }
 
-if (-not $failed -and $appClassSeconds.Count -gt 0) {
-	$ordered = [ordered]@{}
-	foreach ($class in ($appClassSeconds.Keys | Sort-Object)) { $ordered[$class] = [Math]::Round($appClassSeconds[$class], 2) }
-	[pscustomobject]$ordered | ConvertTo-Json | Set-Content $durationsFile -Encoding UTF8
+# The durations for the next run's balance, after every run: the methods whose tests all passed (a failing test can stop
+# early or hang), merged over the earlier ones; methods no longer listed are dropped. The class file is their sums.
+if ($appMethodSeconds.Count -gt 0) {
+	$merged = Read-Durations $methodDurationsFile
+	foreach ($method in $appMethodSeconds.Keys) {
+		if (-not $appFailedMethods.ContainsKey($method)) { $merged[$method] = $appMethodSeconds[$method] }
+	}
+	$orderedMethods = [ordered]@{}
+	$classSums = @{}
+	foreach ($method in ($merged.Keys | Where-Object { $methods.ContainsKey($_) } | Sort-Object)) {
+		$orderedMethods[$method] = [Math]::Round($merged[$method], 2)
+		$class = $method.Substring(0, $method.LastIndexOf('.'))
+		if (-not $classSums.ContainsKey($class)) { $classSums[$class] = 0.0 }
+		$classSums[$class] += $merged[$method]
+	}
+	New-Item -ItemType Directory -Force $resultsRoot | Out-Null
+	[pscustomobject]$orderedMethods | ConvertTo-Json | Set-Content $methodDurationsFile -Encoding UTF8
+	$orderedClasses = [ordered]@{}
+	foreach ($class in ($classSums.Keys | Sort-Object)) { $orderedClasses[$class] = [Math]::Round($classSums[$class], 2) }
+	[pscustomobject]$orderedClasses | ConvertTo-Json | Set-Content $durationsFile -Encoding UTF8
 }
 
 Write-Host ("Süre: {0} ({1} App parçası), sonuçlar: {2}" -f (Format-Duration $wall.Elapsed), $Shards, $resultsRoot)

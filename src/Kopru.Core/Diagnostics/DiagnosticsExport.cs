@@ -9,9 +9,18 @@ using Kopru.Core.Setup;
 
 namespace Kopru.Core.Diagnostics;
 
-// What is known about the controller (FirmwareFeature: a feature report already read, e.g. 0x20, or null).
+// What is known about the controller (FirmwareFeature: a feature report already read, e.g. 0x20, or null). With several
+// controllers, Slot is its player slot, Selected marks the one the pages show and State/Battery say how it is doing.
 public sealed record ControllerInfo(int VendorId, int ProductId, bool IsEdge, Transport Transport, string? Path, byte[]? FirmwareFeature = null)
 {
+	public int? Slot { get; init; }
+
+	public bool Selected { get; init; }
+
+	public string? State { get; init; }
+
+	public string? Battery { get; init; }
+
 	public static ControllerInfo From(HidDevice device, byte[]? firmwareFeature = null) =>
 		new(device.VendorId, device.ProductId, device.IsEdge, device.Transport, device.Path, firmwareFeature);
 }
@@ -31,6 +40,9 @@ public sealed record DiagnosticsSources
 	public string? AdapterResultPath { get; init; }
 
 	public ControllerInfo? Controller { get; init; }
+
+	// Every connected controller (several at once); when set, controller.txt lists them all instead of Controller.
+	public IReadOnlyList<ControllerInfo>? Controllers { get; init; }
 
 	public int LogLines { get; init; } = 500;
 
@@ -102,7 +114,11 @@ public static partial class DiagnosticsExport
 		{
 			entries["log.txt"] = string.Join(Environment.NewLine, AppLog.Tail(s.LogLines, s.LogDirectory));
 		}
-		if (s.Controller is { } c)
+		if (s.Controllers is { Count: > 0 } all)
+		{
+			entries["controller.txt"] = string.Join(Environment.NewLine, all.Select(ControllerText));
+		}
+		else if (s.Controller is { } c)
 		{
 			entries["controller.txt"] = ControllerText(c);
 		}
@@ -165,11 +181,23 @@ public static partial class DiagnosticsExport
 	{
 		StringBuilder b = new();
 		CultureInfo inv = CultureInfo.InvariantCulture;
+		if (c.Slot is { } slot)
+		{
+			b.AppendLine(inv, $"Controller {slot}{(c.Selected ? " (selected)" : "")}");
+		}
 		b.AppendLine(inv, $"VID {c.VendorId:X4} PID {c.ProductId:X4}");
 		b.AppendLine(inv, $"Edge: {c.IsEdge}");
 		b.AppendLine(inv, $"Transport: {c.Transport}");
 		b.AppendLine(inv, $"Path: {c.Path ?? "?"}");
 		b.AppendLine(inv, $"Firmware feature: {(c.FirmwareFeature == null ? "not read" : Convert.ToHexString(c.FirmwareFeature))}");
+		if (c.State != null)
+		{
+			b.AppendLine(inv, $"Bridge: {c.State}");
+		}
+		if (c.Battery != null)
+		{
+			b.AppendLine(inv, $"Battery: {c.Battery}");
+		}
 		return b.ToString();
 	}
 

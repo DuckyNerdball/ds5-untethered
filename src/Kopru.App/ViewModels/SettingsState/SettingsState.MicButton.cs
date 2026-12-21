@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using CommunityToolkit.Mvvm.ComponentModel;
+using Kopru.App.Services;
 using Kopru.Core.Audio;
 using Kopru.Core.Localization;
 
@@ -9,6 +10,10 @@ namespace Kopru.App.ViewModels;
 // recording device chosen in the "Mikrofon" picker (Core MicButtonRules). The controller's button and the Quick Settings
 // Microphone tile do the same thing (PressMicButton); the Settings "pass microphone to games" switch stays the controller
 // microphone feature switch (MicEnabled). MicMuted (the "Mute" mode's state) lasts for this run only.
+// Several controllers: each controller's button mutes (or, in "Turn Off" mode, turns off) that controller's own
+// microphone only (IControllerService.SetControllerMic, which its mute LED follows); the global switch stays global, so a
+// press while it is off turns it on for all, and turning it off ends every controller's own state. A controller left
+// alone again gets the global microphone back with its next press. A selected PC microphone is one for all (unchanged).
 public sealed partial class SettingsState
 {
 	[ObservableProperty]
@@ -16,6 +21,15 @@ public sealed partial class SettingsState
 
 	[ObservableProperty]
 	private bool _micMuted;
+
+	// The mic button's light: lit while the microphone is live (default), or dark while live and lit while muted or off
+	// (MicSettings.LedWhenLive; global, saved).
+	[ObservableProperty]
+	private bool _micLedWhenLive = true;
+
+	// The mic button's light kept off (MicSettings.LedOff; global, saved).
+	[ObservableProperty]
+	private bool _micLedOff;
 
 	private AudioDeviceSnapshot _audio = AudioDeviceSnapshot.Empty;
 	private bool? _pcMicMuted;
@@ -52,9 +66,21 @@ public sealed partial class SettingsState
 
 	partial void OnMicMutedChanged(bool value) => NotifyMicState();
 
-	// The controller's mic button (fromButton: a toast says what happened) or the Quick Settings tile.
-	public void PressMicButton(bool fromButton = true)
+	// Controllers with their own mic button state (by id; see above).
+	private readonly Dictionary<string, ControllerMic> _controllerMics = new(StringComparer.OrdinalIgnoreCase);
+
+	// A controller's own mic button state, or null (it follows the global microphone).
+	public ControllerMic? ControllerMicOf(string controllerId) =>
+		_controllerMics.TryGetValue(controllerId, out ControllerMic mic) ? mic : null;
+
+	// The controller's mic button (fromButton: a toast says what happened; slot: the controller that pressed it) or the
+	// Quick Settings tile.
+	public void PressMicButton(bool fromButton = true, int slot = 1)
 	{
+		if (fromButton && PressOwnMic(slot))
+		{
+			return;
+		}
 		bool controller = ControllerMicSelected;
 		MicPress press = MicButtonRules.Press(controller, MicButtonMode, MicEnabled, MicMuted, PcMicMuted, LowPowerOn);
 		Kopru.Core.Diagnostics.AppLog.Write($"mic button: {press} ({(fromButton ? "button" : "tile")}, {(MicButtonMode == MicButtonMode.Mute ? "mute" : "turn off")} mode, {(controller ? "controller" : "PC")} microphone selected{(LowPowerOn ? ", Low Power" : string.Empty)})");
@@ -93,6 +119,73 @@ public sealed partial class SettingsState
 		if (fromButton)
 		{
 			ShortcutFeedback?.Invoke(Text.MicToastTitle(press, MicButtonMode), Text.MicToastBody(press));
+		}
+	}
+
+	// A press handled for that controller alone (several controllers, the controller microphone on), or a controller's own
+	// state from when there were several cleared. False: the global rules apply.
+	private bool PressOwnMic(int slot)
+	{
+		if (!ControllerMicSelected || ControllerIdAt(slot) is not { } id)
+		{
+			return false;
+		}
+		ControllerMic? own = ControllerMicOf(id);
+		bool several = _service.Controllers.Count > 1;
+		if (!MicEnabled || LowPowerOn || !several)
+		{
+			if (own == null)
+			{
+				return false;
+			}
+			SetOwnMic(id, null);
+			if (!MicEnabled || LowPowerOn)
+			{
+				return false;
+			}
+			// Alone again: the press gives it the global microphone back.
+			MicPress back = MicMuted ? MicPress.ControllerMuted : MicPress.ControllerOn;
+			Kopru.Core.Diagnostics.AppLog.Write($"mic button: slot {slot} back to the global microphone ({back})");
+			ShortcutFeedback?.Invoke(Text.MicToastTitle(back, MicButtonMode), Text.MicToastBody(back));
+			return true;
+		}
+		if (MicMuted)
+		{
+			// Muted for every controller: its own state alone cannot turn it on, so the press unmutes the global microphone.
+			SetOwnMic(id, null);
+			return false;
+		}
+		MicPress press = MicButtonRules.Press(true, MicButtonMode, own != ControllerMic.Off, own == ControllerMic.Muted, null, false);
+		Kopru.Core.Diagnostics.AppLog.Write($"mic button: {press} (slot {slot} only, {(MicButtonMode == MicButtonMode.Mute ? "mute" : "turn off")} mode)");
+		SetOwnMic(id, press switch
+		{
+			MicPress.ControllerOff => ControllerMic.Off,
+			MicPress.ControllerMuted => ControllerMic.Muted,
+			_ => null
+		});
+		ShortcutFeedback?.Invoke(Text.MicToastTitle(press, MicButtonMode), Text.MicToastBody(press));
+		return true;
+	}
+
+	private void SetOwnMic(string id, ControllerMic? mic)
+	{
+		if (mic is { } m)
+		{
+			_controllerMics[id] = m;
+		}
+		else if (!_controllerMics.Remove(id))
+		{
+			return;
+		}
+		_service.SetControllerMic(id, mic);
+	}
+
+	// The global switch turned off: every controller follows it again.
+	private void ClearOwnMics()
+	{
+		foreach (string id in _controllerMics.Keys.ToList())
+		{
+			SetOwnMic(id, null);
 		}
 	}
 

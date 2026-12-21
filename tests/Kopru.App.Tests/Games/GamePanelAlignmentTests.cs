@@ -206,6 +206,12 @@ public sealed class GamePanelAlignmentTests
 			foreach (Control c in row.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.TemplatedParent == null
 				&& c is Button or ComboBox or Slider or ToggleSwitch or ListBox or TextBox))
 			{
+				// Rumble Feel too long for the control column: under its label at full width; Sound Range: wider, to the
+				// left (by design).
+				if (c.Name == "PanelFeelPicker" && Grid.GetRow(c) == 1 || c.Name == "PanelBandPicker" && c.Bounds.Width > slot.Width + 0.5)
+				{
+					continue;
+				}
 				Rect r = FitCheck.Bounds(c, window);
 				if (r.Left < slot.Left - 0.5 || r.Right > slot.Right + 0.5)
 				{

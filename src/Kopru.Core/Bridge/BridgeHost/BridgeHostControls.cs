@@ -89,12 +89,28 @@ public sealed partial class BridgeHost
 			}
 		}, cancel);
 
-	// Plays rumble (both motors at `strength` 0..1) as haptics with the given feel and level, like a game's rumble.
+	// Plays rumble (both motors at `strength` 0..1) with the given feel and level, like a game's rumble: as haptics, or with
+	// Classic through the controller's own rumble emulation.
 	public Task<bool> TestRumbleAsync(RumbleFeel feel, double level, TimeSpan duration, double strength = 0.8, CancellationToken cancel = default) =>
 		WithSessionAsync(async (session, _) =>
 		{
-			RumbleSynth synth = new();
 			byte motor = (byte)Math.Round(Math.Clamp(strength, 0, 1) * 255);
+			if (feel == RumbleFeel.Classic)
+			{
+				(byte left, byte right) = ControllerBridge.ClassicMotorBytes((motor, motor), level, 1);
+				session.SetClassicRumble(left, right);
+				try
+				{
+					await Task.Delay(duration, cancel).ConfigureAwait(false);
+				}
+				catch (OperationCanceledException)
+				{
+					// Stopped below.
+				}
+				session.SetClassicRumble(0, 0);
+				return;
+			}
+			RumbleSynth synth = new();
 			var clock = System.Diagnostics.Stopwatch.StartNew();
 			while (clock.Elapsed < duration && !cancel.IsCancellationRequested)
 			{

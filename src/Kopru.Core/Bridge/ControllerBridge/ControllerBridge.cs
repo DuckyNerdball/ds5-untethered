@@ -63,6 +63,9 @@ public sealed partial class ControllerBridge : IDisposable
 	// Controller shortcuts (PS held as a modifier), applied before the tuning; null = none.
 	public volatile Input.ShortcutProcessor? Shortcuts;
 
+	// The user's button combos (keyboard shortcuts), applied after the PS shortcuts and before desktop mode; null = none.
+	public volatile Input.ComboProcessor? Combos;
+
 	// Desktop mode (replaces the game's input with a neutral one while on) and gyro to mouse; null = none.
 	public volatile Input.DesktopMode? Desktop;
 
@@ -249,6 +252,7 @@ public sealed partial class ControllerBridge : IDisposable
 		set
 		{
 			Volatile.Write(ref rumbleLevel, value);
+			ApplyClassicRumble();
 			KickRumble();
 		}
 	}
@@ -261,6 +265,8 @@ public sealed partial class ControllerBridge : IDisposable
 		set
 		{
 			rumbleFeel = value;
+			// Into or out of Classic while a motor runs: the controller's emulation takes over or lets go, at once.
+			ApplyClassicRumble();
 			KickRumble();
 		}
 	}
@@ -552,6 +558,7 @@ public sealed partial class ControllerBridge : IDisposable
 		Span<byte> input = report.Slice(1, InputState.BodySize);
 		MicButton?.Process(input);
 		Shortcuts?.Apply(input);
+		Combos?.Apply(input);
 		if (Desktop?.Apply(input) != true)
 		{
 			Input.InputTransform transform = InputTransform;
@@ -629,6 +636,7 @@ public sealed partial class ControllerBridge : IDisposable
 		if (sent.Length == 0)
 		{
 			// Nothing new goes out; a light change held back by the log rate limit is written now.
+			RefreshClassicRumble(block);
 			FlushGameLightLog();
 			return;
 		}
@@ -654,6 +662,11 @@ public sealed partial class ControllerBridge : IDisposable
 			if (running)
 			{
 				Interlocked.Exchange(ref sawRumble, 1);
+			}
+			ApplyClassicRumble();
+			NoteClassicWrite();
+			if (running)
+			{
 				KickRumble();
 			}
 		}
@@ -694,9 +707,11 @@ public sealed partial class ControllerBridge : IDisposable
 		}
 		if (sent.Length == 0)
 		{
+			RefreshClassicRumble(block);
 			FlushGameLightLog();
 			return;
 		}
+		NoteClassicWrite();
 		int carried = NoAppMuteLed;
 		byte outFlag1 = 0;
 		session.UpdateOutput(b =>
@@ -978,7 +993,7 @@ public sealed partial class ControllerBridge : IDisposable
 			Audio.SpeakerAudioSender? s = session.Speaker;
 			long ms = (speakerChannelsSoundFrames - speakerChannelsQuietFrames + frames) * 1000 / Audio.SpeakerAudioSender.InputRate;
 			LogSpeakerActivity(s != null
-				? $"bridge: speaker channels quiet again after {Math.Max(0, ms)} ms ({s.Underruns} underruns, {s.DroppedSamples} samples dropped so far, {SpeakerBufferText(s)})"
+				? $"bridge: speaker channels quiet again after {Math.Max(0, ms)} ms ({s.Underruns} underruns, {s.DroppedSamples} samples dropped so far, {SpeakerBufferText(s)}, {SpeakerLimitText(s)})"
 				: $"bridge: speaker channels quiet again after {Math.Max(0, ms)} ms (controller speaker off, not played)");
 		}
 		if (speakerChannelsActive)
@@ -996,6 +1011,14 @@ public sealed partial class ControllerBridge : IDisposable
 			? $"{Audio.SpeakerAudioSender.Milliseconds(l.Min)}/{Audio.SpeakerAudioSender.Milliseconds(Audio.SpeakerAudioSender.TargetSamples)}/{Audio.SpeakerAudioSender.Milliseconds(l.Max)} ms min/target/max"
 			: $"-/{Audio.SpeakerAudioSender.Milliseconds(Audio.SpeakerAudioSender.TargetSamples)}/- ms min/target/max";
 		return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"buffer {fill}, rate trim {s.Trim * 100:+0.00;-0.00;0.00} %");
+	}
+
+	// "limited 120 ms, max reduction 4.2 dB": how long the speaker's peak limiter turned the sound down by more than 1 dB
+	// since the last line (this sound), and by how much at most.
+	internal static string SpeakerLimitText(Audio.SpeakerAudioSender s)
+	{
+		(int ms, double db) = s.ReadLimiting();
+		return Audio.SpeakerAudioSender.LimitingText(ms, db);
 	}
 
 	private void LogSpeakerActivity(string line)
@@ -1034,7 +1057,7 @@ public sealed partial class ControllerBridge : IDisposable
 	// are off or the rumble is silent.
 	private void KickRumble()
 	{
-		if (disposed || Motors == (0, 0) || RumbleLevel <= 0)
+		if (disposed || Motors == (0, 0) || RumbleLevel <= 0 || ClassicRumbleActive)
 		{
 			return;
 		}
@@ -1052,7 +1075,7 @@ public sealed partial class ControllerBridge : IDisposable
 			return;
 		}
 		CheckRumbleStale();
-		if (Time.GetTimestamp() - Interlocked.Read(ref lastAudio) <= AudioIdleTicks || AudioHapticsFlowing || Motors == (0, 0))
+		if (Time.GetTimestamp() - Interlocked.Read(ref lastAudio) <= AudioIdleTicks || AudioHapticsFlowing || Motors == (0, 0) || ClassicRumbleActive)
 		{
 			return;
 		}
@@ -1081,6 +1104,11 @@ public sealed partial class ControllerBridge : IDisposable
 	// Adds the rumble tones to a block of frames (one lock for the block).
 	private void MixRumble(Span<sbyte> left, Span<sbyte> right)
 	{
+		if (ClassicRumbleActive)
+		{
+			// The controller plays the motors itself (ApplyClassicRumble).
+			return;
+		}
 		// Fades out a rumble no game report holds any more (CheckRumbleStale then zeroes the motors).
 		double level = RumbleLevel * RumbleGain;
 		RumbleFeel feel = RumbleFeel;

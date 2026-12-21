@@ -44,9 +44,10 @@
       <x:Double x:Key="FontCaption">12</x:Double>
       <!--
         Page layout rules (every page follows them):
-        - Column: a page's content sits in one centred column, at most PageMaxWidth wide (settings-like pages: forms, sliders,
-          rows) or PageMaxWidthWide (dashboards and lists). Use the "page" class (with "wide" for the wider column) on the page's
-          root panel instead of a MaxWidth/Margin of its own. The header (title, description, state, header buttons) lives in the
+        - Column: a page's content sits in one centred column, at most PageMaxWidth wide, the same on every page (switching
+          pages keeps the left edge where it is). Use the "page" class on the page's root panel instead of a MaxWidth/Margin of
+          its own ("wide" is kept as a synonym). On a wide column a short card keeps the width of a column of a two-column
+          grid instead of stretching its rows. The header (title, description, state, header buttons) lives in the
           same column, so its right-hand items end on the cards' right edge.
         - Height: cards size to their content and align to the top (Border.panel does this). A card is stretched to its row only
           when it is deliberately marked "fill" and has something that grows with it (a list, a graph).
@@ -61,7 +62,7 @@
           StackPanel.cardHeader. Buttons never share a card's title line: they get a row of their own (a section title line
           above a card may carry small Button.titleAction buttons).
       -->
-      <x:Double x:Key="PageMaxWidth">1120</x:Double>
+      <x:Double x:Key="PageMaxWidth">1440</x:Double>
       <x:Double x:Key="PageMaxWidthWide">1440</x:Double>
       <x:Double x:Key="SettingRowHeight">52</x:Double>
       <x:Double x:Key="ControlWidth">240</x:Double>
@@ -96,6 +97,13 @@
       <SolidColorBrush x:Key="Surface2Brush" Color="{StaticResource K.Surface2}" />
       <SolidColorBrush x:Key="Surface3Brush" Color="{StaticResource K.Surface3}" />
       <SolidColorBrush x:Key="HairlineBrush" Color="#14FFFFFF" />
+      <!-- Separators' and card borders' width: one DIP, wider where the window's scale would draw it faint
+           (MainWindow.HairlineWidth sets these on the window) -->
+      <x:Double x:Key="HairlineSize">1</x:Double>
+      <Thickness x:Key="HairlineThickness">1</Thickness>
+      <Thickness x:Key="HairlineTop">0,1,0,0</Thickness>
+      <ScaleTransform x:Key="HairlineScale" ScaleX="1" ScaleY="1" />
+      <Thickness x:Key="DialogMargin">28,16,28,48</Thickness>
       <SolidColorBrush x:Key="BorderBrush" Color="#22FFFFFF" />
       <!-- Text: three steps, all at least 4.5:1 on the lightest translucent layer over the dark tint -->
       <SolidColorBrush x:Key="TextBrush" Color="#E8EAED" />
@@ -585,21 +593,28 @@
 
     <!-- A settings pop-up over a page (a game's settings on Games, the profile editor on Settings): a dimmed backdrop over
          the page and one opaque, rounded dialog card filling it -->
+    <!-- A scrim in the window's own colour at 89 %: the page stays a faint ghost, its titles and buttons don't read (black
+         at 60 % left half a page title above a pop-up and a blue button under it) -->
     <Style Selector="Border.dialogBackdrop">
-      <Setter Property="Background" Value="#99000000" />
+      <Setter Property="Background" Value="#E316181C" />
     </Style>
     <Style Selector="Border.dialog">
       <Setter Property="Background" Value="{StaticResource ToastBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
-      <Setter Property="Padding" Value="26,20,14,20" />
-      <!-- As big as the page with a margin around it (on very wide screens no wider than this, centred) -->
+      <!-- 16 from the outer edge to the content on every side with the 1 px border; on the right the content keeps 12 more
+           (its own right margin) as the lane of its scroll bar, so it too ends 16 from the edge -->
+      <Setter Property="Padding" Value="15,15,3,15" />
+      <Setter Property="BoxShadow" Value="0 8 32 0 #80000000" />
+      <!-- As wide as the page with a margin around it (on very wide screens no wider than this, centred) -->
       <Setter Property="MaxWidth" Value="1240" />
-      <Setter Property="Margin" Value="28" />
+      <!-- Top-aligned 48 window DIPs below the window's top at every UiScale and as tall as its content, at most the window
+           less 96 (48 under it too); taller content scrolls inside the pop-up. DialogMargin: MainWindow.DialogMargin, set
+           with the scale. Its top never moves with its height, so it never lands half over the page title -->
+      <Setter Property="Margin" Value="{DynamicResource DialogMargin}" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <!-- As tall as its content (centred), up to the page with the margin: no empty sheet under a short panel -->
-      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Top" />
     </Style>
 
     <Style Selector="Window">
@@ -683,11 +698,21 @@
       <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
     </Style>
 
+    <!-- A controller's slot number in a small round badge (the sidebar's controller list, the Overview's compact rows) -->
+    <Style Selector="Border.slotBadge">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Background" Value="{StaticResource QuietFillBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource ControlEdgeBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
     <!-- Glass panel and the controller stage -->
     <Style Selector="Border.panel">
       <Setter Property="Background" Value="{StaticResource PanelBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource PanelEdgeBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
       <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
       <Setter Property="Padding" Value="{StaticResource CardPadding}" />
       <!-- Cards size to their content; "fill" stretches one to its row on purpose -->
@@ -854,8 +879,11 @@
       <Setter Property="Padding" Value="14,0" />
     </Style>
 
+    <!-- One DIP in the layout; drawn as wide as HairlineScale says (MainWindow.HairlineWidth), so a wider line never moves
+         the rows around it -->
     <Style Selector="Border.divider">
       <Setter Property="Height" Value="1" />
+      <Setter Property="RenderTransform" Value="{DynamicResource HairlineScale}" />
       <Setter Property="Background" Value="{StaticResource HairlineBrush}" />
     </Style>
     <!-- State as plain text (no coloured dots anywhere): muted, accent when on/active -->

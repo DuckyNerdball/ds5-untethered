@@ -10,7 +10,7 @@ public sealed class WindowsInputSink : IInputSink
 	private const uint InputMouse = 0, InputKeyboard = 1;
 	private const uint MouseMove = 0x0001, LeftDown = 0x0002, LeftUp = 0x0004, RightDown = 0x0008, RightUp = 0x0010,
 		MiddleDown = 0x0020, MiddleUp = 0x0040, WheelFlag = 0x0800, HWheelFlag = 0x1000;
-	private const uint KeyExtended = 0x0001, KeyUp = 0x0002;
+	private const uint KeyExtended = 0x0001, KeyUp = 0x0002, MapVkToVsc = 0;
 
 	public void MoveMouse(int dx, int dy)
 	{
@@ -46,7 +46,10 @@ public sealed class WindowsInputSink : IInputSink
 			return;
 		}
 		uint flags = (down ? 0 : KeyUp) | (VirtualKeys.IsExtended(virtualKey) ? KeyExtended : 0);
-		var input = new INPUT { Type = InputKeyboard, U = new InputUnion { Keyboard = new KEYBDINPUT { Vk = virtualKey, Flags = flags } } };
+		// The scan code goes along with the virtual key: games that read the keyboard through raw input or DirectInput go by
+		// the scan code and see nothing without it (0 for keys that have none, the media keys).
+		ushort scan = (ushort)MapVirtualKey(virtualKey, MapVkToVsc);
+		var input = new INPUT { Type = InputKeyboard, U = new InputUnion { Keyboard = new KEYBDINPUT { Vk = virtualKey, Scan = scan, Flags = flags } } };
 		_ = SendInput(1, [input], Marshal.SizeOf<INPUT>());
 	}
 
@@ -97,4 +100,7 @@ public sealed class WindowsInputSink : IInputSink
 
 	[DllImport("user32.dll", SetLastError = true)]
 	private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+	[DllImport("user32.dll")]
+	private static extern uint MapVirtualKey(uint code, uint mapType);
 }

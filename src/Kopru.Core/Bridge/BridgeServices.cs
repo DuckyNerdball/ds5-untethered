@@ -29,6 +29,9 @@ public interface IControllerSource
 // Plugs the USB/IP device served on the loopback into Windows and unplugs it.
 public interface IUsbIpAttacher
 {
+	// False while the client must not be started: Windows is ending the session (issue #33).
+	bool IsAvailable => true;
+
 	// Returns the virtual hub port. Throws FileNotFoundException when the USB/IP client is not installed.
 	Task<int> AttachAsync(int tcpPort, string busId, CancellationToken cancel);
 
@@ -74,6 +77,19 @@ public sealed class WindowsControllerSource : IControllerSource, IReadOnlyContro
 		try
 		{
 			HidDevice? bt = WindowsHid.FindDualSenses().FirstOrDefault(d => d.Transport == Transport.Bluetooth);
+			return bt == null ? null : WindowsHid.OpenReadOnly(bt);
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+	}
+
+	public IHidLink? TryOpenReadOnly(string id)
+	{
+		try
+		{
+			HidDevice? bt = WindowsHid.FindDualSenses().FirstOrDefault(d => d.Transport == Transport.Bluetooth && string.Equals(IdOf(d), id, StringComparison.OrdinalIgnoreCase));
 			return bt == null ? null : WindowsHid.OpenReadOnly(bt);
 		}
 		catch (Exception)
@@ -134,6 +150,9 @@ public sealed class WindowsControllerSource : IControllerSource, IReadOnlyContro
 	}
 }
 
+// Windows ends the session: usbip.exe is not started (it would fail with 0xC0000142 and an error window, issue #33).
+public sealed class SessionEndingException() : InvalidOperationException("Windows is ending the session, usbip.exe not started");
+
 // usbip-win2's command line client.
 public sealed class UsbIpExeAttacher : IUsbIpAttacher
 {
@@ -145,6 +164,11 @@ public sealed class UsbIpExeAttacher : IUsbIpAttacher
 	{
 		this.path = path;
 	}
+
+	// Whether Windows is ending the session (tests set their own).
+	public Func<bool> IsSessionEnding { get; init; } = WindowsSession.IsEnding;
+
+	public bool IsAvailable => !IsSessionEnding();
 
 	public static string? Locate()
 	{
@@ -246,8 +270,13 @@ public sealed class UsbIpExeAttacher : IUsbIpAttacher
 
 	private string Executable() => path ?? Locate() ?? throw new FileNotFoundException("usbip.exe not found", DefaultPath);
 
-	private static async Task<(int Exit, string Output, string Error)> RunAsync(string exe, string arguments, CancellationToken cancel)
+	// The only place usbip.exe is started, so every command (attach, detach, port) is covered by the session check.
+	private async Task<(int Exit, string Output, string Error)> RunAsync(string exe, string arguments, CancellationToken cancel)
 	{
+		if (IsSessionEnding())
+		{
+			throw new SessionEndingException();
+		}
 		using Process process = Process.Start(new ProcessStartInfo(exe, arguments)
 		{
 			RedirectStandardOutput = true,

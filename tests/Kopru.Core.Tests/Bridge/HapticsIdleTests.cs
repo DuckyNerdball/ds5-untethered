@@ -228,7 +228,9 @@ public class HapticsIdleTests
 		Assert.Contains(mine, l => l.StartsWith("bt: haptics stream: stopped after ", StringComparison.Ordinal)
 			&& l.Contains($"({2 + BluetoothSession.SilentReportsBeforeStop} reports, 0 late", StringComparison.Ordinal)
 			&& l.Contains(", wake 0 late worst ", StringComparison.Ordinal) && l.Contains(" slow worst ", StringComparison.Ordinal)
-			&& l.EndsWith("timer high-resolution)", StringComparison.Ordinal));
+			&& l.Contains(" resyncs, 0 starved, fill -, ", StringComparison.Ordinal)
+			&& l.Contains("timer high-resolution, 0 holds, hold gaps 0, cushion ", StringComparison.Ordinal)
+			&& l.EndsWith(" 0 frames trimmed, feed gaps 0)", StringComparison.Ordinal));
 		Assert.Contains(mine, l => l.StartsWith("bt: haptics stream: totals 1 streams", StringComparison.Ordinal));
 		// Logged after the first report went out, so the file write never delays the first hit.
 		Assert.True(writesAtStart >= 1, $"{writesAtStart} reports before the start line");

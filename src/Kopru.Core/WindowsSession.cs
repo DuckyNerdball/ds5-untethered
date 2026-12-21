@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Runtime.InteropServices;
 
-namespace Kopru.App.Services;
+namespace Kopru.Core;
 
 // Whether Windows is ending the user session (shut down, restart, sign out). Programs can no longer be started then:
-// HidHideCLI fails with 0xC0000142 and Windows shows that as an error (discussion #24), so the exit cleanup leaves the
-// hiding to the next start's recovery (HidingLifecycle.StartAsync) instead.
+// HidHideCLI (discussion #24) and usbip.exe (issue #33) fail with 0xC0000142 and Windows shows that as an error. So the
+// exit cleanup leaves the hiding to the next start's recovery (HidingLifecycle.StartAsync), and the virtual pad to the
+// closing USB/IP connection and the next start's cleanup (BridgeHost.CleanupStaleAsync).
 public static class WindowsSession
 {
 	// GetSystemMetrics(SM_SHUTTINGDOWN): nonzero while the current session is shutting down.

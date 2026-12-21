@@ -124,10 +124,12 @@ public sealed class ExperimentalTag : Border
 // The hero's drawing and the texts beside it: the texts take the width they need (between TextMin and TextMax; a longer
 // name is trimmed), the drawing gets all the rest up to its own caps, and the texts start right after it. So the drawing
 // is as large as the card allows: about 157 px beside "DualSense", narrower beside "DualSense Edge", wider again in a
-// wider window. First child: the drawing; the others: text blocks sharing one place (one shown at a time).
+// wider window. First child: the drawing; the others: text blocks sharing one place (one shown at a time). A drawing capped
+// lower than its column (a short window) is centred in a column of up to ArtSlot, so the texts keep their place.
 public sealed class ArtRow : Panel
 {
 	public double Gap { get; set; } = 12;
+	public double ArtSlot { get; set; }
 	public double TextMin { get; set; } = 144;
 	public double TextMax { get; set; } = 186;
 
@@ -147,9 +149,13 @@ public sealed class ArtRow : Panel
 		}
 		textWidth = Math.Min(Math.Max(textWidth, TextMin), textLimit);
 		Control art = Children[0];
-		art.Measure(new Size(double.IsInfinity(availableSize.Width) ? double.PositiveInfinity : Math.Max(0, availableSize.Width - Gap - textWidth), availableSize.Height));
-		return new Size(art.DesiredSize.Width + Gap + textWidth, Math.Max(art.DesiredSize.Height, textHeight));
+		double artRoom = double.IsInfinity(availableSize.Width) ? double.PositiveInfinity : Math.Max(0, availableSize.Width - Gap - textWidth);
+		art.Measure(new Size(artRoom, availableSize.Height));
+		_column = Math.Max(art.DesiredSize.Width, Math.Min(ArtSlot, artRoom));
+		return new Size(_column + Gap + textWidth, Math.Max(art.DesiredSize.Height, textHeight));
 	}
+
+	private double _column;
 
 	protected override Size ArrangeOverride(Size finalSize)
 	{
@@ -158,8 +164,10 @@ public sealed class ArtRow : Panel
 			return finalSize;
 		}
 		Control art = Children[0];
-		art.Arrange(new Rect(0, Math.Max(0, (finalSize.Height - art.DesiredSize.Height) / 2), art.DesiredSize.Width, Math.Min(finalSize.Height, art.DesiredSize.Height)));
-		double x = art.DesiredSize.Width + Gap;
+		double column = Math.Max(_column, art.DesiredSize.Width);
+		art.Arrange(new Rect((column - art.DesiredSize.Width) / 2, Math.Max(0, (finalSize.Height - art.DesiredSize.Height) / 2), art.DesiredSize.Width,
+			Math.Min(finalSize.Height, art.DesiredSize.Height)));
+		double x = column + Gap;
 		foreach (Control text in Children.Skip(1))
 		{
 			text.Arrange(new Rect(x, 0, Math.Max(0, finalSize.Width - x), finalSize.Height));

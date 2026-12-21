@@ -115,6 +115,10 @@
     <Style Selector="Grid.panelRow > :is(Control)">
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <!-- A status that is a state to wait on (Turn Sound Into Haptics waiting for its game) -->
+    <Style Selector="TextBlock.caption.waiting">
+      <Setter Property="Foreground" Value="{StaticResource AccentHoverBrush}" />
+    </Style>
     <Style Selector="Grid.panelRow TextBlock.label">
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
@@ -315,7 +319,8 @@
       <Setter Property="ForceWordBrush" Value="{StaticResource TextSecondaryBrush}" />
     </Style>
   </UserControl.Styles>
-  <!-- As tall on every segment (MinHeight; the dialog keeps its size), 26 px in from the dialog's edge on both sides -->
+  <!-- As tall on every segment (MinHeight; the dialog keeps its size), 16 px in from the dialog's edge on both sides (the
+       right margin is the scroll bar's lane) -->
   <Grid Name="PanelRoot" RowDefinitions="Auto,Auto,*" MinHeight="564" Margin="0,0,12,0" Classes.editor="{Binding IsProfileEditor}">
     <!-- One band: picture | name, under it the source and the state chip (or, while closing the game, what is happening) |
          the actions | the panel's own close -->
@@ -325,13 +330,15 @@
       <StackPanel Grid.Column="1" Name="PanelTitleBlock" Spacing="5" VerticalAlignment="Center">
         <TextBlock Name="PanelTitle" Classes="h1" Text="{Binding TitleText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                    ToolTip.Tip="{Binding TitleText}" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Classes="caption" Text="{Binding SourceText}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+        <!-- Wraps (the state chip to a line of its own) rather than run under the actions when the words are long -->
+        <WrapPanel Name="PanelSourceRow" Orientation="Horizontal" ItemSpacing="8" LineSpacing="4">
+          <TextBlock Classes="caption" Text="{Binding SourceText}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="{Binding SourceText}" />
           <Border Classes="tag" Classes.on="{Binding IsStateOn}" Name="PanelStateChip" IsVisible="{Binding ShowsStateChip}">
             <TextBlock Text="{Binding HeaderStateText}" />
           </Border>
           <TextBlock Name="PanelClosingText" Classes="caption" Text="{Binding ClosingText}" IsVisible="{Binding IsClosing}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-        </StackPanel>
+        </WrapPanel>
       </StackPanel>
       <!-- Not running: Play (primary) and Hide. Running: Back To Game (primary, in Play's place), Close Game and Hide. Close
            Game's question (the game stayed open after it was asked to close): in Close Game's place, with Force Close (the
@@ -445,7 +452,8 @@
                     </Panel>
                     <TextBlock Classes="caption" Text="{Binding NodeControllerText}" Margin="0,6,0,0" />
                     <TextBlock Classes="label" Text="{Binding ControllerName}" />
-                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" Margin="0,4,0,0">
+                    <!-- The profile and light chips; under each other when the node is narrower than both (they ran past the card) -->
+                    <WrapPanel Name="ChainChips" Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" HorizontalAlignment="Center" Margin="0,4,0,0">
                       <Border Classes="tag">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <c:IconSlot Data="{x:Static c:IconPaths.Profile}" Size="14" Stroke="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
@@ -458,7 +466,7 @@
                           <TextBlock Name="ChainLightChip" Text="{Binding LightChipText}" />
                         </StackPanel>
                       </Border>
-                    </StackPanel>
+                    </WrapPanel>
                   </StackPanel>
                 </Grid>
               </Panel>
@@ -637,9 +645,11 @@
                         <TextBlock Grid.Column="1" Classes="value" Text="{Binding Feel.RumbleText}" />
                       </Grid>
                     </Grid>
-                    <Grid Classes="panelRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Feel.FeelHint}">
+                    <!-- Too narrow for the three choices (a longer translation): the picker goes under the label at full width
+                         (ArrangeFeelPicker), never a smaller font -->
+                    <Grid Classes="panelRow" Name="PanelFeelRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding Feel.FeelHint}">
                       <TextBlock Classes="label" Text="{Binding Feel.FeelLabel}" />
-                      <ListBox Grid.Column="1" Classes="panelControl" Theme="{StaticResource Segmented}" ItemsSource="{Binding Feel.FeelChoices}"
+                      <ListBox Grid.Column="1" Name="PanelFeelPicker" Classes="panelControl" Theme="{StaticResource Segmented}" ItemsSource="{Binding Feel.FeelChoices}"
                                SelectedIndex="{Binding Feel.FeelIndex}" ItemTemplate="{StaticResource SegmentText}" AutoScrollToSelectedItem="False"
                                AutomationProperties.Name="{Binding Feel.FeelLabel}" />
                     </Grid>
@@ -667,12 +677,17 @@
                     <Grid Classes="panelRow" Name="PanelAudioRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding AudioHint}">
                       <StackPanel Spacing="2" VerticalAlignment="Center">
                         <TextBlock Classes="label" Name="PanelAudioLabel" Text="{Binding AudioTitle}" />
-                        <TextBlock Classes="caption" Name="PanelAudioStatus" Text="{Binding AudioHaptics.Status}" IsVisible="{Binding AudioHaptics.On}" TextWrapping="Wrap" />
+                        <TextBlock Classes="caption" Name="PanelAudioStatus" Classes.waiting="{Binding AudioHaptics.ShowsWaitingNote}" Text="{Binding AudioHaptics.Status}"
+                                   IsVisible="{Binding AudioHaptics.On}" TextWrapping="Wrap" />
                       </StackPanel>
                       <ToggleSwitch Grid.Column="1" Name="PanelAudioSwitch" IsChecked="{Binding AudioHaptics.On}" OnContent="{x:Null}" OffContent="{x:Null}"
                                     AutomationProperties.Name="{Binding AudioTitle}" />
                     </Grid>
-                    <TextBlock Classes="caption" Name="PanelAudioNote" Text="{Binding AudioRumbleNote}" TextWrapping="Wrap" />
+                    <!-- While it waits: when it starts, in place of the note on the game's own effects (4 under the status and
+                         4 above Strength, so the column fits about 40 % longer text without scrolling) -->
+                    <TextBlock Classes="caption" Name="PanelAudioWaitingNote" Text="{Binding AudioWaitingNote}" IsVisible="{Binding AudioHaptics.ShowsWaitingNote}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Classes="caption" Name="PanelAudioNote" Text="{Binding AudioRumbleNote}" IsVisible="{Binding !AudioHaptics.ShowsWaitingNote}" TextWrapping="Wrap" />
                     <StackPanel Spacing="4" IsEnabled="{Binding AudioHaptics.Available}">
                       <Grid Classes="panelRow" ColumnDefinitions="*,Auto">
                         <TextBlock Classes="label" Text="{Binding AudioStrengthLabel}" />
@@ -691,9 +706,10 @@
                           <TextBlock Grid.Column="1" Classes="value" Text="{Binding AudioHaptics.SensitivityText}" />
                         </Grid>
                       </Grid>
-                      <Grid Classes="panelRow" ColumnDefinitions="*,Auto">
+                      <!-- Wider than the control column, to the left, when a choice does not fit (ArrangeWidePicker) -->
+                      <Grid Classes="panelRow" Name="PanelBandRow" ColumnDefinitions="*,Auto">
                         <TextBlock Classes="label" Text="{Binding AudioBandLabel}" />
-                        <ListBox Grid.Column="1" Classes="panelControl" Theme="{StaticResource Segmented}" ItemsSource="{Binding AudioHaptics.BandChoices}"
+                        <ListBox Grid.Column="1" Name="PanelBandPicker" Classes="panelControl" Theme="{StaticResource Segmented}" ItemsSource="{Binding AudioHaptics.BandChoices}"
                                  SelectedIndex="{Binding AudioHaptics.BandIndex}" ItemTemplate="{StaticResource SegmentText}" AutoScrollToSelectedItem="False"
                                  AutomationProperties.Name="{Binding AudioBandLabel}" />
                       </Grid>
@@ -715,7 +731,8 @@
           <ContentControl Classes="single" Content="{Binding}" ContentTemplate="{StaticResource OwnSettingsOffer}" HorizontalAlignment="Left" IsVisible="{Binding UsesDefault}" />
           <StackPanel Name="TriggersColumns" Spacing="12" IsVisible="{Binding HasOwnProfile}">
             <!-- The cards keep the room of their tallest state (four rows, the code-behind measures it), so the footer stays put -->
-            <Grid Name="PanelCustomTrigger" ColumnDefinitions="*,*" ColumnSpacing="12" ToolTip.Tip="{Binding CustomTriggerHint}">
+            <!-- (TwoColumnPanel: the right card ends on the row's edge, under Close, at an odd width too) -->
+            <c:TwoColumnPanel Name="PanelCustomTrigger" Spacing="12" ToolTip.Tip="{Binding CustomTriggerHint}">
               <Border Classes="panel mock fill">
                 <StackPanel Name="PanelLeftTriggerBlock" Spacing="4" DataContext="{Binding Feel.LeftTrigger}" x:DataType="vm:CustomTriggerFeel">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -776,7 +793,7 @@
                   </Grid>
                 </StackPanel>
               </Border>
-              <Border Grid.Column="1" Classes="panel mock fill" Name="TriggersRight">
+              <Border Classes="panel mock fill" Name="TriggersRight">
                 <StackPanel Name="PanelRightTriggerBlock" Spacing="4" DataContext="{Binding Feel.RightTrigger}" x:DataType="vm:CustomTriggerFeel">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                     <c:IconSlot Data="{x:Static c:IconPaths.Trigger}" Size="18" Stroke="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
@@ -836,7 +853,7 @@
                   </Grid>
                 </StackPanel>
               </Border>
-            </Grid>
+            </c:TwoColumnPanel>
             <Grid Name="TriggersFooter" ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding ShowsTriggersFooter}">
               <Border Classes="panel mock fill" Name="TriggersLeftCard" Padding="16,10">
                 <Grid Classes="panelRow" Name="PanelTriggerStrengthRow" ColumnDefinitions="*,Auto" VerticalAlignment="Center" ToolTip.Tip="{Binding Feel.TriggerHint}">

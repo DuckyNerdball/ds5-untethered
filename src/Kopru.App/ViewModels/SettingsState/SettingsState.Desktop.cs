@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using CommunityToolkit.Mvvm.ComponentModel;
+using Kopru.App.Services;
 using Kopru.Core.Bridge;
 using Kopru.Core.Diagnostics;
 using Kopru.Core.Games;
@@ -54,14 +55,53 @@ public sealed partial class SettingsState
 
 	// Every change by the user goes through here: source is what the log names ("shortcut", "settings switch",
 	// "quick settings", "tray menu", "touchpad double press").
-	public void SetDesktopMode(bool on, string source)
+	// slot: the player slot of the controller that turns it on, which then drives the mouse alone (the app: slot 1).
+	public void SetDesktopMode(bool on, string source, int slot = 1)
 	{
 		if (on == DesktopModeOn)
 		{
 			return;
 		}
+		if (on)
+		{
+			_desktopSlot = slot;
+		}
 		_desktopSource = source;
 		DesktopModeOn = on;
+	}
+
+	// With several controllers, the player slot whose controller drives the mouse while mouse mode is on (the one that turned it
+	// on; slot 1 when the app did). The others stay game pads (RealControllerService.DrivesMouse).
+	public int DesktopSlot => _desktopSlot;
+
+	private int _desktopSlot = 1;
+
+	// The slot that turned PS: Open The App on last (HandleShortcut), for OpenWithPs.
+	private int _psSlot = 1;
+
+	// The slot that really drives the mouse: DesktopSlot while a controller is in it, else the lowest slot with a
+	// controller (as RealControllerService.MouseSlot decides).
+	private int MouseSlot()
+	{
+		IReadOnlyList<ControllerEntry> list = _service.Controllers;
+		if (list.Count == 0 || list.Any(c => c.Slot == _desktopSlot))
+		{
+			return _desktopSlot;
+		}
+		return list.Min(c => c.Slot);
+	}
+
+	// Mouse mode on already: another controller's shortcut hands the mouse to that controller (the "on" toast again).
+	private void MoveDesktopMode(int slot, string source)
+	{
+		if (MouseSlot() == slot)
+		{
+			return;
+		}
+		_desktopSlot = slot;
+		AppLog.Write($"mouse mode: moved to the controller in slot {slot} ({source})");
+		ShortcutFeedback?.Invoke(Text.DesktopOnTitle(), Text.DesktopOnBody());
+		Push();
 	}
 
 	partial void OnDesktopModeOnChanged(bool value)
@@ -116,6 +156,8 @@ public sealed partial class SettingsState
 	// front, and every way back to a game (the PS tap, Back To Game) turns it off again. UI thread.
 	public void OpenWithPs(Action show, Func<bool> inFront)
 	{
+		int slot = _psSlot;
+		_psSlot = 1;
 		show();
 		if (DesktopModeOn)
 		{
@@ -131,7 +173,7 @@ public sealed partial class SettingsState
 			AppLog.Write("mouse mode: stays off, PS opened the app on the controller's Test or Remap tab");
 			return;
 		}
-		SetDesktopMode(true, PsOpenSource);
+		SetDesktopMode(true, PsOpenSource, slot);
 	}
 
 	private void InitDesktop()

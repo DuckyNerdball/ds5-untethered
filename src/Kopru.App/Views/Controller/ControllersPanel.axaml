@@ -38,10 +38,12 @@
     <Border Classes="panel" Name="ControllersGroup" ToolTip.Tip="{Binding Hint}">
       <Grid RowDefinitions="Auto,*">
         <TextBlock Classes="caption" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" />
-        <!-- The list scrolls inside the card when there are more controllers than room -->
-        <ScrollViewer Grid.Row="1" IsVisible="{Binding HasRows}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+        <!-- The list scrolls inside the card when there are more controllers than room; the scroll bar runs in the panel's
+             right padding (never over the Forget buttons) and the bottom edge fades while more rows are below -->
+        <ScrollViewer Grid.Row="1" Name="ControllersScroll" IsVisible="{Binding HasRows}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                      Margin="0,0,-16,0" c:ScrollFade.Bottom="True"
                       AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Hint}">
-          <ItemsControl ItemsSource="{Binding Rows}" Grid.IsSharedSizeScope="True">
+          <ItemsControl ItemsSource="{Binding Rows}" Grid.IsSharedSizeScope="True" Margin="0,0,16,0">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Spacing="{StaticResource GapSmall}" /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>

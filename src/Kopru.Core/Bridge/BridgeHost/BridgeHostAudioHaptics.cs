@@ -25,6 +25,10 @@ public sealed partial class BridgeHost : IAudioHapticsOutput
 		}
 	}
 
+	// The running connection's haptics trouble counters (BluetoothSession.HapticsLateReports / HapticsResyncs); zero
+	// while not running. They start over with every connection.
+	public (long Late, long Resyncs) HapticsTrouble => current is { } c ? (c.Session.HapticsLateReports, c.Session.HapticsResyncs) : (0, 0);
+
 	public void StopAudioHaptics()
 	{
 		try

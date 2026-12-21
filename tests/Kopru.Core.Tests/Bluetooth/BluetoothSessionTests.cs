@@ -226,4 +226,20 @@ public class HapticsMixerTests
 		Assert.Equal(0, left[^1]);
 		Assert.False(mixer.Take(left, right));
 	}
+
+	[Fact]
+	public void Glitches_CountFramesDroppedWhenFullAndPlayedAsSilenceWhenEmpty()
+	{
+		HapticsMixer mixer = new();
+		for (int i = 0; i < HapticsMixer.MaxFrames + 3; i++)
+		{
+			mixer.Push(1, 1);
+		}
+		sbyte[] left = new sbyte[HapticsMixer.MaxFrames + 5];
+		sbyte[] right = new sbyte[left.Length];
+
+		mixer.Take(left, right);
+
+		Assert.Equal((5L, 3L), mixer.Glitches);
+	}
 }

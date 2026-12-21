@@ -93,6 +93,20 @@ public class HapticsConverterTests
 		Assert.Equal(100, frames.Count);
 		Assert.All(frames, f => Assert.Equal((0, 0), ((int)f.L, (int)f.R)));
 	}
+
+	// Issue #30: a quiet 80 Hz burst of 50 ms. -48 dBFS is under one 8-bit step at the default game level but over half a
+	// step, so it must still reach the controller; louder ones keep both half waves.
+	[Theory]
+	[InlineData(-40)]
+	[InlineData(-48)]
+	public void QuietBurst_StillReachesTheController(double dbfs)
+	{
+		double amplitude = Math.Pow(10, dbfs / 20);
+		HapticsConverter converter = new() { Level = BridgeHost.DefaultGameHapticsLevel };
+		List<(sbyte L, sbyte R)> frames = Run(converter, Audio(2400, ch3: i => amplitude * Math.Sin(2 * Math.PI * 80 * i / 48000)));
+		Assert.Contains(frames, f => f.L > 0);
+		Assert.Contains(frames, f => f.L < 0);
+	}
 }
 
 public partial class BridgeTests

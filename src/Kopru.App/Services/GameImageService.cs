@@ -133,7 +133,7 @@ public sealed class GameImageService
 		}
 	}
 
-	private static Bitmap ToBitmap(IconPixels icon)
+	internal static Bitmap ToBitmap(IconPixels icon)
 	{
 		var bitmap = new WriteableBitmap(new PixelSize(icon.Width, icon.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
 		using ILockedFramebuffer buffer = bitmap.Lock();

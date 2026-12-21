@@ -187,6 +187,15 @@ public class SetupTests
 		Assert.True(w.CanFinish);
 	}
 
+	// Before it runs, the step says every connected controller is measured at once and the virtual controllers stop.
+	[Fact]
+	public void AdapterTest_SaysItMeasuresEveryPad_AndStopsThem()
+	{
+		SetupStep step = AllGood().Steps.Single(s => s.Id == SetupStepId.AdapterTest);
+		Assert.EndsWith(" " + Text.SetupAdapterAllPadsNote(Language.English), step.Instructions(Language.English), StringComparison.Ordinal);
+		Assert.Contains("10 saniye", step.Instructions(Language.Turkish), StringComparison.Ordinal);
+	}
+
 	[Fact]
 	public void OnlyTheAdapterTestIsOptional()
 	{

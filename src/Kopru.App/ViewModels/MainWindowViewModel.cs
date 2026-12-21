@@ -323,6 +323,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 			case AppPage.SettingsShortcuts:
 				OpenSettingsAt(SettingsViewModel.ShortcutsTab);
 				break;
+			case AppPage.ControllerPower:
+				OpenController(ControllerPageViewModel.OutputsTab);
+				break;
 			default:
 				Navigate(page switch
 				{

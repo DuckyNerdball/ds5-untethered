@@ -82,6 +82,27 @@ internal sealed class FakeAudioSystem : IAudioDefaultsSystem
 	// Someone else (Windows' sound settings) mutes the microphone.
 	public void MuteElsewhere(string id, bool muted) => mutes[id] = muted;
 
+	private readonly Dictionary<string, float> volumes = [];
+
+	public List<(string Id, float Level)> VolumeSets { get; } = [];
+
+	public bool ThrowOnVolume { get; set; }
+
+	public float? GetVolume(string id) => endpoints.ContainsKey(id) ? volumes.GetValueOrDefault(id, 0.5f) : null;
+
+	public void SetVolume(string id, float level)
+	{
+		if (ThrowOnVolume)
+		{
+			throw new COMException("refused");
+		}
+		VolumeSets.Add((id, level));
+		volumes[id] = level;
+	}
+
+	// The volume keys (or Windows' mixer) change an endpoint's volume.
+	public void VolumeElsewhere(string id, float level) => volumes[id] = level;
+
 	// Windows takes the call but keeps its default (read back shows the old one).
 	public bool IgnoreSet { get; set; }
 

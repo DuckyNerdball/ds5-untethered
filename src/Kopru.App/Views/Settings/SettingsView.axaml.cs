@@ -32,11 +32,17 @@ public partial class SettingsView : UserControl
 			_editor?.CloseCommand.Execute(null);
 			e.Handled = true;
 		};
+		ComboEditorBackdrop.PointerPressed += (_, e) =>
+		{
+			_comboEditor?.CancelCommand.Execute(null);
+			e.Handled = true;
+		};
 		AttachedToVisualTree += (_, _) => TopLevel.GetTopLevel(this)?.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
 		DetachedFromVisualTree += (_, e) => (e.Root as TopLevel)?.RemoveHandler(KeyDownEvent, OnKeyDown);
 	}
 
 	private GamePanelViewModel? _editor;
+	private ComboEditorViewModel? _comboEditor;
 
 	protected override void OnDataContextChanged(EventArgs e)
 	{
@@ -50,6 +56,15 @@ public partial class SettingsView : UserControl
 		{
 			_editor.PropertyChanged += OnEditorChanged;
 		}
+		if (_comboEditor != null)
+		{
+			_comboEditor.PropertyChanged -= OnComboEditorChanged;
+		}
+		_comboEditor = (DataContext as SettingsViewModel)?.Settings.CombosPanel.Editor;
+		if (_comboEditor != null)
+		{
+			_comboEditor.PropertyChanged += OnComboEditorChanged;
+		}
 	}
 
 	private void OnEditorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -60,11 +75,25 @@ public partial class SettingsView : UserControl
 		}
 	}
 
+	private void OnComboEditorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+	{
+		if (e.PropertyName == nameof(ComboEditorViewModel.IsOpen) && _comboEditor is { IsOpen: true })
+		{
+			Dispatcher.UIThread.Post(ComboEditor.FocusFirst, DispatcherPriority.Loaded);
+		}
+	}
+
 	private void OnKeyDown(object? sender, KeyEventArgs e)
 	{
 		if (e.Key == Key.Escape && _editor is { IsOpen: true } && IsEffectivelyVisible)
 		{
 			_editor.CloseCommand.Execute(null);
+			e.Handled = true;
+		}
+		// While it records a shortcut, Esc is a key to record (the editor takes it).
+		else if (e.Key == Key.Escape && _comboEditor is { IsOpen: true, IsRecording: false } && IsEffectivelyVisible)
+		{
+			_comboEditor.CancelCommand.Execute(null);
 			e.Handled = true;
 		}
 	}

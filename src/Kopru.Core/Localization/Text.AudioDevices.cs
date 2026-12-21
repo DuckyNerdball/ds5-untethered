@@ -42,6 +42,24 @@ public static partial class Text
 
 	public static string MicButtonModeHint(Language? l = null) => T(l, "Mic.ButtonModeHint");
 
+	// The mic button's light: lit while the microphone is on (default) or only while it is muted or off.
+	public static string MicLedWhenLive(Language? l = null) => T(l, "Mic.LedWhenLive");
+
+	// The Overview's mic light toggle (on: the light follows the setting above, off: always dark).
+	public static string QuickMicLed(Language? l = null) => T(l, "Quick.MicLed");
+	public static string QuickMicLedTip(Language? l = null) => T(l, "Quick.MicLedTip");
+
+	// The Overview's other controllers: a card's button that selects it, the empty card's caption, the pill of a controller on
+	// a profile of its own, and the quick rows' notes (short on the row, whole in the tooltip; a setting the type lacks).
+	public static string OverviewShowPad(Language? l = null) => T(l, "Overview.ShowPad");
+	public static string OverviewPadPlaceholder(Language? l = null) => T(l, "Overview.PadPlaceholder");
+	public static string QuickOwnProfile(Language? l = null) => T(l, "Quick.OwnProfile");
+	public static string QuickOwnProfileShort(string name, Language? l = null) => T(l, "Quick.OwnProfileShort", A("name", name));
+	public static string QuickNotForPad(string name, Language? l = null) => T(l, "Quick.NotForPad", A("name", name));
+	public static string QuickNotOnThisType(Language? l = null) => T(l, "Quick.NotOnThisType");
+
+	public static string MicLedWhenLiveShort(Language? l = null) => T(l, "Mic.LedWhenLiveShort");
+
 	public static string MicButtonMute(Language? l = null) => T(l, "Mic.ButtonMute");
 
 	public static string MicButtonTurnOff(Language? l = null) => T(l, "Mic.ButtonTurnOff");
@@ -75,6 +93,54 @@ public static partial class Text
 	public static string QuickOutputTip(Language? l = null) => T(l, "Quick.OutputTip");
 
 	public static string QuickInputTip(Language? l = null) => T(l, "Quick.InputTip");
+
+	// The Sound card's System Volume row: the selected sound output's volume (Windows' own), the speaker icon mutes it.
+	public static string SystemVolume(Language? l = null) => T(l, "Quick.SystemVolume");
+
+	public static string SystemVolumeTip(Language? l = null) => T(l, "Quick.SystemVolumeTip");
+
+	public static string SystemVolumeMute(Language? l = null) => T(l, "Quick.SystemVolumeMute");
+
+	public static string SystemVolumeUnmute(Language? l = null) => T(l, "Quick.SystemVolumeUnmute");
+
+	// The Sound part's controller row: the app's own controller speaker volume (the headphones' while they are plugged in),
+	// its gamepad icon the Speaker tile's switch.
+	public static string QuickControllerVolume(Language? l = null) => T(l, "Quick.ControllerVolume");
+
+	public static string QuickControllerHeadphoneVolume(Language? l = null) => T(l, "Quick.ControllerHeadphoneVolume");
+
+	public static string QuickControllerVolumeTip(Language? l = null) => T(l, "Quick.ControllerVolumeTip");
+
+	public static string QuickControllerSpeakerOff(Language? l = null) => T(l, "Quick.ControllerSpeakerOff");
+
+	public static string QuickControllerSpeakerOn(Language? l = null) => T(l, "Quick.ControllerSpeakerOn");
+
+	// The Sound part's - / + buttons (every row).
+	public static string VolumeDown(Language? l = null) => T(l, "Quick.VolumeDown");
+
+	public static string VolumeUp(Language? l = null) => T(l, "Quick.VolumeUp");
+
+	// The Sound part's microphone row: the selected microphone's level (Windows' own), the mic icon mutes it.
+	public static string MicVolume(Language? l = null) => T(l, "Quick.MicVolume");
+
+	public static string MicVolumeTip(Language? l = null) => T(l, "Quick.MicVolumeTip");
+
+	public static string MicMute(Language? l = null) => T(l, "Quick.MicMute");
+
+	public static string MicUnmute(Language? l = null) => T(l, "Quick.MicUnmute");
+
+	// The mixer: opened from the Sound part; the sound devices and one row per app that plays sound.
+	public static string Mixer(Language? l = null) => T(l, "Mixer.Title");
+
+	public static string MixerTip(Language? l = null) => T(l, "Mixer.Tip");
+
+	public static string MixerApps(Language? l = null) => T(l, "Mixer.Apps");
+
+	public static string MixerNoApps(Language? l = null) => T(l, "Mixer.NoApps");
+
+	public static string MixerSystemSounds(Language? l = null) => T(l, "Mixer.SystemSounds");
+
+	public static string MixerWindowsSettings(Language? l = null) => T(l, "Mixer.WindowsSettings");
 
 	public static string QuickMicButtonTip(Language? l = null) => T(l, "Quick.MicButtonTip");
 

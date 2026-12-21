@@ -46,6 +46,36 @@ public sealed class UsbIpServer : IAsyncDisposable
 
 	public event Action? Released;
 
+	// What the host asked of the device since it imported it: anything at all, SET_CONFIGURATION, an interrupt IN transfer
+	// (a HID driver polls as soon as it started the device). "usbip attach" succeeding says nothing about these (issue #31).
+	public bool HostAsked => hostAsked;
+
+	public bool HostConfigured => hostConfigured;
+
+	public bool HostPolled => hostPolled;
+
+	private volatile bool hostAsked, hostConfigured, hostPolled;
+
+	private void Watch(SubmitCommand submit)
+	{
+		if (hostPolled)
+		{
+			return;
+		}
+		hostAsked = true;
+		if (submit.Endpoint == 0)
+		{
+			if (submit.Setup.Length >= 2 && submit.Setup[0] == 0 && submit.Setup[1] == 9)
+			{
+				hostConfigured = true;
+			}
+		}
+		else if (submit.IsIn && !submit.IsIsochronous)
+		{
+			hostPolled = true;
+		}
+	}
+
 	// False once the listening socket died (or the server was disposed).
 	public bool IsAlive => acceptLoop is { IsCompleted: false };
 
@@ -128,6 +158,7 @@ public sealed class UsbIpServer : IAsyncDisposable
 				if (command is SubmitCommand submit)
 				{
 					pending[submit.Sequence] = submit;
+					Watch(submit);
 					device.Submit(submit, result =>
 					{
 						if (pending.TryRemove(submit.Sequence, out _))

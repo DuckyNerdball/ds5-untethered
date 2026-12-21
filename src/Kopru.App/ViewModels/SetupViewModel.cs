@@ -269,7 +269,10 @@ public sealed partial class SetupViewModel : PageViewModel
 	// the progress was. Null before a test, and for a result without a measurement but with a verdict (then Message).
 	private AdapterTestResult? _adapterResult;
 
-	public AdapterExplanation? AdapterExplanation => _adapterResult is { } r && (r.Report != null || r.Verdict == null) ? AdapterCheck.Explain(r.Report) : null;
+	// Several controllers measured together: one line per controller and a total (MultiAdapterCheck).
+	public AdapterExplanation? AdapterExplanation => _adapterResult is { } r && (r.Report != null || r.Verdict == null || r.Multi != null)
+		? r.Multi is { Pads.Count: > 1 } multi ? MultiAdapterCheck.Explain(multi) : AdapterCheck.Explain(r.Report)
+		: null;
 	public bool HasAdapterResult => !IsTesting && AdapterExplanation != null;
 	// The adapter step's instructions give way to its result (the verdict says what was tested).
 	public bool ShowsStepInstructions => !HasAdapterResult;

@@ -149,6 +149,72 @@ public class AudioDevicesTests
 	}
 
 	[Fact]
+	public void OutputVolume_IsTheDefaultOutputs_AndFollowsChangesMadeElsewhereWhenPolled()
+	{
+		Assert.Equal(0.5f, devices.Snapshot.RenderVolume);
+		Assert.False(devices.Snapshot.RenderMuted);
+		bool done = false;
+		devices.SetOutputVolume(0.3f, () => done = true);
+		Assert.True(done);
+		Assert.Equal([("pc-speaker", 0.3f)], audio.VolumeSets);
+		Assert.Equal(0.3f, devices.Snapshot.RenderVolume);
+		// The volume keys, then Windows' mute switch.
+		audio.VolumeElsewhere("pc-speaker", 0.62f);
+		audio.MuteElsewhere("pc-speaker", true);
+		devices.RefreshMute();
+		Assert.Equal(0.62f, devices.Snapshot.RenderVolume);
+		Assert.True(devices.Snapshot.RenderMuted);
+		// Another output is chosen: its own volume shows.
+		audio.VolumeElsewhere("headset", 0.8f);
+		audio.Switch(AudioFlow.Render, "headset");
+		Assert.Equal(0.8f, devices.Snapshot.RenderVolume);
+		Assert.False(devices.Snapshot.RenderMuted);
+	}
+
+	[Fact]
+	public void OutputMute_IsSetOnTheDefaultOutput_AndReadBack()
+	{
+		bool done = false;
+		devices.SetOutputMute(true, () => done = true);
+		Assert.True(done);
+		Assert.True(audio.GetMute("pc-speaker"));
+		Assert.True(devices.Snapshot.RenderMuted);
+		devices.SetOutputMute(false);
+		Assert.False(devices.Snapshot.RenderMuted);
+		// The microphone's switch is not touched.
+		Assert.False(audio.GetMute("pc-mic"));
+	}
+
+	[Fact]
+	public void OutputVolume_ADragSetsOnlyTheLatestLevel_AndEveryCallerHearsBack()
+	{
+		var queue = new Queue<Action>();
+		var later = new AudioDevices(audio, queue.Enqueue, log.Enqueue);
+		later.Start();
+		queue.Dequeue()();
+		int dones = 0;
+		later.SetOutputVolume(0.1f, () => dones++);
+		later.SetOutputVolume(0.2f, () => dones++);
+		later.SetOutputVolume(1.4f, () => dones++);
+		Assert.Single(queue);
+		queue.Dequeue()();
+		Assert.Equal([("pc-speaker", 1f)], audio.VolumeSets);
+		Assert.Equal(3, dones);
+		Assert.Equal(1f, later.Snapshot.RenderVolume);
+	}
+
+	[Fact]
+	public void OutputVolumeFailing_DoesNotThrow_AndIsLogged()
+	{
+		audio.ThrowOnVolume = true;
+		bool done = false;
+		devices.SetOutputVolume(0.9f, () => done = true);
+		Assert.True(done);
+		Assert.Equal(0.5f, devices.Snapshot.RenderVolume);
+		Assert.Contains(log, l => l.Contains("system volume: could not set the volume", StringComparison.Ordinal));
+	}
+
+	[Fact]
 	public void MicMuteFailing_DoesNotThrow_AndIsLogged()
 	{
 		audio.ThrowOnMute = true;

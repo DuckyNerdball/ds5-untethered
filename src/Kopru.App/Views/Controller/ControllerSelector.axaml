@@ -1,6 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Kopru.App.ViewModels"
              xmlns:c="using:Kopru.App.Controls"
              x:Class="Kopru.App.Views.ControllerSelector" x:DataType="vm:ControllerPickerViewModel" IsVisible="{Binding IsMulti}">
+  <UserControl.Styles>
+    <Style Selector="ToggleButton.compact"><Setter Property="Padding" Value="10,0" /></Style>
+  </UserControl.Styles>
   <!-- Several controllers: one chip per controller (slot and battery); a click selects the one the page shows -->
   <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{Binding Help}">
     <ItemsControl ItemsSource="{Binding Items}" AutomationProperties.Name="{Binding Label}">
@@ -9,10 +12,12 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ControllerChipViewModel">
+          <!-- 28 high, so the chips sit on the page title's row; with three or four controllers the number alone -->
           <ToggleButton Theme="{StaticResource ChipToggle}" IsChecked="{Binding IsSelected, Mode=OneWay}" Command="{Binding SelectCommand}"
+                        Height="28" CornerRadius="14" Classes.compact="{Binding Compact}"
                         ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding SlotText}">
             <StackPanel Orientation="Horizontal" Spacing="7">
-              <TextBlock Text="{Binding SlotText}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+              <TextBlock Text="{Binding ChipText}" VerticalAlignment="Center" TextWrapping="NoWrap" />
               <c:BatteryGlyph Level="{Binding BatteryPercent}" IsCharging="{Binding IsCharging}" IsKnown="{Binding HasBattery}"
                               Width="18" Height="9" VerticalAlignment="Center" />
             </StackPanel>

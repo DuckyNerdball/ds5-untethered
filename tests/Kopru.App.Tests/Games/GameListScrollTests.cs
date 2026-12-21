@@ -22,9 +22,10 @@ namespace Kopru.App.Tests;
 public sealed class GameListScrollTests(ITestOutputHelper output)
 {
 	// Window sizes and the fewest fully visible rows there: Supported Games "All" and "Installed" (the "Installed" view has a
-	// line under the list). Before the compact rows: 2/2, 2/2, 3/2 and 4/4.
+	// line under the list). Before the compact rows: 2/2, 2/2, 3/2 and 4/4. 2560x1440 is drawn at UiScale 2 since the cap
+	// went from 1.75 to 2 (the same 1280x720 layout as 1920x1080, larger), so it shows the same rows as 1920x1080.
 	public static readonly (double Width, double Height, int All, int Installed)[] RowSizes =
-		[(960, 640, 5, 4), (1100, 700, 4, 4), (1920, 1080, 6, 6), (2560, 1440, 8, 7)];
+		[(960, 640, 5, 4), (1100, 700, 4, 4), (1920, 1080, 6, 6), (2560, 1440, 6, 6)];
 
 	internal static GameCatalog LongCatalog { get; } = new(Enumerable.Range(1, 60)
 		.Select(i => new CatalogGame($"Test Game {i:00}", [$"TestGame{i:00}.exe"], null, i % 2 == 0, i % 3 != 0)));

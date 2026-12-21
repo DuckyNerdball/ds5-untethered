@@ -121,10 +121,39 @@ public class HapticsReportTests
 
 		BluetoothReports.BuildHaptics(Frames(i => i), Frames(i => -i), 9, 42, 0x20, report);
 
-		Assert.Equal(new byte[] { 0x32, 0x90, 0x91, 0x07, 0xFE, 0, 0, 0, 0, 0x20, 42, 0x92, 0x40 }, report[..13]);
+		Assert.Equal(new byte[] { 0x32, 0x90, 0x91, 0x07, 0xFE, 0x20, 0x20, 0x20, 0x20, 0x20, 42, 0x92, 0x40 }, report[..13]);
 		Assert.Equal((5, unchecked((byte)-5)), (report[13 + 10], report[13 + 11]));
 		Assert.All(report[77..138], b => Assert.Equal(0, b));
 		Assert.Equal(Crc.Compute(Crc.OutputSeed, report.AsSpan(0, 138)), BinaryPrimitives.ReadUInt32LittleEndian(report.AsSpan(138)));
+	}
+
+	// Issue #30: every buffer length slot of the control block (bytes 5..9) carries the depth, none is left at 0.
+	[Theory]
+	[InlineData(0x08)]
+	[InlineData(0x20)]
+	[InlineData(0x50)]
+	public void BufferDepth_FillsAllFiveSlots(byte depth)
+	{
+		byte[] report = new byte[142];
+
+		BluetoothReports.BuildHaptics(Frames(i => i), Frames(i => i), 0, 7, depth, report);
+
+		Assert.All(report[5..10], b => Assert.Equal(depth, b));
+		Assert.Equal((0xFE, 7), (report[4], report[10]));
+	}
+
+	// One rule for both reports: 0x32 keeps the haptics depth, 0x36 never goes below the depth PR #29 tested (80), and a
+	// larger haptics depth (KOPRU_HAPTICS_DEPTH) carries over to it, so both can be made equal.
+	[Theory]
+	[InlineData(0x08, 0x50)]
+	[InlineData(0x20, 0x50)]
+	[InlineData(0x50, 0x50)]
+	[InlineData(0x60, 0x60)]
+	public void SpeakerDepth_IsTheHapticsDepthButAtLeastTheSpeakerFloor(byte haptics, byte speaker)
+	{
+		Assert.Equal(0x20, BluetoothReports.DefaultBufferDepth);
+		Assert.Equal(80, BluetoothReports.SpeakerBufferDepth);
+		Assert.Equal(speaker, BluetoothReports.SpeakerDepth(haptics));
 	}
 
 	[Fact]

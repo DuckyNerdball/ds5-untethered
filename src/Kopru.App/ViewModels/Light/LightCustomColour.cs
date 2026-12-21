@@ -39,7 +39,7 @@ public sealed class CustomColourSwatch(Func<string> name) : ColourPreset(0, name
 // The Light page's custom colour: Custom after the six presets. While it is chosen its hex code stands where a preset's name
 // does, and a click on the swatch opens the colour disc (hue around it, saturation from the centre: the colour at full
 // value) with the hex code under it (#RRGGBB; anything else goes back to the colour when the box loses focus). The colour
-// applied stays Settings.LightbarColour (per profile); the custom colour is remembered in Settings.LightbarCustomColour
+// applied is the edited profile's LightbarColour (Target); the custom colour is remembered in Settings.LightbarCustomColour
 // (one for the app), so choosing a preset and Custom again brings it back. A colour that is no preset (a saved one, another
 // profile's) shows as Custom. While the disc is dragged, the light follows at most LiveInterval apart (the last value
 // always arrives).
@@ -137,19 +137,19 @@ public sealed partial class LightViewModel
 	// A colour waiting for the throttle (tests).
 	public bool HasPendingCustomColour => _pendingCustom != null;
 
-	private uint CurrentCustom => Settings.LightbarCustomColour ?? Settings.LightbarColour;
+	private uint CurrentCustom => Settings.LightbarCustomColour ?? Target.LightbarColour;
 
 	private void InitCustomColour()
 	{
 		Custom.Show(Settings.LightbarCustomColour);
 		SyncSelection();
-		Localizer.LanguageChanged += _ => Dispatcher.UIThread.Post(() =>
+		WeakLanguage.Subscribe(this, static vm => Dispatcher.UIThread.Post(() =>
 		{
-			OnPropertyChanged(nameof(WheelLabel));
-			OnPropertyChanged(nameof(HexLabel));
-			OnPropertyChanged(nameof(SelectedName));
-		});
-		Settings.PropertyChanged += OnLightSettingChanged;
+			vm.OnPropertyChanged(nameof(WheelLabel));
+			vm.OnPropertyChanged(nameof(HexLabel));
+			vm.OnPropertyChanged(nameof(SelectedName));
+		}));
+		Target.PropertyChanged += OnLightSettingChanged;
 	}
 
 	private void OnLightSettingChanged(object? sender, PropertyChangedEventArgs e)
@@ -164,7 +164,7 @@ public sealed partial class LightViewModel
 	// The swatch for the applied colour: its preset, else Custom holding it.
 	private void SyncSelection()
 	{
-		uint colour = Settings.LightbarColour;
+		uint colour = Target.LightbarColour;
 		ColourPreset? preset = Presets.FirstOrDefault(p => p.Rgb == colour);
 		_syncing = true;
 		try
@@ -263,7 +263,7 @@ public sealed partial class LightViewModel
 		_syncing = true;
 		try
 		{
-			Settings.LightbarColour = rgb;
+			Target.LightbarColour = rgb;
 		}
 		finally
 		{

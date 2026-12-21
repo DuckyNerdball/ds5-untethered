@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Text.RegularExpressions;
+using CommunityToolkit.Mvvm.Input;
 using Kopru.App.Services;
 using Kopru.Core.Audio;
 using Kopru.Core.Localization;
@@ -8,8 +9,10 @@ namespace Kopru.App.ViewModels;
 
 // One entry of a device picker: a short name (the controller's own endpoints get plain names, read in the current
 // language), the Windows name for the tooltip. Key: what tells two lists apart (the shown names aside).
-public sealed class AudioDeviceItem(string id, Func<string> name, string fullName, bool isPad, string key) : LabelledChoice(name)
+public sealed class AudioDeviceItem(string id, Func<string> name, string fullName, bool isPad, string key, Func<string>? quickName = null) : LabelledChoice(name)
 {
+	// The closed Overview picker's name: the controller's own endpoints just "Controller" (with its number when several run).
+	public string QuickName => quickName?.Invoke() ?? Name;
 	public string Id { get; } = id;
 	public string FullName { get; } = fullName;
 	public bool IsPad { get; } = isPad;
@@ -20,7 +23,8 @@ public sealed class AudioDeviceItem(string id, Func<string> name, string fullNam
 // active endpoints of each flow with the Windows default selected, following changes made anywhere (Windows settings,
 // the default device guard) live. Choosing an entry makes it the Windows default for every role (Core AudioDevices); the
 // default device guard counts it as the user's own choice. Disabled with a one-line reason when setting the default does
-// not work here.
+// not work here. Also the default output's volume and mute switch (Quick Settings' System Volume row), following the
+// volume keys and Windows' own sliders.
 public sealed partial class AudioDevicesViewModel : ViewModelBase
 {
 	private readonly IControllerService _service;
@@ -33,6 +37,13 @@ public sealed partial class AudioDevicesViewModel : ViewModelBase
 	private bool _headphones;
 	private bool _headsetMic;
 	private string _errorText = string.Empty;
+	private double _outputVolume;
+	private int _volumeWrites;
+	private double _inputVolume;
+	private int _inputWrites;
+
+	// One click of the - / + buttons: Windows' own volume key step.
+	public const double VolumeStep = 2;
 
 	public AudioDevicesViewModel(IControllerService service)
 	{
@@ -45,7 +56,7 @@ public sealed partial class AudioDevicesViewModel : ViewModelBase
 			_devices.Start();
 		}
 		// The mic state words follow the language (SnapshotChanged); the lists stay, only the item names change.
-		Localizer.LanguageChanged += _ => RunOnUi(() => Apply(Snapshot, force: true));
+		WeakLanguage.Subscribe(this, static vm => RunOnUi(() => vm.Apply(vm.Snapshot, force: true)));
 		// Headphones (and a headset's mic) in the controller's jack: the controller's endpoints are named for them.
 		_headphones = service.HeadphonesPlugged;
 		_headsetMic = service.MicrophonePlugged;
@@ -122,6 +133,116 @@ public sealed partial class AudioDevicesViewModel : ViewModelBase
 
 	private AudioFlow _errorFlow;
 
+	public string VolumeLabel => Text.SystemVolume();
+	public string VolumeTip => Text.SystemVolumeTip();
+	public string VolumeMuteTip => OutputMuted ? Text.SystemVolumeUnmute() : Text.SystemVolumeMute();
+
+	// The default output's volume can be read (and so set) here.
+	public bool HasOutputVolume => _devices != null && Snapshot.RenderVolume != null;
+
+	// The default output's master volume in percent (Windows' volume slider). A change sets it at once; while the user's
+	// changes are on their way the polled value does not pull the slider back.
+	public double OutputVolume
+	{
+		get => _outputVolume;
+		set
+		{
+			value = Math.Clamp(Math.Round(value), 0, 100);
+			if (_syncing || _devices == null || value == _outputVolume)
+			{
+				return;
+			}
+			_outputVolume = value;
+			OnPropertyChanged();
+			OnPropertyChanged(nameof(OutputVolumeText));
+			_volumeWrites++;
+			_devices.SetOutputVolume((float)(value / 100), () => RunOnUi(() =>
+			{
+				if (--_volumeWrites == 0)
+				{
+					Apply(_devices.Snapshot, force: true);
+				}
+			}));
+		}
+	}
+
+	public string OutputVolumeText => Text.PercentValue(_outputVolume);
+
+	public bool OutputMuted => Snapshot.RenderMuted == true;
+
+	// The speaker icon beside the slider: mutes or unmutes the default output.
+	[RelayCommand]
+	private void ToggleOutputMute()
+	{
+		if (_devices is { } devices && HasOutputVolume)
+		{
+			devices.SetOutputMute(!OutputMuted, () => RunOnUi(() => Apply(devices.Snapshot, force: true)));
+		}
+	}
+
+	public string VolumeDownTip => Text.VolumeDown();
+	public string VolumeUpTip => Text.VolumeUp();
+
+	[RelayCommand]
+	private void OutputVolumeDown() => OutputVolume = Math.Max(0, _outputVolume - VolumeStep);
+
+	[RelayCommand]
+	private void OutputVolumeUp() => OutputVolume = Math.Min(100, _outputVolume + VolumeStep);
+
+	public string MicVolumeLabel => Text.MicVolume();
+	public string MicVolumeTip => Text.MicVolumeTip();
+
+	// The microphone row's own name on its icon (tooltip and screen readers).
+	public string MicRowName => Text.QuickMicrophone();
+	public string MicMuteTip => InputMuted ? Text.MicUnmute() : Text.MicMute();
+
+	// The default microphone's level can be read (and so set) here.
+	public bool HasInputVolume => _devices != null && Snapshot.CaptureVolume != null;
+
+	// The default microphone's level in percent (Windows' microphone volume); like OutputVolume.
+	public double InputVolume
+	{
+		get => _inputVolume;
+		set
+		{
+			value = Math.Clamp(Math.Round(value), 0, 100);
+			if (_syncing || _devices == null || value == _inputVolume)
+			{
+				return;
+			}
+			_inputVolume = value;
+			OnPropertyChanged();
+			OnPropertyChanged(nameof(InputVolumeText));
+			_inputWrites++;
+			_devices.SetInputVolume((float)(value / 100), () => RunOnUi(() =>
+			{
+				if (--_inputWrites == 0)
+				{
+					Apply(_devices.Snapshot, force: true);
+				}
+			}));
+		}
+	}
+
+	public string InputVolumeText => Text.PercentValue(_inputVolume);
+
+	public bool InputMuted => Snapshot.CaptureMuted == true;
+
+	[RelayCommand]
+	private void ToggleInputMute()
+	{
+		if (_devices is { } devices && HasInputVolume)
+		{
+			devices.SetMicMute(!InputMuted, _ => RunOnUi(() => Apply(devices.Snapshot, force: true)));
+		}
+	}
+
+	[RelayCommand]
+	private void InputVolumeDown() => InputVolume = Math.Max(0, _inputVolume - VolumeStep);
+
+	[RelayCommand]
+	private void InputVolumeUp() => InputVolume = Math.Min(100, _inputVolume + VolumeStep);
+
 	// Mutes or unmutes the selected (default) microphone; the snapshot follows.
 	public void SetMicMute(bool muted) => _devices?.SetMicMute(muted);
 
@@ -178,6 +299,24 @@ public sealed partial class AudioDevicesViewModel : ViewModelBase
 			OnPropertyChanged(nameof(ShowsUnavailable));
 			OnPropertyChanged(nameof(UnavailableText));
 			OnPropertyChanged(nameof(UnavailableShortText));
+			if (_volumeWrites == 0 && snapshot.RenderVolume is float volume && Math.Round(volume * 100) != _outputVolume)
+			{
+				_outputVolume = Math.Round(volume * 100);
+				OnPropertyChanged(nameof(OutputVolume));
+				OnPropertyChanged(nameof(OutputVolumeText));
+			}
+			if (_inputWrites == 0 && snapshot.CaptureVolume is float mic && Math.Round(mic * 100) != _inputVolume)
+			{
+				_inputVolume = Math.Round(mic * 100);
+				OnPropertyChanged(nameof(InputVolume));
+				OnPropertyChanged(nameof(InputVolumeText));
+			}
+			OnPropertyChanged(nameof(HasInputVolume));
+			OnPropertyChanged(nameof(InputMuted));
+			OnPropertyChanged(nameof(MicMuteTip));
+			OnPropertyChanged(nameof(HasOutputVolume));
+			OnPropertyChanged(nameof(OutputMuted));
+			OnPropertyChanged(nameof(VolumeMuteTip));
 		}
 		finally
 		{
@@ -207,7 +346,8 @@ public sealed partial class AudioDevicesViewModel : ViewModelBase
 			Func<string> name = flow == AudioFlow.Render
 				? headset ? () => Text.ControllerHeadphonesDevice(slot) : () => Text.ControllerSpeakerDevice(slot)
 				: headset ? () => Text.HeadsetMicDevice(slot) : () => Text.ControllerMicDevice(slot);
-			list.Add(new AudioDeviceItem(e.Id, name, e.Name, true, $"{e.Id}|{e.Name}|pad|{slot}|{(headset ? "headset" : "")}"));
+			list.Add(new AudioDeviceItem(e.Id, name, e.Name, true, $"{e.Id}|{e.Name}|pad|{slot}|{(headset ? "headset" : "")}",
+				() => slot is int s ? Text.ControllerSlotName(s) : Text.CardController()));
 		}
 		// The controller first, then the PC's devices by name.
 		list.AddRange(entries.Where(e => !e.IsPad).Select(e => (Entry: e, Short: ShortName(e.Name)))

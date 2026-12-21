@@ -8,7 +8,7 @@ namespace Kopru.App.Views;
 // window on every pixel, and the rounding never makes the factor larger than the exact ratio): the layout therefore always
 // sees at least 1100x700, whatever the window size. Whatever is left over in the other direction goes to the pages' own
 // rules (centred column, top-aligned cards). It stays between MinFactor (the window's minimum size, rounded down) and Max
-// (beyond it the content stays centred). Sizes are DIPs, so the system's display scaling multiplies on top.
+// (beyond it the content stays centred); just above 1 it stays 1 (see Factor). Sizes are DIPs, so the system's display scaling multiplies on top.
 public static class UiScale
 {
 	public const double DesignWidth = 1100;
@@ -16,7 +16,8 @@ public static class UiScale
 	// MainWindow's MinWidth / MinHeight (a test keeps them in step).
 	public const double MinWindowWidth = 960;
 	public const double MinWindowHeight = 640;
-	public const double Max = 1.75;
+	// 2.0: a 4K screen at 100 % gets the design at 1920x1080 (2.25 is too big on 1440p).
+	public const double Max = 2.0;
 	public const double Step = 0.05;
 
 	// The factor at the window's minimum size: 960x640 gives 0.85 (the exact ratio, 0.873, rounded down).
@@ -28,7 +29,9 @@ public static class UiScale
 		{
 			return 1;
 		}
-		return Math.Clamp(RoundDown(Math.Min(width / DesignWidth, height / DesignHeight)), MinFactor, Max);
+		double factor = Math.Clamp(RoundDown(Math.Min(width / DesignWidth, height / DesignHeight)), MinFactor, Max);
+		// 1.05 (1366x768) stays 1.0: five per cent buys nothing, and 1 DIP lines stay whole pixels.
+		return factor is > 1.0 and < 1.075 ? 1.0 : factor;
 	}
 
 	// Down to a whole Step (with a little tolerance so exact multiples such as 1.5 stay themselves).

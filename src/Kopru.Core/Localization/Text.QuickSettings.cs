@@ -61,13 +61,6 @@ public static partial class Text
 	// Added to the tooltip of a setting Low Power overrides while it is on.
 	public static string QuickOverriddenByLowPower(Language? l = null) => T(l, "Quick.OverriddenByLowPower");
 
-	// The Overview's live meters: the two haptic motors and the triggers.
-	public static string LiveLeftHapticsTip(Language? l = null) => T(l, "Live.LeftHapticsTip");
-
-	public static string LiveRightHapticsTip(Language? l = null) => T(l, "Live.RightHapticsTip");
-
-	public static string LiveTriggerTip(Language? l = null) => T(l, "Live.TriggerTip");
-
 	// Tooltip of the battery reading in the Overview's hero.
 	public static string HeroBatteryTip(Language? l = null) => T(l, "Hero.BatteryTip");
 

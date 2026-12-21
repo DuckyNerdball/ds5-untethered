@@ -38,6 +38,9 @@ internal sealed class FakeOpusEncoder : IOpusEncoder
 
 public class SpeakerAudioTests
 {
+	// The built-in speaker's level for a mono mix of `level` (SpeakerAudioSender.SpeakerGain).
+	internal static int Speaker(double level) => (int)Math.Round(level * SpeakerAudioSender.SpeakerGain);
+
 	private static byte[] FourChannel(int frames, Func<int, (short L, short R, short H)> sample)
 	{
 		byte[] audio = new byte[frames * 8];
@@ -61,15 +64,12 @@ public class SpeakerAudioTests
 		byte[] report = new byte[547];
 		SpeakerReports.Build(left, right, opus, headset: false, sequence: 5, counter: 9, bufferDepth: 0x20, report);
 		byte[] haptics = new byte[142];
-		BluetoothReports.BuildHaptics(left, right, 5, 9, 0x20, haptics);
+		// The 0x32 layout with the speaker depth in all five buffer length slots (the haptics-only 0x20 is raised).
+		BluetoothReports.BuildHaptics(left, right, 5, 9, BluetoothReports.SpeakerBufferDepth, haptics);
 
 		Assert.Equal(0x36, report[0]);
-		Assert.Equal(haptics.AsSpan(1, 4).ToArray(), report.AsSpan(1, 4).ToArray());
-		for (int i = 5; i <= 9; i++)
-		{
-			Assert.Equal(SpeakerReports.MinAudioBufferDepth, report[i]);
-		}
-		Assert.Equal(haptics.AsSpan(10, 67).ToArray(), report.AsSpan(10, 67).ToArray());
+		Assert.Equal(haptics.AsSpan(1, 76).ToArray(), report.AsSpan(1, 76).ToArray());
+		Assert.All(report[5..10], b => Assert.Equal(BluetoothReports.SpeakerBufferDepth, b));
 		Assert.Equal(0x93, report[77]);
 		Assert.Equal(200, report[78]);
 		Assert.Equal(opus, report.AsSpan(79, 200).ToArray());
@@ -143,19 +143,38 @@ public class SpeakerAudioTests
 		for (int i = 0; i < 48000; i++)
 		{
 			short v = (short)Math.Round(10000 * Math.Sin(2 * Math.PI * 1000 * i / 48000.0));
-			resampler.Process(v, v, (l, _) => output.Add(l));
+			resampler.Process(v, v, (l, _) => output.Add((short)MathF.Round(l)));
 		}
-		// 1 kHz at 48 kHz in -> the same 1 000 cycles in one second of 45 kHz output.
+		// 1 kHz at 48 kHz in -> the same 1 000 cycles in one second of 45 kHz output (counted past the first 100 samples:
+		// the band-limited start of the tone rings around zero for a few samples).
 		int crossings = 0;
-		for (int i = 1; i < output.Count; i++)
+		for (int i = 101; i < output.Count; i++)
 		{
 			if (output[i - 1] < 0 && output[i] >= 0)
 			{
 				crossings++;
 			}
 		}
-		Assert.InRange(crossings, 998, 1001);
+		Assert.InRange(crossings, 995, 1000);
 		Assert.InRange(output.Max(), (short)9900, (short)10000);
+	}
+
+	[Fact]
+	public void LimiterComesAfterTheResampler_SoItsOvershootStaysUnderTheCeiling()
+	{
+		// A full-scale square wave: the band-limited resampler overshoots its steps (Gibbs) past full scale, which only a
+		// limiter placed after it can keep under the ceiling (one before it would let ~9 % overshoot through). Was the
+		// tanh soft-clip's ceiling (27850, -1.4 dBFS); now the limiter's -1.5 dBFS (27570), reached but never passed.
+		FakeOpusEncoder encoder = new();
+		using SpeakerAudioSender sender = new(encoder) { Headset = true };
+		byte[] opus = new byte[200];
+		sender.Push(FourChannel(9600, i => (i / 24 % 2 == 0 ? (short)32767 : (short)-32767, (short)32767, 0)));
+		int peak = 0;
+		while (sender.TakeFrame(opus))
+		{
+			peak = Math.Max(peak, encoder.Frames[^1].Max(s => Math.Abs((int)s)));
+		}
+		Assert.InRange(peak, 27000, (int)PeakLimiter.Ceiling + 1);
 	}
 
 	[Fact]
@@ -171,9 +190,10 @@ public class SpeakerAudioTests
 		Assert.All(opus, b => Assert.Equal(0xAB, b));
 		short[] frame = encoder.Frames[^1];
 		Assert.Equal(960, frame.Length);
-		Assert.Equal(0, frame[0]); // fades in on cold start
-		Assert.Equal(1000, frame[400]);
-		Assert.Equal(1000, frame[401]);
+		Assert.Equal(0, frame[0]); // fades in on cold start; 400 is past the fade and the resampler's band-limited start
+		// (2000 + 0) / 2, times the speaker gain.
+		Assert.InRange(frame[400], Speaker(1000) - 1, Speaker(1000) + 1);
+		Assert.Equal(frame[400], frame[401]);
 
 		sender.Headset = true;
 		sender.Push(FourChannel(2048, _ => (2000, -2000, 500)));
@@ -196,7 +216,9 @@ public class SpeakerAudioTests
 		{
 			sender.Push(audio.AsSpan(i, Math.Min(3, audio.Length - i)));
 		}
-		Assert.InRange(sender.Buffered, 479, 481);
+		// 512 in -> 480 resampled, less the limiter's delay line (its last 2.8 ms come out with the next audio, or when the
+		// game stops sending).
+		Assert.InRange(sender.Buffered, 479 - PeakLimiter.Delay, 481 - PeakLimiter.Delay);
 		sender.Push(FourChannel(48000, _ => (1, 1, 0)));
 		Assert.Equal(SpeakerAudioSender.MaxBufferedSamples, sender.Buffered);
 	}
@@ -229,7 +251,7 @@ public class SpeakerAudioTests
 		}
 		Assert.True(sender.TakeFrame(opus)); // nothing new arrived for a while: the sound goes out, faded and padded at its end
 		Assert.Equal(0, encoder.Frames[^1][0]); // cold-start fade-in
-		Assert.Equal(3000, encoder.Frames[^1][280]); // full level between fade-in and fade-out
+		Assert.InRange(encoder.Frames[^1][280], Speaker(3000) - 1, Speaker(3000) + 1); // full level (with the speaker gain): past the fade-in and the resampler's start, before the fade-out
 		Assert.Equal(0, encoder.Frames[^1][^1]);
 		Assert.False(sender.TakeFrame(opus));
 		Assert.Equal(0, sender.Underruns); // the end of a sound is not an underrun
@@ -268,9 +290,9 @@ public class SpeakerAudioTests
 		}
 		Assert.Equal(0, sender.Underruns);
 		Assert.True(frames > 175);
-		// No sample of silence inside the sound: every frame sent while the game was sending is full (the resampler's very
-		// first sample starts from its silent state).
-		Assert.All(encoder.Frames, f => Assert.DoesNotContain((short)0, f.Skip(2)));
+		// No sample of silence inside the sound: every frame sent while the game was sending is full (the resampler's first
+		// output samples come out of its silent history: half its taps, plus the kernel's own ramp).
+		Assert.All(encoder.Frames.Select((f, i) => i == 0 ? f.Skip(2 * StereoResampler.Taps) : f), f => Assert.DoesNotContain((short)0, f));
 	}
 
 	[Fact]

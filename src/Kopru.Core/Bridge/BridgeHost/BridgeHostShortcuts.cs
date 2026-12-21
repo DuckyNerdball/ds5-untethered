@@ -14,6 +14,9 @@ public sealed partial class BridgeHost
 	// Applied to the input of every connection; subscribe to Triggered (raised on the input thread).
 	public ShortcutProcessor Shortcuts { get; } = new();
 
+	// The user's button combos (keyboard shortcuts through InputSink), applied to the input of every connection.
+	public ComboProcessor Combos { get; } = new();
+
 	// Shows a pattern on the player LEDs for a moment, then puts the user's light back (a game's own light comes back with
 	// its next output). False while no controller session is open.
 	public bool ShowPlayerLeds(byte pattern, TimeSpan? duration = null)

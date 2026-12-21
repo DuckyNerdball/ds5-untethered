@@ -189,9 +189,19 @@ internal static class ContextScene
 			vm.Navigate(vm.Overview);
 			await Shot(new ContextShot("overview", vm.Overview.Title, vm.Overview.Title), window);
 
-			vm.Overview.Live.SelectedView = LivePanelViewModel.SignalsView;
-			await Shot(new ContextShot("overview-signals", vm.Overview.Title, vm.Overview.Title + " (" + Strip(Text.LiveViewSignals()) + ")"), window);
-			vm.Overview.Live.SelectedView = LivePanelViewModel.LinkView;
+			// A second controller on a profile of its own: its card beside the hero, the own-profile notes on the quick rows.
+			var second = new ControllerEntry("pad-b", 2, "DualSense Edge", true, true, 45, true, Kopru.Core.Bridge.BridgeState.Running);
+			fake.ControllerList.Add(second);
+			fake.RaiseStateChanged();
+			Kopru.Core.Profiles.ControllerProfile own = vm.Settings.Profiles.Create("Profile 2", vm.Settings.CaptureValues())!;
+			vm.Settings.AssignControllerProfile(second.Id, own.Id);
+			vm.Overview.Picker.Refresh();
+			await Shot(new ContextShot("overview-pads2", vm.Overview.Title, vm.Overview.Title + " (2)"), window);
+			vm.Settings.AssignControllerProfile(second.Id, null);
+			vm.Settings.Profiles.Delete(own.Id);
+			fake.ControllerList.Remove(second);
+			fake.RaiseStateChanged();
+			vm.Overview.Picker.Refresh();
 
 			vm.OpenController(ControllerPageViewModel.TestTab);
 			fake.LiveHandler!(TesterTests.Sample);
@@ -252,6 +262,13 @@ internal static class ContextScene
 					await Shot(new ContextShot($"settings-profile-editor-{id}-{viewId}", vm.SettingsPage.Title,
 						Strip(Text.ProfileEditSettings()) + " (" + Strip(editor.Tabs[seg].Name) + ": " + Strip(editor.SelectedVibrationView!.Name) + ")"), window);
 				}
+				// Turn Sound Into Haptics on while no game from the list runs: the waiting status and how to add a game.
+				fake.AudioHapticsStatus = new AudioHapticsStatus(AudioHapticsStatusKind.WaitingForGame);
+				editor.AudioHaptics.On = true;
+				await Shot(new ContextShot($"settings-profile-editor-{id}-audio-waiting", vm.SettingsPage.Title,
+					Strip(Text.ProfileEditSettings()) + " (" + Strip(editor.Tabs[seg].Name) + ": " + Strip(Text.AudioHapticsLabel()) + ", " + Strip(Text.AudioHapticsStatusWaiting()) + ")"), window);
+				editor.AudioHaptics.On = false;
+				fake.AudioHapticsStatus = AudioHapticsStatus.Off;
 				editor.ShowVibration(VibrationView.GameEffects);
 			}
 			editor.CloseCommand.Execute(null);
@@ -328,9 +345,22 @@ internal static class ContextScene
 				}
 			}
 
-			// A search that finds nothing.
+			// A listed game that is not running, with Turn Sound Into Haptics on: it waits for this game.
 			panel.CloseCommand.Execute(null);
 			vm.SupportedGames.ShowUnsupported = false;
+			Dispatcher.UIThread.RunJobs();
+			vm.SupportedGames.OpenGameCommand.Execute(vm.SupportedGames.Games.Single(g => g.Name == "Hollow Tide"));
+			panel = vm.SupportedGames.Panel;
+			panel.UseOwnSettingsCommand.Execute(null);
+			panel.SaveProfileNameCommand.Execute(null);
+			panel.SelectedSegment = GamePanelViewModel.VibrationSegment;
+			panel.ShowVibration(VibrationView.Rumble);
+			panel.AudioHaptics.On = true;
+			await shot(new ContextShot("dialog-game-panel-vibration-audio-waiting", games,
+				"Game Panel: " + Strip(panel.Tabs[GamePanelViewModel.VibrationSegment].Name) + ": " + Strip(Text.AudioHapticsLabel()) + ", " + Strip(Text.AudioHapticsStatusWaiting())), window);
+
+			// A search that finds nothing.
+			panel.CloseCommand.Execute(null);
 			vm.SupportedGames.SearchText = "Quasar";
 			Dispatcher.UIThread.RunJobs();
 			await shot(new ContextShot("games-no-results", games, games + " (No Results)"), window);
@@ -418,7 +448,7 @@ internal static class ContextScene
 			new(NotificationType.BatteryCritical, NotificationKind.Error, Text.NotifyBatteryCriticalTitle(), Text.NotifyBatteryCriticalBody(5), AppPage.Overview, 5),
 			new(NotificationType.Charged, NotificationKind.Success, Text.NotifyChargedTitle(), Text.NotifyChargedBody(), AppPage.Overview, 100),
 			new(NotificationType.SteamInput, NotificationKind.Warning, Text.NotifySteamInputTitle(), Text.NotifySteamInputBody(), AppPage.Overview),
-			new(NotificationType.PoweredOffIdle, NotificationKind.Info, Text.NotifyPoweredOffTitle(), Text.NotifyPoweredOffBody(), AppPage.SettingsGeneral),
+			new(NotificationType.PoweredOffIdle, NotificationKind.Info, Text.NotifyPoweredOffTitle(), Text.NotifyPoweredOffBody(), AppPage.ControllerPower),
 			new(NotificationType.BridgeError, NotificationKind.Error, Text.NotifyBridgeErrorTitle(), NotificationCenter.BridgeReason(Kopru.Core.Bridge.BridgeError.NoCapture),
 				AppPage.Overview),
 			new(NotificationType.HidHideMissing, NotificationKind.Warning, Text.NotifyHidHideTitle(), Text.NotifyHidHideBody(), AppPage.Overview),

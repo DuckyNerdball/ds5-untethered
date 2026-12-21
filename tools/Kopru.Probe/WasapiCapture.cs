@@ -76,7 +76,7 @@ internal static class WasapiCapture
 
 	// Plays `duration` on the render endpoint with this index: source(t) gives the sample (-1..1) at t seconds after the
 	// stream start, written to the first two channels only (any further channels, e.g. a DualSense's haptics pair, stay 0).
-	public static RenderResult Play(int endpointIndex, TimeSpan duration, Func<double, float> source)
+	public static RenderResult Play(int endpointIndex, TimeSpan duration, Func<double, float> source, int firstChannel = 0)
 	{
 		RenderResult? result = null;
 		WithEndpoints(true, (index, device) =>
@@ -85,7 +85,7 @@ internal static class WasapiCapture
 			{
 				return false;
 			}
-			result = PlayTo(device, duration, source);
+			result = PlayTo(device, duration, source, firstChannel);
 			return true;
 		});
 		return result ?? throw new InvalidOperationException("render endpoint went away");
@@ -173,7 +173,7 @@ internal static class WasapiCapture
 		}
 	}
 
-	private static RenderResult PlayTo(IMMDevice device, TimeSpan duration, Func<double, float> source)
+	private static RenderResult PlayTo(IMMDevice device, TimeSpan duration, Func<double, float> source, int firstChannel)
 	{
 		IAudioClient? client = null;
 		IAudioRenderClient? render = null;
@@ -204,7 +204,7 @@ internal static class WasapiCapture
 				{
 					long n = written + i;
 					float v = n < total ? source(n / (double)f.Rate) : 0f;
-					for (int ch = 0; ch < Math.Min(2, f.Channels); ch++)
+					for (int ch = firstChannel; ch < Math.Min(firstChannel + 2, f.Channels); ch++)
 					{
 						Encode(v, bytes.AsSpan(i * f.BlockAlign + ch * bytesPerSample, bytesPerSample), f.Float);
 					}

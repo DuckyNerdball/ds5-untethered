@@ -199,8 +199,18 @@ public class LinkQualityAppTests
 		Assert.Equal(10, graph.Maximum);
 		// The limit is above the scale: not drawn.
 		Assert.False(graph.ShowsLimit);
-		Assert.True(note.IsEffectivelyVisible);
+		// (1100x700 is a short page: the "Last 60 s" line is hidden there, the chart's tooltip says it.)
+		Assert.False(note.IsEffectivelyVisible);
 		Assert.Equal(Text.LiveLast60s(), note.Text);
+		Panel chartPanel = window.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "ChartPanel");
+		// (The tooltip's content takes the chart's data context once shown.)
+		StackPanel chartTip = (StackPanel)ToolTip.GetTip(chartPanel)!;
+		chartTip.DataContext = chartPanel.DataContext;
+		Settle();
+		Assert.Equal(Text.LiveLast60s(), chartTip.Children.OfType<TextBlock>().First().Text);
+		window.Height = 1000;
+		Settle();
+		Assert.True(note.IsEffectivelyVisible);
 		Assert.Equal("ms", graph.Unit);
 		// The area is the worst delay of each second (what the limit is about), in the verdict's colour; the thin line the
 		// typical delay.

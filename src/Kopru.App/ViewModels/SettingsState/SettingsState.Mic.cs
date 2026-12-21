@@ -27,7 +27,9 @@ public sealed partial class SettingsState
 	// Muted only while the feature is on; Live (the mute LED) follows a selected PC microphone instead.
 	public MicSettings ToMicSettings() => new(MicEnabled, Math.Clamp(MicGain / 100, 0, MaxMicGain / 100), MicNoiseGate, MicEnabled && MicMuted)
 	{
-		Live = ControllerMicSelected ? null : PcMicMuted != true
+		Live = ControllerMicSelected ? null : PcMicMuted != true,
+		LedWhenLive = MicLedWhenLive,
+		LedOff = MicLedOff
 	};
 
 	// Turning the mic off ends a mute of the button's "Mute" mode.
@@ -37,6 +39,7 @@ public sealed partial class SettingsState
 		if (!value)
 		{
 			MicMuted = false;
+			ClearOwnMics();
 		}
 		NotifyMicState();
 	}
@@ -49,5 +52,7 @@ public sealed partial class SettingsState
 		MicGain = Math.Clamp(saved.MicGain, 0, MaxMicGain);
 		MicNoiseGate = saved.MicNoiseGate;
 		MicButtonMode = saved.MicButtonMode;
+		MicLedWhenLive = saved.MicLedWhenLive;
+		MicLedOff = saved.MicLedOff;
 	}
 }

@@ -15,7 +15,8 @@ namespace Kopru.App.Controls;
 // A stick card with height to spare in the wide arrangement puts its circle above its sliders. Every card first gets its
 // natural height. Height left over up to TargetHeight goes to the content, each part up to a
 // cap: the gaps grow a little, the stick circles (sized here, StickSize) and the controller picture grow;
-// beyond the caps the rest stays below the cards. With less height than the cards need, they keep their natural height
+// beyond the caps the cards stop growing (a card never stretches past what its content can use) and the rest stays below
+// them. With less height than the cards need, they keep their natural height
 // and the page scrolls (a fallback: UiScale gives the layout at least 1100x700, where the cards fit).
 public sealed class TesterLayout : Panel
 {
@@ -151,10 +152,15 @@ public sealed class TesterLayout : Panel
 		double Above(double room) => Math.Clamp(StickMin + room - tallSticks, StickMin, tallCap);
 
 		double stickRow, triggerRow = triggers, stageHeight, topRow = 0;
+		double bottom = height;
 		if (IsWide)
 		{
-			stickRow = height - g - triggerRow;
-			stageHeight = Math.Clamp(height - cal - motion - 2 * g, stageMin, stageMax);
+			// The stick row grows only while its circle can (to its cap, beside or above the sliders); past that the cards
+			// keep their height and the rest stays below them. The middle column ends with the sides.
+			double stickRowMax = Math.Max(sticksAtCap, tallSticks + tallCap - StickMin);
+			stickRow = Math.Max(sticks, Math.Min(height - g - triggerRow, stickRowMax));
+			bottom = Math.Max(stickRow + g + triggerRow, stageMin + cal + motion + 2 * g);
+			stageHeight = Math.Clamp(bottom - cal - motion - 2 * g, stageMin, stageMax);
 		}
 		else
 		{
@@ -188,8 +194,9 @@ public sealed class TesterLayout : Panel
 			y += stageHeight + g;
 			_slots[Calibration] = new Rect(side + g, y, middle, cal);
 			y += cal + g;
-			// Motion takes what is left down to the bottom, so the middle column ends with the sides.
-			_slots[Motion] = new Rect(side + g, y, middle, Math.Max(motion, height - y));
+			// Motion at its own height: stretched down to the sides' bottom it showed an empty band under its numbers once the
+			// stage had reached its largest size (1440p and up); the middle column may then end above the sides.
+			_slots[Motion] = new Rect(side + g, y, middle, motion);
 		}
 		else
 		{

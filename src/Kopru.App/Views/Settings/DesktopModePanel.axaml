@@ -37,8 +37,9 @@
                         AutomationProperties.Name="{Binding AutoOffLabel}" AutomationProperties.HelpText="{Binding AutoOffHint}" />
         </Grid>
         <Border Classes="divider" />
-        <!-- Which stick moves the pointer (the other scrolls): a two-step choice beside the name -->
-        <Grid Classes="settingRow stack inline" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding PointerStickHint}">
+        <!-- Which stick moves the pointer (the other scrolls): a two-step choice beside the name. The first row takes the row's
+             height (it is at least SettingRowHeight), so the choice sits in the middle, clear of the separators above and below -->
+        <Grid Classes="settingRow stack inline" ColumnDefinitions="*,Auto" RowDefinitions="*,Auto" ToolTip.Tip="{Binding PointerStickHint}">
           <StackPanel Classes="text">
             <TextBlock Classes="label" Text="{Binding PointerStickLabel}" />
           </StackPanel>
@@ -47,7 +48,7 @@
         </Grid>
         <Border Classes="divider" />
         <!-- Which touchpad press right clicks (Off: every press is a left click), a three-step choice like the stick's -->
-        <Grid Classes="settingRow stack inline" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding RightClickHint}">
+        <Grid Classes="settingRow stack inline" ColumnDefinitions="*,Auto" RowDefinitions="*,Auto" ToolTip.Tip="{Binding RightClickHint}">
           <StackPanel Classes="text">
             <TextBlock Classes="label" Text="{Binding RightClickLabel}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RightClickLabel}" />
           </StackPanel>

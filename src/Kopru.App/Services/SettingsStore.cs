@@ -48,6 +48,15 @@ public sealed class AppSettings
 	// MicMuteWindows option is gone: the button now mutes a selected PC microphone itself.
 	public Kopru.Core.Audio.MicButtonMode MicButtonMode { get; set; }
 
+	// The mic button's light is lit while the microphone is live (missing in older files: on, as before); off: dark while
+	// live, lit while muted or off.
+	public bool MicLedWhenLive { get; set; } = true;
+	public bool MicLedOff { get; set; }
+
+	// The low battery notification's level in percent, steps of 10 (missing in older files: 20, as before); 0 turns the
+	// low and critical battery notifications off.
+	public double LowBatteryAlert { get; set; } = 20;
+
 	// Turn the controller off after IdlePowerOffMinutes (missing in older files: off).
 	public bool PowerOffWhenIdle { get; set; }
 
@@ -199,6 +208,10 @@ public sealed class AppSettings
 
 	// Desktop mode tuning (missing in older files: the defaults). Whether it is on is not saved.
 	public Kopru.Core.Input.DesktopModeSettings? DesktopMode { get; set; }
+
+	// Button combos and the keyboard shortcuts they send (missing in older files, and not written while there are none: none).
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public Kopru.Core.Input.ComboSet? ButtonCombos { get; set; }
 
 	// Older versions: the per-exe mode choice and games learned as native. Read once to migrate, never written again.
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

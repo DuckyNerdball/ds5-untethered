@@ -19,10 +19,10 @@ public sealed partial class RemapViewModel
 
 	public GyroTargetOption? SelectedGyroTarget
 	{
-		get => GyroTargets.FirstOrDefault(t => t.Target == Settings.Gyro.Target);
+		get => GyroTargets.FirstOrDefault(t => t.Target == Target.Gyro.Target);
 		set
 		{
-			if (value != null && value.Target != Settings.Gyro.Target)
+			if (value != null && value.Target != Target.Gyro.Target)
 			{
 				SetGyro(g => g with { Target = value.Target });
 			}

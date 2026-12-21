@@ -15,8 +15,9 @@ public enum ControllerModel
 // model name. LastBattery is in percent, null until a reading was seen. While connected LastSeen is when it connected.
 // Look is how the app draws it: null for the default art, OwnLook for the user's own picture (OwnImage: its file name in
 // the app's looks folder), otherwise a pack variant's id. OwnImage stays while another look is chosen, until removed.
+// Slot is the player slot (1-4) it had last: it gets that slot back in the next run (BridgeManager.Remember).
 public sealed record KnownController(string Id, ControllerModel Model, string? Name, DateTimeOffset FirstSeen, DateTimeOffset LastSeen,
-	double? LastBattery = null, string? Look = null, string? OwnImage = null, ulong? Address = null)
+	double? LastBattery = null, string? Look = null, string? OwnImage = null, ulong? Address = null, int? Slot = null)
 {
 	public const string OwnLook = "own";
 
@@ -94,6 +95,18 @@ public sealed class ControllerRegistry
 
 	// The user's name, or the model name.
 	public string NameOf(string id, bool isEdge) => Find(id)?.Name ?? KnownController.ModelName(isEdge);
+
+	// The player slot each remembered controller had last (for the next run's slot order).
+	public IReadOnlyList<KeyValuePair<string, int>> Slots
+	{
+		get
+		{
+			lock (_gate)
+			{
+				return [.. _items.Where(c => c.Slot is >= 1).Select(c => new KeyValuePair<string, int>(c.Id, c.Slot!.Value))];
+			}
+		}
+	}
 
 	// The remembered controller with this Bluetooth address (its 0x09 answer), or null. Two entries can carry the same
 	// address only when one controller was paired twice (another adapter gives it another Bluetooth id): the one seen
@@ -177,7 +190,7 @@ public sealed class ControllerRegistry
 				int index = _items.FindIndex(c => SameId(c.Id, e.Id));
 				if (index < 0)
 				{
-					_items.Add(new KnownController(e.Id, model, null, now, now, battery, Address: e.Address));
+					_items.Add(new KnownController(e.Id, model, null, now, now, battery, Address: e.Address, Slot: e.Slot));
 					changed = true;
 				}
 				else
@@ -188,7 +201,8 @@ public sealed class ControllerRegistry
 						Model = model,
 						LastSeen = _connected.Contains(e.Id) ? c.LastSeen : now,
 						LastBattery = battery ?? c.LastBattery,
-						Address = e.Address ?? c.Address
+						Address = e.Address ?? c.Address,
+						Slot = e.Slot
 					};
 					if (next != c)
 					{

@@ -139,7 +139,10 @@ public sealed class SetupWizard(SystemCheck check, IUrlLauncher launcher)
 			_ => StepStatus.Warning
 		};
 		// The result itself (verdict, measured values, advice) shows inside the step on the setup page.
-		var adapter = new SetupStep(SetupStepId.AdapterTest, adapterStatus, Text.SetupAdapterTitle, Text.SetupAdapterInstructions,
+		// Said before it runs (the instructions give way to the result): every connected controller is measured at once,
+		// and the virtual controllers stop meanwhile.
+		var adapter = new SetupStep(SetupStepId.AdapterTest, adapterStatus, Text.SetupAdapterTitle,
+			paired ? l => Text.SetupAdapterInstructions(l) + " " + Text.SetupAdapterAllPadsNote(l) : Text.SetupAdapterInstructions,
 			[], paired ? [new SetupAction(SetupActionKind.RunAdapterTest, Text.SetupActionRunAdapterTest)] : [], IsOptional: true);
 
 		// No closing "Done" step: the page header's Go To Overview button finishes once the required steps are done.

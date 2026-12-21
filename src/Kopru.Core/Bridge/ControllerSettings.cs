@@ -79,7 +79,13 @@ public sealed record ControllerSettings(
 	public SpeakerSettings Speaker { get; init; } = SpeakerSettings.Off;
 	// Desktop mode: on (the controller drives Windows, games get a neutral pad) and its tuning.
 	public bool DesktopModeOn { get; init; }
+	// With several controllers, the player slot (1-4) whose controller drives the mouse while DesktopModeOn: the one that
+	// turned it on, slot 1 when the app did. The others stay game pads.
+	public int DesktopSlot { get; init; } = 1;
 	public DesktopModeSettings Desktop { get; init; } = DesktopModeSettings.Default;
+
+	// The user's button combos and the keyboard shortcuts they press (app setting, not per profile; ComboProcessor).
+	public ComboSet Combos { get; init; } = ComboSet.Empty;
 
 	// Controller microphone (mute button, experimental passthrough; off by default).
 	public MicSettings Mic { get; init; } = MicSettings.Off;

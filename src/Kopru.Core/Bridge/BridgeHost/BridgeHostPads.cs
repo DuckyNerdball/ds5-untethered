@@ -91,7 +91,7 @@ public sealed partial class BridgeHost
 	private async Task SwapPadIfNeededAsync(Connection connection, CancellationToken token)
 	{
 		VirtualPadType wanted = EffectivePadType;
-		if (connection.PadType == wanted)
+		if (connection.PadType == wanted || !attacher.IsAvailable)
 		{
 			return;
 		}
@@ -254,6 +254,7 @@ public sealed partial class BridgeHost
 			RumbleLevel = host.rumbleLevel,
 			InputTransform = host.inputTransform,
 			Shortcuts = host.Shortcuts,
+			Combos = host.Combos,
 			Desktop = host.Desktop,
 			GyroMouse = host.GyroMouse,
 			ModLightAllowed = host.light.Brightness > 0,

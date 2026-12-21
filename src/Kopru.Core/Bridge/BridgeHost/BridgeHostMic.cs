@@ -13,13 +13,23 @@ namespace Kopru.Core.Bridge;
 // with the virtual DualSense every press of the controller's mic button is reported (MicButtonPressed) and never reaches
 // the game; the app decides what it does (Audio.MicButtonRules). Button: false passes the button to the game.
 // Live: whether the microphone the button acts on is live (the mute LED, see SyncMuteLed); null = Enabled and not Muted.
+// LedWhenLive: the mute LED is lit while that microphone is live (default); false turns it around: dark while live, lit
+// while muted or off (the user's "light while on" switch).
 public sealed record MicSettings(bool Enabled = false, double Gain = 1, bool NoiseGate = true, bool Muted = false, bool Button = true)
 {
 	public static MicSettings Off { get; } = new();
 
 	public bool? Live { get; init; }
 
+	public bool LedWhenLive { get; init; } = true;
+
+	// The mute LED kept dark whatever the microphone does (the user's "mic light off" switch).
+	public bool LedOff { get; init; }
+
 	public bool IsLive => Live ?? (Enabled && !Muted);
+
+	// Whether the app lights the mute LED (while it owns the mic button).
+	public bool MuteLedLit => !LedOff && (LedWhenLive ? IsLive : !IsLive);
 }
 
 public sealed partial class BridgeHost
@@ -129,7 +139,7 @@ public sealed partial class BridgeHost
 
 	// The mute LED (the orange light of the mic button) always shows the microphone the button acts on: lit while it is
 	// live (MicSettings.IsLive: the controller microphone on and not muted, or the selected PC microphone not muted), dark
-	// otherwise. It is not part of the light settings, so no light effect, profile or game light can hide it. It is written
+	// otherwise; with MicSettings.LedWhenLive off the other way round (MicSettings.MuteLedLit). It is not part of the light settings, so no light effect, profile or game light can hide it. It is written
 	// on its own (not through the LightSender, which pauses while a game drives the light) when the value changes and on
 	// every connect or pad swap, and every relayed game output carries it (ControllerBridge.AppMuteLed). Only when the
 	// game owns the mic button (Button off on the virtual DualSense) does the game's own mute LED go through.
@@ -151,7 +161,7 @@ public sealed partial class BridgeHost
 			}
 			return;
 		}
-		byte value = s.IsLive ? OutputBlock.MuteLedOn : OutputBlock.MuteLedOff;
+		byte value = s.MuteLedLit ? OutputBlock.MuteLedOn : OutputBlock.MuteLedOff;
 		if (c.MuteLedSent == value)
 		{
 			c.Bridge.AppMuteLed = value;
@@ -190,9 +200,10 @@ public sealed partial class BridgeHost
 		}
 	}
 
-	private static string MuteLedReason(MicSettings s) => s.Live is { } live
+	private static string MuteLedReason(MicSettings s) => (s.Live is { } live
 		? live ? "PC microphone live" : "PC microphone muted"
-		: !s.Enabled ? "controller microphone off" : s.Muted ? "controller microphone muted" : "controller microphone live";
+		: !s.Enabled ? "controller microphone off" : s.Muted ? "controller microphone muted" : "controller microphone live")
+		+ (s.LedWhenLive ? string.Empty : ", lit while not live");
 
 	// False when the controller refused the change (logged).
 	private bool ApplyMicTo(Connection c)

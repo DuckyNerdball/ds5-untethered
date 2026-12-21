@@ -153,7 +153,7 @@ public class BridgeHostTests
 
 	private static void WaitUntil(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, 5000), "timed out");
 
-	private static DeviceIdentity Identity() => DeviceIdentity.Create(
+	internal static DeviceIdentity Identity() => DeviceIdentity.Create(
 		BridgeTests.Device, BridgeTests.Configuration,
 		[0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0xC0, 0x00],
 		new Dictionary<int, string> { [1] = "Sony Interactive Entertainment", [2] = "DualSense Wireless Controller" },

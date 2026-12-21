@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Kopru.App.ViewModels" xmlns:v="using:Kopru.App.Views" x:Class="Kopru.App.Views.ProfilesPanel" x:DataType="vm:ProfilesViewModel">
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Kopru.App.ViewModels" xmlns:v="using:Kopru.App.Views" xmlns:c="using:Kopru.App.Controls" x:Class="Kopru.App.Views.ProfilesPanel" x:DataType="vm:ProfilesViewModel">
   <UserControl.Styles>
     <!-- Profile number as the player LEDs show it -->
     <Style Selector="Border.profileIndex">
@@ -30,9 +30,12 @@
           <TextBlock Classes="body" Text="{Binding Short, Converter={x:Static v:KeepLastWords.Instance}}" />
           <TextBlock Classes="caption" Text="{Binding StatusText, Converter={x:Static v:KeepLastWords.Instance}}" IsVisible="{Binding HasStatus}" />
         </StackPanel>
-        <!-- The list scrolls inside the card when there are more profiles than room -->
-        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,0,4">
-          <ItemsControl ItemsSource="{Binding Items}">
+        <!-- The list scrolls inside the card when there are more profiles than room. The scroll bar runs in the panel's right
+             padding (a gutter: it never covers the rows' buttons, and nothing moves when it appears); the bottom edge fades
+             while more rows are below, so a cut row reads as "more" -->
+        <ScrollViewer Grid.Row="1" Name="ProfilesScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,-16,4"
+                      c:ScrollFade.Bottom="True">
+          <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,16,0">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ProfileItemViewModel">
                 <StackPanel>

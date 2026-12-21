@@ -13,12 +13,13 @@ public sealed partial class SettingsState
 {
 	public const double AudioHapticsStrengthMax = 200;
 
-	private static readonly HashSet<string> AudioHapticsStateNames = [nameof(AudioHapticsStatus), nameof(AudioHapticsAvailable)];
+	private static readonly HashSet<string> AudioHapticsStateNames = [nameof(AudioHapticsStatus), nameof(AudioHapticsAvailable), nameof(AudioHapticsWaiting)];
 
 	private AudioHapticsState _audioHapticsState = AudioHapticsState.Off;
 	private bool _audioHapticsWired;
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(AudioHapticsWaiting))]
 	private bool _audioHapticsOn;
 
 	[ObservableProperty]
@@ -66,6 +67,9 @@ public sealed partial class SettingsState
 	// A short status line: off / listening to <game> / waiting for the game / the game's own haptics in use / not available.
 	public string AudioHapticsStatus => StatusText(_audioHapticsState);
 
+	// Switched on but no game from the list runs (a game not in the list is never listened to; issue #36).
+	public bool AudioHapticsWaiting => AudioHapticsOn && _audioHapticsState.Kind == AudioHapticsStatusKind.WaitingForGame;
+
 	// False once this Windows could not capture the game's sound.
 	public bool AudioHapticsAvailable => _audioHapticsState.Kind != AudioHapticsStatusKind.Unavailable;
 
@@ -105,7 +109,7 @@ public sealed partial class SettingsState
 		}
 		_audioHapticsWired = true;
 		_service.AudioHapticsStatusChanged += () => RunOnUi(RefreshAudioHapticsStatus);
-		Localizer.LanguageChanged += _ => RunOnUi(() => OnPropertyChanged(nameof(AudioHapticsStatus)));
+		WeakLanguage.Subscribe(this, static s => RunOnUi(() => s.OnPropertyChanged(nameof(AudioHapticsStatus))));
 		RefreshAudioHapticsStatus();
 	}
 
@@ -119,6 +123,7 @@ public sealed partial class SettingsState
 		bool availableChanged = (next.Kind == AudioHapticsStatusKind.Unavailable) != (_audioHapticsState.Kind == AudioHapticsStatusKind.Unavailable);
 		_audioHapticsState = next;
 		OnPropertyChanged(nameof(AudioHapticsStatus));
+		OnPropertyChanged(nameof(AudioHapticsWaiting));
 		if (availableChanged)
 		{
 			OnPropertyChanged(nameof(AudioHapticsAvailable));

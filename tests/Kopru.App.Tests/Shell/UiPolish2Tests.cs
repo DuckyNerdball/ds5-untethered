@@ -275,8 +275,10 @@ public sealed class UiPolish2Tests
 			{
 				yield return $"{Describe(c)} is {c.Bounds.Height:F1} high, not {control}";
 			}
-			// Text buttons (not the square icon buttons) of the two button themes.
+			// Text buttons of the two button themes (not the icon-only ones: square, or the Sound part's Mixer button as tall as the two
+			// level rows).
 			if (c is Button b && (b.Theme == quiet || b.Theme == primary) && Math.Abs(b.Bounds.Width - b.Bounds.Height) > 0.5
+				&& (b.Content is string || b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible))
 				&& !buttons.Any(h => Math.Abs(b.Bounds.Height - h) <= 0.5))
 			{
 				yield return $"{Describe(c)} is {c.Bounds.Height:F1} high, not one of {string.Join("/", buttons)}";

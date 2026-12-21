@@ -161,16 +161,10 @@ public static partial class Text
 	public static string ReasonUsbOnly(Language? l = null) => T(l, "Reason.UsbOnly");
 	public static string ReasonControllerOff(Language? l = null) => T(l, "Reason.ControllerOff");
 	public static string HintPressPs(Language? l = null) => T(l, "Hint.PressPs");
-	public static string LiveTitle(Language? l = null) => T(l, "Live.Title");
 	public static string LiveIdle(Language? l = null) => T(l, "Live.Idle");
-	// The live card's two views (the header's switch), the delay headline's caption and the chart's span.
-	public static string LiveViewLink(Language? l = null) => T(l, "Live.ViewLink");
-	public static string LiveViewSignals(Language? l = null) => T(l, "Live.ViewSignals");
+	// The live card's delay headline caption and the chart's span.
 	public static string LiveTypicalDelay(Language? l = null) => T(l, "Live.TypicalDelay");
 	public static string LiveLast60s(Language? l = null) => T(l, "Live.Last60s");
-	public static string LiveLast10s(Language? l = null) => T(l, "Live.Last10s");
-	public static string LiveMicShort(Language? l = null) => T(l, "Live.MicShort");
-	public static string LiveSignalsTip(Language? l = null) => T(l, "Live.SignalsTip");
 	public static string DelayMs(double ms, Language? l = null) => T(l, "Delay.Ms", A("ms", ms, "F1"));
 	public static string LiveTriggers(Language? l = null) => T(l, "Live.Triggers");
 	public static string LiveBridgeUptime(string duration, Language? l = null) => T(l, "Live.BridgeUptime", A("duration", duration));
@@ -247,6 +241,7 @@ public static partial class Text
 	public static string RumbleFeelSoft(Language? l = null) => T(l, "Rumble.FeelSoft");
 	public static string RumbleFeelPunchy(Language? l = null) => T(l, "Rumble.FeelPunchy");
 	public static string RumbleFeelHint(Language? l = null) => T(l, "Rumble.FeelHint");
+	public static string RumbleFeelClassic(Language? l = null) => T(l, "Rumble.FeelClassic");
 	public static string FallbackTriggerLabel(Language? l = null) => T(l, "Fallback.TriggerLabel");
 	public static string FallbackTriggerHint(Language? l = null) => T(l, "Fallback.TriggerHint");
 	public static string FallbackStrength(Language? l = null) => T(l, "Fallback.Strength");
@@ -288,6 +283,7 @@ public static partial class Text
 	public static string NotifyBridgeIdentityUnreadable(Language? l = null) => T(l, "Notify.BridgeIdentityUnreadable");
 	public static string NotifyBridgeUsbIpMissing(Language? l = null) => T(l, "Notify.BridgeUsbIpMissing");
 	public static string NotifyBridgeAttachFailed(Language? l = null) => T(l, "Notify.BridgeAttachFailed");
+	public static string NotifyBridgePadNotStarted(Language? l = null) => T(l, "Notify.BridgePadNotStarted");
 	public static string NotifyBridgeOpenFailed(Language? l = null) => T(l, "Notify.BridgeOpenFailed");
 	public static string NotifyBridgeLost(Language? l = null) => T(l, "Notify.BridgeLost");
 	public static string NotifyBridgeOther(Language? l = null) => T(l, "Notify.BridgeOther");
@@ -303,6 +299,8 @@ public static partial class Text
 	public static string NotifyConnectionHint(Language? l = null) => T(l, "Notify.ConnectionHint");
 	public static string NotifyBatterySetting(Language? l = null) => T(l, "Notify.BatterySetting");
 	public static string NotifyBatteryHint(Language? l = null) => T(l, "Notify.BatteryHint");
+	public static string LowBatteryAlert(Language? l = null) => T(l, "Notify.LowBatteryAlert");
+	public static string LowBatteryAlertHint(Language? l = null) => T(l, "Notify.LowBatteryAlertHint");
 	public static string NotifyGameSetting(Language? l = null) => T(l, "Notify.GameSetting");
 	public static string NotifyGameHint(Language? l = null) => T(l, "Notify.GameHint");
 	public static string NotifySteamInputSetting(Language? l = null) => T(l, "Notify.SteamInputSetting");

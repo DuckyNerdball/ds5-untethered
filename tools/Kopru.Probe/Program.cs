@@ -35,6 +35,12 @@ using Kopru.Probe;
 //   Kopru.Probe looptest [s] [render-name] [capture-name] (app running, mic on) the same tone through Windows: played on the
 //                          virtual pad's render endpoint, recorded from its capture endpoint (see LoopTest.cs); exit codes
 //                          as speakermic, 2 also when an endpoint is missing, 3 playback/capture failed
+//   Kopru.Probe hapticstone [s] [hz] [level] (app running) a steady sine (default 20 s, 80 Hz, 0.3 of full scale) on
+//                          channels 3-4 of the virtual pad's render endpoint, where games put haptics; for measuring the
+//                          haptics stream (KOPRU_HAPTICS_TRACE on the app). Exit 2 no endpoint, 3 playback failed
+//   Kopru.Probe hapticsfeed <capture.json> [s] [hz] (app closed, no controller needed) the Bluetooth haptics feed without
+//                          the controller: a virtual pad, a steady sine on its haptics channels, the converter + mixer +
+//                          10.67 ms takes; prints the audio arrival pattern and starved takes (see HapticsFeed.cs)
 //   Kopru.Probe audiodefaults [roundtrip] lists the active speakers and microphones, the roles each is the default for and
 //                          whether it is a virtual pad endpoint (same identification as the app, with how it was decided);
 //                          roundtrip (app closed): switches console + multimedia to another endpoint and back, per flow,
@@ -304,6 +310,16 @@ if (args.FirstOrDefault() == "winmic" && OperatingSystem.IsWindows())
 if (args.FirstOrDefault() == "speakermic")
 {
 	return SpeakerMic.Run(devices, args.Skip(1).ToArray());
+}
+
+if (args.FirstOrDefault() == "hapticstone" && OperatingSystem.IsWindows())
+{
+	return HapticsTone.Run(args.Skip(1).ToArray());
+}
+
+if (args.FirstOrDefault() == "hapticsfeed" && OperatingSystem.IsWindows())
+{
+	return await HapticsFeed.Run(args.Skip(1).ToArray());
 }
 
 if (args.FirstOrDefault() == "looptest" && OperatingSystem.IsWindows())

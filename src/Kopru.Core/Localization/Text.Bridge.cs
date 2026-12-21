@@ -26,6 +26,9 @@ public static partial class Text
 	public static string BridgeAttachFailed(Language? l = null) =>
 		T(l, "Bridge.AttachFailed");
 
+	public static string BridgePadNotStarted(Language? l = null) =>
+		T(l, "Bridge.PadNotStarted");
+
 	public static string BridgeControllerOpenFailed(Language? l = null) =>
 		T(l, "Bridge.ControllerOpenFailed");
 

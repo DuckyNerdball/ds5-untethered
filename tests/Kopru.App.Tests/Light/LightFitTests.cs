@@ -131,7 +131,7 @@ public sealed class LightFitTests
 	}
 
 	// What is wrong with the Light page as laid out now (`reason`: the line expected under the switch, null for none).
-	private static IEnumerable<string> Check(Window window, string? reason)
+	internal static IEnumerable<string> Check(Window window, string? reason)
 	{
 		LightView view = window.GetVisualDescendants().OfType<LightView>().Single(v => v.IsEffectivelyVisible);
 		Rect page = FitCheck.Bounds(view, view);

@@ -41,7 +41,11 @@ public enum NotificationType
 	// Mouse mode switched itself off because a game came to the front (SettingsState.DesktopAutoOff)
 	MouseModeOff,
 	// The Xbox Series pad could not be used: games get Xbox 360 (GameModeController.XboxSeriesFellBack)
-	PadFallback
+	PadFallback,
+	// A controller was left out: every player slot is taken (BridgeManager.MaxControllers)
+	TooManyControllers,
+	// Several controllers strain the one Bluetooth adapter (AdapterLoadMonitor)
+	AdapterOverloaded
 }
 
 // The page a click on a toast opens.
@@ -49,9 +53,11 @@ public enum AppPage
 {
 	Overview,
 	SupportedGames,
-	// Settings on its General tab (power, running in the background) and on its Shortcuts tab.
+	// Settings on its General tab (running in the background, updates) and on its Shortcuts tab.
 	SettingsGeneral,
-	SettingsShortcuts
+	SettingsShortcuts,
+	// The Controller page's Tests & Cable tab, where the Power card (idle time, turn off when idle) is.
+	ControllerPower
 }
 
 // One toast. Value (0-100) is the controller's battery level, shown as a battery glyph; IsEdge picks the controller drawing
@@ -76,10 +82,13 @@ public sealed partial class NotificationCenter
 	public static readonly TimeSpan RepeatCooldown = TimeSpan.FromMinutes(2);
 	public static readonly TimeSpan BurstWindow = TimeSpan.FromSeconds(10);
 	public const int BurstLimit = 3;
+	// The default low battery level (the setting SettingsState.LowBatteryAlert; also the hero's amber battery number).
 	public const double LowBatteryPercent = 20;
 	public const double CriticalBatteryPercent = 10;
-	// Above this (or when charging) a new discharge starts and the thresholds count again.
+	// Above this (or when charging) a new discharge starts and the thresholds count again; with a low level above
+	// LowBatteryPercent, BatteryRearmMargin above that level instead.
 	public const double BatteryRearmPercent = 25;
+	public const double BatteryRearmMargin = 5;
 
 	private readonly IControllerService _service;
 	private readonly SettingsState _settings;
@@ -166,6 +175,10 @@ public sealed partial class NotificationCenter
 	// (the default) it shows during games, which is when it matters. Acknowledged only when it was actually shown.
 	private void CheckLink()
 	{
+		if (CheckPadLinks())
+		{
+			return;
+		}
 		if (_service.LinkQuality is not { WarningDue: true } || !_service.IsConnected)
 		{
 			return;
@@ -284,17 +297,23 @@ public sealed partial class NotificationCenter
 	public static AppNotification LinkWeak(bool isEdge = false) =>
 		new(NotificationType.LinkWeak, NotificationKind.Warning, Text.NotifyLinkTitle(), Text.NotifyLinkBody(), AppPage.Overview, IsEdge: isEdge);
 
+	// Several controllers strain the adapter: the one notice of the episode (AdapterLoadMonitor), under the link switch.
+	public static AppNotification AdapterOverloaded(int pads) =>
+		new(NotificationType.AdapterOverloaded, NotificationKind.Warning, Text.NotifyAdapterLoadTitle(), Text.NotifyAdapterLoadBody(pads), AppPage.Overview);
+
 	public void OnNotice(ServiceNotice notice)
 	{
 		AppNotification? n = notice.Kind switch
 		{
 			ServiceNoticeKind.PoweredOffIdle => new AppNotification(NotificationType.PoweredOffIdle, NotificationKind.Info,
-				Text.NotifyPoweredOffTitle(), Text.NotifyPoweredOffBody(), AppPage.SettingsGeneral, IsEdge: IsEdge),
+				Text.NotifyPoweredOffTitle(), Text.NotifyPoweredOffBody(), AppPage.ControllerPower, IsEdge: IsEdge),
 			ServiceNoticeKind.BridgeError => new AppNotification(NotificationType.BridgeError, NotificationKind.Error,
 				Text.NotifyBridgeErrorTitle(), notice.Detail ?? Text.NotifyBridgeOther(), AppPage.Overview, IsEdge: IsEdge),
 			ServiceNoticeKind.HidHideMissing => HidHideOnce(),
 			ServiceNoticeKind.CableConnected => new AppNotification(NotificationType.CableConnected, NotificationKind.Info,
 				Text.NotifyCableTitle(), Text.NotifyCableBody(), AppPage.Overview, IsEdge: IsEdge),
+			ServiceNoticeKind.ControllerIgnored => ControllerIgnored(),
+			ServiceNoticeKind.AdapterOverloaded => AdapterOverloaded(int.TryParse(notice.Detail, out int pads) ? pads : 2),
 			// The bridge's own swap notice (one per controller) shows nothing: the controller type toast comes once per change
 			// from SettingsState.PadSwapped (see PadTypeNotice.cs).
 			_ => null
@@ -356,14 +375,14 @@ public sealed partial class NotificationCenter
 
 	public bool IsEnabled(NotificationType type) => type switch
 	{
-		NotificationType.Connected or NotificationType.Disconnected => _settings.NotifyConnection,
+		NotificationType.Connected or NotificationType.Disconnected or NotificationType.TooManyControllers => _settings.NotifyConnection,
 		NotificationType.BatteryLow or NotificationType.BatteryCritical or NotificationType.Charged => _settings.NotifyBattery,
 		NotificationType.GameDetected => _settings.NotifyGame,
 		NotificationType.SteamInput => _settings.NotifySteamInput,
 		NotificationType.PoweredOffIdle => _settings.NotifyPowerOff,
 		NotificationType.BridgeError => _settings.NotifyErrors,
 		NotificationType.HidHideMissing => _settings.NotifyHidHide,
-		NotificationType.LinkWeak => _settings.NotifyLinkQuality,
+		NotificationType.LinkWeak or NotificationType.AdapterOverloaded => _settings.NotifyLinkQuality,
 		_ => true
 	};
 
@@ -377,6 +396,7 @@ public sealed partial class NotificationCenter
 		BridgeError.CaptureInvalid => Text.NotifyBridgeIdentityUnreadable(),
 		BridgeError.UsbIpMissing => Text.NotifyBridgeUsbIpMissing(),
 		BridgeError.AttachFailed => Text.NotifyBridgeAttachFailed(),
+		BridgeError.PadNotStarted => Text.NotifyBridgePadNotStarted(),
 		BridgeError.ControllerOpenFailed => Text.NotifyBridgeOpenFailed(),
 		BridgeError.ControllerLost => Text.NotifyBridgeLost(),
 		_ => Text.NotifyBridgeOther()
@@ -433,13 +453,20 @@ public sealed partial class NotificationCenter
 
 	private void CheckBattery(List<AppNotification> pending)
 	{
+		if (CheckPadBatteries(pending))
+		{
+			return;
+		}
 		if (!_service.IsConnected || !_service.HasBattery)
 		{
 			return;
 		}
 		double percent = Math.Round(_service.BatteryPercent);
 		bool charging = _service.IsCharging;
-		if (charging || percent > BatteryRearmPercent)
+		// The user's low level: 0 = no low or critical warning; 10 = the critical warning alone (no second toast at 10 %).
+		double low = SettingsState.ClampBatteryAlert(_settings.LowBatteryAlert);
+		bool warn = low > 0;
+		if (charging || percent > Math.Max(BatteryRearmPercent, low + BatteryRearmMargin))
 		{
 			_lowShown = _criticalShown = false;
 		}
@@ -447,13 +474,13 @@ public sealed partial class NotificationCenter
 		{
 			_chargedShown = false;
 		}
-		if (!charging && percent <= CriticalBatteryPercent && !_criticalShown)
+		if (warn && !charging && percent <= CriticalBatteryPercent && !_criticalShown)
 		{
 			_criticalShown = _lowShown = true;
 			pending.Add(new AppNotification(NotificationType.BatteryCritical, NotificationKind.Error, Text.NotifyBatteryCriticalTitle(),
 				Text.NotifyBatteryCriticalBody(percent), AppPage.Overview, percent, IsEdge));
 		}
-		else if (!charging && percent <= LowBatteryPercent && !_lowShown)
+		else if (warn && low > CriticalBatteryPercent && !charging && percent <= low && !_lowShown)
 		{
 			_lowShown = true;
 			pending.Add(new AppNotification(NotificationType.BatteryLow, NotificationKind.Warning, Text.NotifyBatteryLowTitle(),

@@ -62,8 +62,9 @@ public partial class App : Application
 		if (audioDevices != null)
 		{
 			audioDevices.Guard = audioGuard;
-			// The default microphone's mute switch has no notification here: read again every second (one Core Audio call).
-			_ = audioDevices.PollMute(TimeSpan.FromSeconds(1));
+			// The default microphone's mute switch and the default output's volume have no notification here: read again
+			// twice a second (three small Core Audio calls), so the volume keys move the System Volume slider soon.
+			_ = audioDevices.PollMute(TimeSpan.FromMilliseconds(500));
 		}
 		foreach (Kopru.Core.Bridge.BridgeHost slotHost in manager.Hosts)
 		{
@@ -74,10 +75,10 @@ public partial class App : Application
 			new Kopru.Core.Games.GameWatcher(catalog, steam: Kopru.Core.Steam.SteamLibrary.CreateDefault()), manager);
 		// Unplug virtual pads a crashed run left attached (every slot); attaches wait for this (BridgeHostRecovery).
 		_ = Task.Run(() => manager.CleanupStaleAsync());
-		// Tear the bridge down before sleep and start it again after resume.
+		// Tear the bridge down before sleep and start it again after resume (every controller slot).
 		if (Kopru.Core.Bridge.WindowsPowerEvents.TryCreate() is { } powerEvents)
 		{
-			_ = new Kopru.Core.Bridge.BridgeSleepGuard(powerEvents, host);
+			_ = new Kopru.Core.Bridge.BridgeSleepGuard(powerEvents, manager);
 		}
 		var service = new RealControllerService(host, hiding, new HidControllerFinder(), games: games,
 			steamCheck: Kopru.Core.Steam.SteamInputCheck.CreateDefault().Check,
@@ -86,6 +87,11 @@ public partial class App : Application
 			audioCapture: new Kopru.Core.Audio.WasapiCaptureFactory());
 		service.UseManager(manager);
 		service.AudioDevices = audioDevices;
+		if (OperatingSystem.IsWindows())
+		{
+			service.AppAudioSessions = new Kopru.Core.Audio.WindowsAppAudioSessions();
+			QuickSettingsViewModel.ReadAppIcon = path => Kopru.Core.Games.ExeIcon.Read(path, 32) is { } icon ? GameImageService.ToBitmap(icon) : null;
+		}
 		var startup = new RunKeyStartupRegistration();
 		// First start of another version: settings.json is copied before this version saves anything.
 		Kopru.Core.Updates.SettingsBackup.Run(Kopru.Core.Updates.PhysicalUpdateFiles.Instance, Kopru.Core.AppPaths.Settings,
@@ -128,7 +134,7 @@ public partial class App : Application
 		var presenter = new MainWindowPresenter(new AvaloniaPresentedWindow(window), new Win32ForegroundWindows());
 		var shell = new DesktopShell(desktop, window, vm, presenter);
 		// After "Restart The Computer" on the setup page: the normal exit (settings saved, bridge and hiding undone).
-		vm.ExitApp = shell.Exit;
+		vm.ExitApp = () => shell.Exit(AppExitReason.SetupRestart);
 		// "Back To Game" and Mouse Mode off with PS + Options over a game: hide the window, bring the game back.
 		vm.BackToGame.Return = (reason, game) =>
 		{
@@ -176,7 +182,7 @@ public partial class App : Application
 			if (e.CloseReason == WindowCloseReason.OSShutdown)
 			{
 				// The exit cleanup then skips HidHideCLI (Windows starts no programs while it ends the session).
-				WindowsSession.MarkEnding();
+				Kopru.Core.WindowsSession.MarkEnding();
 			}
 			if (vm.HideToTrayOnClose(shell.IsExiting || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown))
 			{
@@ -185,13 +191,14 @@ public partial class App : Application
 			}
 			else
 			{
-				shell.Exit();
+				shell.Exit(AppExitReason.ForWindowClose(e.CloseReason == WindowCloseReason.OSShutdown,
+					e.CloseReason == WindowCloseReason.ApplicationShutdown, shell.IsExiting));
 			}
 		};
 		// "Update": the same shutdown as exit (settings saved, virtual controller stopped, hiding undone), then the installer
 		// starts and the app exits; the installer waits for this process to end (SingleInstance.HandOverToUpdate).
 		var installer = new Kopru.Core.Updates.UpdateInstaller(downloader, new Kopru.Core.Updates.ShellProcessLauncher(), () => Task.Run(Shutdown),
-			() => Program.Instance?.HandOverToUpdate(), () => Avalonia.Threading.Dispatcher.UIThread.Post(shell.Exit));
+			() => Program.Instance?.HandOverToUpdate(), () => Avalonia.Threading.Dispatcher.UIThread.Post(() => shell.Exit(AppExitReason.Update)));
 		updates.Install = installer.InstallAsync;
 		vm.Updates.StartSchedule();
 		desktop.Exit += (_, _) => Shutdown();
@@ -292,13 +299,16 @@ public partial class App : Application
 
 		public bool IsMainWindowInFront => !IsExiting && presenter.IsInFront;
 
-		public void Exit()
+		public void Exit() => Exit(AppExitReason.Unspecified);
+
+		public void Exit(string reason)
 		{
 			if (IsExiting)
 			{
 				return;
 			}
 			IsExiting = true;
+			Kopru.Core.Diagnostics.AppLog.Write(AppExitReason.LogLine(reason));
 			Exiting?.Invoke();
 			desktop.Shutdown();
 		}

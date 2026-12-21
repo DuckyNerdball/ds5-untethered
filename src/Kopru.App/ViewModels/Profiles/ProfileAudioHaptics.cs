@@ -15,7 +15,8 @@ public sealed class ProfileAudioHapticsViewModel : ObservableObject, IAudioHapti
 	private static readonly HashSet<string> LiveNames =
 	[
 		nameof(SettingsState.AudioHapticsOn), nameof(SettingsState.AudioHapticsStrength), nameof(SettingsState.AudioHapticsBand),
-		nameof(SettingsState.AudioHapticsSensitivity), nameof(SettingsState.AudioHapticsStatus), nameof(SettingsState.AudioHapticsAvailable)
+		nameof(SettingsState.AudioHapticsSensitivity), nameof(SettingsState.AudioHapticsStatus), nameof(SettingsState.AudioHapticsAvailable),
+		nameof(SettingsState.AudioHapticsWaiting)
 	];
 
 	private readonly SettingsState _settings;
@@ -28,7 +29,7 @@ public sealed class ProfileAudioHapticsViewModel : ObservableObject, IAudioHapti
 		_profileId = profileId;
 		settings.PropertyChanged += OnSettingsChanged;
 		settings.ProfilesChanged += Refresh;
-		Localizer.LanguageChanged += _ => Refresh();
+		WeakLanguage.Subscribe(this, static vm => vm.Refresh());
 	}
 
 	public string ProfileId => _profileId?.Invoke() ?? _settings.Profiles.ActiveId;
@@ -94,6 +95,9 @@ public sealed class ProfileAudioHapticsViewModel : ObservableObject, IAudioHapti
 
 	public string Status => IsLive ? _settings.AudioHapticsStatus
 		: Values.AudioHaptics ? Text.AudioHapticsStatusWaiting() : Text.AudioHapticsStatusOff();
+
+	// While it waits for a game: it listens only to games in the Games list, so say how to add one (issue #36).
+	public bool ShowsWaitingNote => IsLive ? _settings.AudioHapticsWaiting : Values.AudioHaptics;
 
 	private void SetBand(AudioHapticsBand band) => Set(v => v with { AudioHapticsBand = band }, s => s.AudioHapticsBand = band);
 

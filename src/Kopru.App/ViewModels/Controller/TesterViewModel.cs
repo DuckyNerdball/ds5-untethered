@@ -119,12 +119,13 @@ public sealed partial class TesterViewModel : ViewModelBase
 		_live = live;
 		Settings = settings;
 		Tuning = tuning ?? new SticksViewModel(service, settings, livePreview: false);
-		_transform = new InputTransform(settings.Tuning);
-		settings.PropertyChanged += (_, e) =>
+		// The live input is shaped by the selected controller's tuning (its own profile's, or the global one).
+		_transform = new InputTransform(Tuning.Target.Tuning);
+		Tuning.Target.PropertyChanged += (_, e) =>
 		{
 			if (e.PropertyName == nameof(SettingsState.Tuning))
 			{
-				_transform = new InputTransform(Settings.Tuning);
+				_transform = new InputTransform(Tuning.Target.Tuning);
 				RefreshDeadzones();
 				if (_shown is { } s)
 				{
@@ -384,10 +385,10 @@ public sealed partial class TesterViewModel : ViewModelBase
 
 	private void RefreshDeadzones()
 	{
-		LeftStick.Inner = Settings.Tuning.LeftStick.InnerDeadzone;
-		LeftStick.Outer = Settings.Tuning.LeftStick.OuterDeadzone;
-		RightStick.Inner = Settings.Tuning.RightStick.InnerDeadzone;
-		RightStick.Outer = Settings.Tuning.RightStick.OuterDeadzone;
+		LeftStick.Inner = Tuning.Target.Tuning.LeftStick.InnerDeadzone;
+		LeftStick.Outer = Tuning.Target.Tuning.LeftStick.OuterDeadzone;
+		RightStick.Inner = Tuning.Target.Tuning.RightStick.InnerDeadzone;
+		RightStick.Outer = Tuning.Target.Tuning.RightStick.OuterDeadzone;
 	}
 
 	private static double Axis(byte v) => Math.Clamp((v - 127.5) / 127.5, -1, 1);

@@ -239,47 +239,6 @@
           </DockPanel>
 
           <DockPanel Classes="card" c:SettingsLayout.Column="1">
-            <TextBlock Classes="section" Text="{Binding PowerGroupLabel}" />
-            <Border Classes="panel" Padding="20,0" Name="PowerPanel">
-              <StackPanel>
-                <StackPanel Name="IdlePowerGroup">
-                  <Grid Classes="settingRow stack below" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                    <StackPanel Classes="text">
-                      <TextBlock Classes="label" Text="{Binding IdlePowerOffLabel}" />
-                      <TextBlock Classes="body" Text="{Binding IdlePowerOffHint, Converter={x:Static v:KeepLastWords.Instance}}" />
-                    </StackPanel>
-                    <Grid Classes="sliderValue control wide" ColumnDefinitions="*,Auto">
-                      <Slider Name="IdleTimeSlider" Maximum="60" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Settings.IdlePowerOffMinutes}"
-                              AutomationProperties.Name="{Binding IdlePowerOffLabel}" />
-                      <TextBlock Grid.Column="1" Classes="value" Text="{Binding Settings.IdlePowerOffText}" />
-                    </Grid>
-                  </Grid>
-                  <Border BorderThickness="2,0,0,0" BorderBrush="{StaticResource BorderBrush}" Padding="12,0,0,0" Margin="0,0,0,8">
-                    <Grid Classes="settingRow" Name="PowerOffWhenIdleRow" ColumnDefinitions="*,Auto" IsEnabled="{Binding Settings.IdleTimerActive}"
-                          ToolTip.Tip="{Binding PowerOffWhenIdleHint}">
-                      <StackPanel Classes="text">
-                        <TextBlock Classes="label" Text="{Binding PowerOffWhenIdleLabel}" />
-                        <TextBlock Classes="body" Text="{Binding PowerOffWhenIdleShort, Converter={x:Static v:KeepLastWords.Instance}}" />
-                      </StackPanel>
-                      <ToggleSwitch Grid.Column="1" Name="PowerOffWhenIdleSwitch" IsChecked="{Binding Settings.PowerOffWhenIdle}" OnContent="{x:Null}" OffContent="{x:Null}"
-                                    AutomationProperties.Name="{Binding PowerOffWhenIdleLabel}" AutomationProperties.HelpText="{Binding PowerOffWhenIdleHint}" />
-                    </Grid>
-                  </Border>
-                </StackPanel>
-                <Border Classes="divider" />
-                <Grid Classes="settingRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding AutoLowPowerHint}">
-                  <StackPanel Classes="text">
-                    <TextBlock Classes="label" Text="{Binding AutoLowPowerLabel}" />
-                    <TextBlock Classes="body" Text="{Binding AutoLowPowerShort, Converter={x:Static v:KeepLastWords.Instance}}" />
-                  </StackPanel>
-                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.AutoLowPower}" OnContent="{x:Null}" OffContent="{x:Null}"
-                                AutomationProperties.Name="{Binding AutoLowPowerLabel}" AutomationProperties.HelpText="{Binding AutoLowPowerHint}" />
-                </Grid>
-              </StackPanel>
-            </Border>
-          </DockPanel>
-
-          <DockPanel Classes="card" c:SettingsLayout.Column="1">
             <TextBlock Classes="section" Text="{Binding ToolsLabel}" />
             <Border Classes="panel" Padding="20,0" Name="ToolsPanel">
               <StackPanel>
@@ -320,8 +279,9 @@
           <!-- Updates (the former About card): the version with the update state and its one button (Check Now, Update or
                Open Download Page), and the automatic check switch. What the app does is the version's tooltip; the
                release notes are the row's (the General tab has no room for them as a line). The quiet GitHub Sponsors
-               link sits on the card's title line, at its right end (no row of its own: the tab has no room for one). -->
-          <DockPanel Classes="card">
+               link sits on the card's title line, at its right end (no row of its own: the tab has no room for one). In the
+               right column under Tools (the Power card that was there is on the Controller page now). -->
+          <DockPanel Classes="card" c:SettingsLayout.Column="1">
             <Grid DockPanel.Dock="Top" Margin="0,0,0,8" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Gap}" Name="SupportRow">
               <TextBlock Classes="section" Text="{Binding Updates.GroupLabel, FallbackValue=''}" VerticalAlignment="Center" />
               <Button Grid.Column="1" Classes="link" Name="SupportLink" Command="{Binding Support.OpenCommand, FallbackValue={x:Null}}"
@@ -508,13 +468,21 @@
                                 AutomationProperties.Name="{Binding MicNoiseGateLabel}" />
                 </Grid>
                 <Border Classes="divider" />
-                <Grid Classes="settingRow stack below" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding MicButtonModeHint}">
+                <Grid Classes="settingRow stack inline" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding MicButtonModeHint}">
                   <StackPanel Classes="text">
                     <TextBlock Classes="label" Text="{Binding MicButtonModeLabel}" />
-                    <TextBlock Classes="body" Text="{Binding MicButtonModeShort, Converter={x:Static v:KeepLastWords.Instance}}" />
                   </StackPanel>
                   <ListBox Theme="{StaticResource Segmented}" ItemsSource="{Binding MicButtonModes}" SelectedIndex="{Binding MicButtonModeIndex}"
-                           Classes="control wide" AutomationProperties.Name="{Binding MicButtonModeLabel}" AutomationProperties.HelpText="{Binding MicButtonModeHint}" />
+                           Classes="control" AutomationProperties.Name="{Binding MicButtonModeLabel}" AutomationProperties.HelpText="{Binding MicButtonModeHint}" />
+                </Grid>
+                <Border Classes="divider" />
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel Classes="text">
+                    <TextBlock Classes="label" Text="{Binding MicLedWhenLiveLabel}" />
+                    <TextBlock Classes="body" Text="{Binding MicLedWhenLiveShort, Converter={x:Static v:KeepLastWords.Instance}}" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" Name="MicLedSwitch" IsChecked="{Binding Settings.MicLedWhenLive}" OnContent="{x:Null}" OffContent="{x:Null}"
+                                AutomationProperties.Name="{Binding MicLedWhenLiveLabel}" AutomationProperties.HelpText="{Binding MicLedWhenLiveShort}" />
                 </Grid>
                 <StackPanel IsVisible="{Binding MicActive}">
                   <Border Classes="divider" />
@@ -564,9 +532,11 @@
           </DockPanel>
         </c:SettingsLayout>
 
-        <!-- Shortcuts: the switches, the button combinations beside them -->
+        <!-- Shortcuts: the switches and the user's keyboard shortcut combos under them (the list scrolls in its card), the
+             button combinations beside them -->
         <c:SettingsLayout IsVisible="{Binding IsShortcutsTab}">
           <v:ShortcutsPanel DataContext="{Binding Settings.ShortcutsPanel}" />
+          <v:CombosPanel DataContext="{Binding Settings.CombosPanel}" c:SettingsLayout.Fill="True" />
           <DockPanel Classes="card" c:SettingsLayout.Column="1">
             <TextBlock Classes="section" Text="{Binding ShortcutCombosLabel}" />
             <Border Classes="panel" Padding="20,6">
@@ -609,7 +579,7 @@
             </Border>
           </DockPanel>
 
-          <DockPanel Classes="card" IsEnabled="{Binding Settings.NotificationsEnabled}">
+          <DockPanel Classes="card" c:SettingsLayout.Column="1" IsEnabled="{Binding Settings.NotificationsEnabled}">
             <TextBlock Classes="section" Text="{Binding NotifyControllerGroupLabel}" />
             <Border Classes="panel" Padding="20,0">
               <StackPanel>
@@ -622,14 +592,29 @@
                                 AutomationProperties.Name="{Binding NotifyConnectionLabel}" />
                 </Grid>
                 <Border Classes="divider" />
-                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                <!-- Battery: the switch (the hint is the row's tooltip), and under it, indented like the idle power-off switch
+                     under its slider, the low battery alert level (off with the battery notices) -->
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto" Name="NotifyBatteryRow" ToolTip.Tip="{Binding NotifyBatteryHint}">
                   <StackPanel Classes="text">
                     <TextBlock Classes="label" Text="{Binding NotifyBatteryLabel}" />
-                    <TextBlock Classes="body" Text="{Binding NotifyBatteryHint, Converter={x:Static v:KeepLastWords.Instance}}" />
                   </StackPanel>
-                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.NotifyBattery}" OnContent="{x:Null}" OffContent="{x:Null}"
-                                AutomationProperties.Name="{Binding NotifyBatteryLabel}" />
+                  <ToggleSwitch Grid.Column="1" Name="NotifyBatterySwitch" IsChecked="{Binding Settings.NotifyBattery}" OnContent="{x:Null}" OffContent="{x:Null}"
+                                AutomationProperties.Name="{Binding NotifyBatteryLabel}" AutomationProperties.HelpText="{Binding NotifyBatteryHint}" />
                 </Grid>
+                <Border BorderThickness="2,0,0,0" BorderBrush="{StaticResource BorderBrush}" Padding="12,0,0,0" Margin="0,0,0,8" Name="LowBatteryAlertGroup">
+                  <Grid Classes="settingRow stack below" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Name="LowBatteryAlertRow"
+                        IsEnabled="{Binding Settings.NotifyBattery}" ToolTip.Tip="{Binding LowBatteryAlertHint}">
+                    <StackPanel Classes="text">
+                      <TextBlock Classes="label" Text="{Binding LowBatteryAlertLabel}" />
+                      <TextBlock Classes="body" Name="LowBatteryAlertHintLine" Text="{Binding LowBatteryAlertHint, Converter={x:Static v:KeepLastWords.Instance}}" />
+                    </StackPanel>
+                    <Grid Classes="sliderValue control wide" ColumnDefinitions="*,Auto">
+                      <Slider Name="LowBatteryAlertSlider" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Settings.LowBatteryAlert}"
+                              AutomationProperties.Name="{Binding LowBatteryAlertLabel}" AutomationProperties.HelpText="{Binding LowBatteryAlertHint}" />
+                      <TextBlock Grid.Column="1" Classes="value" MinWidth="56" Text="{Binding Settings.LowBatteryAlertText}" />
+                    </Grid>
+                  </Grid>
+                </Border>
                 <Border Classes="divider" />
                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
                   <StackPanel Classes="text">
@@ -652,7 +637,7 @@
             </Border>
           </DockPanel>
 
-          <DockPanel Classes="card" c:SettingsLayout.Column="1" IsEnabled="{Binding Settings.NotificationsEnabled}">
+          <DockPanel Classes="card" IsEnabled="{Binding Settings.NotificationsEnabled}">
             <TextBlock Classes="section" Text="{Binding NotifyGamesGroupLabel}" />
             <Border Classes="panel" Padding="20,0">
               <StackPanel>
@@ -704,6 +689,16 @@
     <Border Name="ProfileEditorBackdrop" Classes="dialogBackdrop" />
     <Border Name="ProfileEditorDialog" Classes="dialog">
       <v:GamePanelView Name="ProfileEditor" DataContext="{Binding Settings.ProfilesPanel.Editor}" />
+    </Border>
+  </Panel>
+  <!-- The combo editor (Settings > Shortcuts, Add Combo or a combo's Edit) as a small pop-up over the page: Esc (unless it is
+       recording a shortcut), Cancel or a click on the backdrop closes it without saving -->
+  <Panel Name="ComboEditorLayer" IsVisible="{Binding Settings.CombosPanel.Editor.IsOpen}">
+    <Border Name="ComboEditorBackdrop" Classes="dialogBackdrop" />
+    <Border Name="ComboEditorDialog" Classes="dialog" MaxWidth="620">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <v:ComboEditorView Name="ComboEditor" DataContext="{Binding Settings.CombosPanel.Editor}" />
+      </ScrollViewer>
     </Border>
   </Panel>
   </Panel>

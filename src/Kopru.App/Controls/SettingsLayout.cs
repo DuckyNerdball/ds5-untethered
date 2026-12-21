@@ -11,7 +11,8 @@ namespace Kopru.App.Controls;
 // card in the column its Column says (0 left, 1 right; document order within a column). A card marked Fill holds a list
 // that can grow without bound: when its column would be too tall it gets the height the other cards leave (at least
 // FillMin) and its list scrolls inside the card. Columns narrower than NarrowBelow get the "narrow" class: setting rows then
-// put pickers, sliders and segmented choices under their text instead of beside it. Cards keep their natural height; what
+// put pickers, sliders and segmented choices under their text instead of beside it. A tab whose cards are all in the left
+// column keeps that column's width on a page wider than OneColumnMax. Cards keep their natural height; what
 // is left of the height stays below them. With less height than the cards need even so, the page scrolls (a fallback:
 // UiScale gives the layout at least 1100x700, where every tab fits).
 public sealed class SettingsLayout : Panel
@@ -70,8 +71,11 @@ public sealed class SettingsLayout : Panel
 		bool hasRight = shown.Any(c => GetColumn(c) == 1);
 		if (width <= OneColumnMax || !hasRight)
 		{
-			SetLayout(false, width < NarrowBelow);
-			height = PlanColumn(shown, 0, width, target);
+			// A tab with no right-hand cards keeps the left column's width on a wide page (its rows stay as close to their
+			// labels as on the other tabs).
+			double own = width > OneColumnMax ? Math.Floor((width - Gap) / 2) : width;
+			SetLayout(false, own < NarrowBelow);
+			height = PlanColumn(shown, 0, own, target);
 			if (height <= target + 0.5 || !hasRight)
 			{
 				MeasureHidden();

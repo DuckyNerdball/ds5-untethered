@@ -8,6 +8,17 @@ using Kopru.Core.Steam;
 
 namespace Kopru.App.Services;
 
+// A controller shortcut (or mic button press) and the player slot (1-4) of the controller that pressed it.
+public readonly record struct SlotShortcut(int Slot, ShortcutAction Action);
+
+// One controller's own mic button state (IControllerService.SetControllerMic): its microphone muted (the "Mute" mode) or
+// turned off (the "Turn Off" mode) while the global microphone stays on for the others.
+public enum ControllerMic
+{
+	Muted,
+	Off
+}
+
 public enum ControllerKind
 {
 	None,
@@ -38,7 +49,10 @@ public interface IMicLevelSource
 
 // Outcome of the Bluetooth adapter test: verdict (null when nothing could be measured properly), a localized summary and
 // the measurement (null when nothing arrived), from which AdapterCheck.Explain words the result in any language.
-public sealed record AdapterTestResult(Kopru.Core.Diagnostics.AdapterVerdict? Verdict, string Text, AdapterReport? Report = null);
+// Report: the single controller's report, or with several the deciding (worst) one; Multi: every controller measured
+// together (null for a test of one controller).
+public sealed record AdapterTestResult(Kopru.Core.Diagnostics.AdapterVerdict? Verdict, string Text, AdapterReport? Report = null,
+	MultiAdapterReport? Multi = null);
 
 // One-off happenings the state properties don't show (for notifications).
 public enum ServiceNoticeKind
@@ -53,7 +67,11 @@ public enum ServiceNoticeKind
 	// in while Bluetooth stays up only charges and raises nothing (CablePluggedIn).
 	CableConnected,
 	// The virtual controller type changed for the game in front; Detail is the VirtualPadType name.
-	PadTypeChanged
+	PadTypeChanged,
+	// A controller was left out: every player slot (BridgeManager.MaxControllers) is taken.
+	ControllerIgnored,
+	// Several controllers strain the one Bluetooth adapter (AdapterLoadMonitor); Detail is the number of controllers.
+	AdapterOverloaded
 }
 
 public sealed record ServiceNotice(ServiceNoticeKind Kind, string? Detail = null);
@@ -84,6 +102,16 @@ public interface IControllerService
 
 	// The weak link warning was shown (one per bad episode, see LinkQualityMonitor.AcknowledgeWarning).
 	void AcknowledgeLinkWarning()
+	{
+	}
+
+	// The same for one controller of several (ControllerEntry.Link).
+	void AcknowledgeLinkWarning(string id)
+	{
+	}
+
+	// The slots an earlier run saved (controller id to player slot): each controller gets its old slot back when it can.
+	void RememberSlots(IEnumerable<KeyValuePair<string, int>> slots)
 	{
 	}
 
@@ -157,6 +185,11 @@ public interface IControllerService
 	// A controller shortcut was used; raised on the input thread.
 	event EventHandler<Kopru.Core.Input.ShortcutAction>? Shortcut;
 
+	// The same shortcut (and the controller's mic button) with the player slot (1-4) of the controller it came from;
+	// raised on the input thread just before Shortcut for the same press. SettingsState acts on this one, so an action
+	// lands on the controller that asked for it (SettingsState.HandleShortcut).
+	event EventHandler<SlotShortcut>? ShortcutFromSlot;
+
 	// A program with the virtual pad open started using the controller as a game does (a trigger effect, haptics sound,
 	// rumble; Kopru.Core.Bridge.ControllerBridge.GameUseStarted). Never raised by the app's own tests. Raised on the
 	// bridge's report or audio thread.
@@ -182,6 +215,15 @@ public interface IControllerService
 	// Shows a profile number (1-5) on the player LEDs for a moment.
 	void ShowProfileIndicator(int index);
 
+	// The same on the controller in that player slot (a shortcut from a controller with its own profile).
+	void ShowProfileIndicator(int index, int slot) => ShowProfileIndicator(index);
+
+	// The mic button state of one controller of several (by id): its own mute or turned-off microphone on top of the global
+	// microphone settings (null: it follows the global settings). Lasts for this run only.
+	void SetControllerMic(string id, ControllerMic? mic)
+	{
+	}
+
 	Task StartBridgeAsync();
 	Task StopBridgeAsync();
 	void ApplySettings(ControllerSettings settings);
@@ -202,6 +244,9 @@ public interface IControllerService
 
 	// Turns the controller off (true: it was turned off).
 	Task<bool> PowerOffAsync();
+
+	// Turns the controller in that player slot off (the PS + Triangle shortcut of that controller).
+	Task<bool> PowerOffAsync(int slot) => PowerOffAsync();
 
 	// Writes the diagnostics zip to path.
 	Task ExportDiagnosticsAsync(string path);
@@ -257,6 +302,9 @@ public interface IControllerService
 
 	// The Windows playback and recording devices (device pickers, the mic button on a PC microphone); null: none.
 	Kopru.Core.Audio.AudioDevices? AudioDevices => null;
+
+	// The apps that play sound (the mixer); null when unknown here.
+	Kopru.Core.Audio.IAppAudioSessions? AppAudioSessions => null;
 
 	// "Turn sound into haptics": what it is doing right now (AudioHapticsRunner), and when that changes (any thread).
 	Kopru.Core.Audio.AudioHapticsStatus AudioHapticsStatus => Kopru.Core.Audio.AudioHapticsStatus.Off;

@@ -14,6 +14,9 @@ public sealed class ControllerChipViewModel(ControllerEntry entry, bool selected
 	public int Slot => Entry.Slot;
 	public string SlotText => Text.ControllerSlotName(Entry.Slot);
 	public string SlotNumber => Entry.Slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+	// Three or four controllers: the page header's chips show the number alone (with the battery), so they fit the title row.
+	public bool Compact { get; init; }
+	public string ChipText => Compact ? SlotNumber : SlotText;
 	// The user's name for it, or the model name.
 	public string Name { get; } = name ?? entry.Name;
 	public bool IsEdge => Entry.IsEdge;
@@ -74,6 +77,19 @@ public sealed partial class ControllerPickerViewModel : ViewModelBase
 
 	public bool IsMulti => Items.Count > 1;
 
+	// The Overview's controller row: the other controllers' cards beside the selected one's; with one controller a placeholder.
+	public IReadOnlyList<PadCardViewModel> Others { get; private set; } = [];
+	public bool ShowsPlaceholder => Others.Count == 0;
+	// One other controller: a card as large as the selected one's. Two or three: a compact row each, stacked in that space
+	// (side by side the cards cut their names and their lines ran into each other).
+	public bool ShowsPadCards => Others.Count == 1;
+	public bool ShowsPadRows => Others.Count >= 2;
+	public string PlaceholderText => Text.OverviewPadPlaceholder();
+
+	// The selected controller runs a profile of its own (a pill beside its battery on the Overview).
+	public bool SelectedHasOwnProfile => Selected is { } s && HasOwnProfile(s.Id);
+	public string OwnProfileText => Text.QuickOwnProfile();
+
 	public string Label => Text.ControllerSelectorLabel();
 	public string Help => Text.ControllerSelectorHelp();
 	public string ProfileLabel => Text.ControllerProfileLabel();
@@ -101,6 +117,25 @@ public sealed partial class ControllerPickerViewModel : ViewModelBase
 	private readonly ObservableCollection<ControllerProfileOption> _profileOptions = [];
 	private string? _profileSignature;
 
+	// Any controller's profile option, and setting it.
+	public ControllerProfileOption? ProfileOf(string controllerId)
+	{
+		string? id = _settings.ControllerProfileId(controllerId);
+		return ProfileOptions.FirstOrDefault(o => o.Id == id);
+	}
+
+	public void AssignProfile(string controllerId, string? profileId)
+	{
+		_settings.AssignControllerProfile(controllerId, profileId);
+		_signature = string.Empty;
+		Refresh();
+	}
+
+	public bool HasOwnProfile(string controllerId) => _settings.ControllerProfileId(controllerId) != null;
+
+	// The controllers on a profile of their own (the quick settings' rows don't reach them).
+	public IReadOnlyList<ControllerChipViewModel> OnOwnProfile => [.. Items.Where(i => HasOwnProfile(i.Id))];
+
 	// The selected controller's profile (the global settings when it has none).
 	public ControllerProfileOption? SelectedProfile
 	{
@@ -124,27 +159,32 @@ public sealed partial class ControllerPickerViewModel : ViewModelBase
 			{
 				_settingProfile = false;
 			}
+			// (The pill, the other cards and the quick rows' notes follow.)
+			_signature = string.Empty;
+			Refresh();
 			OnPropertyChanged();
 		}
 	}
 
 	public void Select(string id) => _service.SelectController(id);
 
-	// Rebuilds the items when a controller, the selection, a battery level or the charging state changed.
+	// Rebuilds the items when a controller, the selection, a battery level, the charging state, a bridge state, a profile or
+	// the type games see changed.
 	public void Refresh()
 	{
 		IReadOnlyList<ControllerEntry> list = _service.Controllers;
 		string? selected = _service.SelectedController?.Id;
 		string signature = string.Join("|", list.Select(c =>
-			$"{c.Id}:{c.Slot}:{_settings.ControllerName(c)}:{c.HasBattery}:{Math.Round(c.BatteryPercent)}:{c.IsCharging}:{c.Id == selected}"))
-			+ "|" + _service.IsConnected + ":" + _service.DeviceName;
+			$"{c.Id}:{c.Slot}:{_settings.ControllerName(c)}:{c.HasBattery}:{Math.Round(c.BatteryPercent)}:{c.IsCharging}:{c.Id == selected}:{_settings.ControllerProfileId(c.Id)}:{c.State}"))
+			+ "|" + _service.IsConnected + ":" + _service.DeviceName + ":" + _settings.CurrentPadType;
 		NameEditor.Refresh();
 		if (signature == _signature)
 		{
 			return;
 		}
 		_signature = signature;
-		Items = [.. list.OrderBy(c => c.Slot).Select(c => new ControllerChipViewModel(c, c.Id == selected, Select, _settings.ControllerName(c)))];
+		Items = [.. list.OrderBy(c => c.Slot).Select(c => new ControllerChipViewModel(c, c.Id == selected, Select, _settings.ControllerName(c)) { Compact = list.Count >= 3 })];
+		Others = [.. Items.Where(i => !i.IsSelected).Select(i => new PadCardViewModel(i, this, () => _settings.GameSeesText))];
 		OnPropertyChanged(string.Empty);
 	}
 
@@ -161,7 +201,18 @@ public sealed partial class OverviewViewModel
 {
 	private ControllerPickerViewModel? _picker;
 
-	public ControllerPickerViewModel Picker => _picker ??= new ControllerPickerViewModel(_service, Settings);
+	public ControllerPickerViewModel Picker
+	{
+		get
+		{
+			if (_picker == null)
+			{
+				_picker = new ControllerPickerViewModel(_service, Settings);
+				Quick.UsePicker(_picker);
+			}
+			return _picker;
+		}
+	}
 }
 
 public sealed partial class LightViewModel
@@ -211,6 +262,10 @@ public sealed partial class TesterViewModel
 public sealed partial class MainWindowViewModel
 {
 	private ControllerPickerViewModel? _picker;
+	private EditTarget? _target;
 
 	public ControllerPickerViewModel Picker => _picker ??= new ControllerPickerViewModel(_service, Settings);
+
+	// The selected controller's profile (the sidebar card's profile line).
+	public EditTarget Target => _target ??= new EditTarget(_service, Settings);
 }

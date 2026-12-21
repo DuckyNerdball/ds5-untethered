@@ -55,6 +55,13 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 	private readonly ControllerPresence?[] present = new ControllerPresence?[MaxControllers];
 	private readonly GameProfile?[] overrides = new GameProfile?[MaxControllers];
 	private readonly Dictionary<string, int> remembered = new(StringComparer.OrdinalIgnoreCase);
+	// The slots an earlier run saved (Remember), used for controllers not seen in this run yet (see SavedSlot).
+	private readonly Dictionary<string, int> saved = new(StringComparer.OrdinalIgnoreCase);
+	// The last listing (for Remember) and whether the bridge ever started in this run.
+	private IReadOnlyList<ControllerPresence> lastSeen = [];
+	private bool everActive;
+	// Controllers present but left out because every slot is taken (each reported once until it leaves).
+	private readonly HashSet<string> ignored = new(StringComparer.OrdinalIgnoreCase);
 	private readonly SemaphoreSlim refreshGate = new(1, 1);
 	private readonly object sync = new();
 	private BridgeProfile global = BridgeProfile.Default;
@@ -71,6 +78,12 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 			BridgeHost host = i == 0 ? primary : createHost(slotNumber);
 			host.Slot = slotNumber;
 			host.UseControllerSource(new BoundControllerSource(source, () => BoundId(slotNumber)));
+			// The battery read while stopped reads this slot's own controller (slot 1 reads any while none is bound yet,
+			// as a single controller always did; slots 2-4 read nothing then).
+			if (host.BatteryProbe is { } probe)
+			{
+				probe.Target = slotNumber == 1 ? () => BoundId(1) : () => BoundId(slotNumber) ?? BatteryProbe.NoTarget;
+			}
 			hosts[i] = host;
 		}
 	}
@@ -82,10 +95,13 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 	public static BridgeManager CreateDefault(BridgeHost primary)
 	{
 		CableControllerSource source = new(new WindowsControllerSource());
+		WindowsControllerSource readOnly = new();
 		return new BridgeManager(source, primary, slot => new BridgeHost(source, IdentitySources.Default(), new UsbIpExeAttacher())
 		{
+			BatteryProbe = new BatteryProbe(readOnly),
 			StateFile = new BridgeStateFile(Path.Combine(AppPaths.DataDirectory, $"bridge-state-{slot}.json")),
-			SeriesStore = Virtual.XboxSeriesStore.Shared
+			SeriesStore = Virtual.XboxSeriesStore.Shared,
+			PadStart = PadStartLimits.Default
 		});
 	}
 
@@ -131,6 +147,72 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 	// Raised (on the refreshing thread) when a controller joined, left or changed slot.
 	public event Action? ControllersChanged;
 
+	// Raised (on the refreshing thread) with the id of a controller left out because all MaxControllers slots are taken;
+	// once per controller until it leaves.
+	public event Action<string>? ControllerIgnored;
+
+	// The controllers present now that have no slot (every slot taken).
+	public IReadOnlyList<string> Ignored
+	{
+		get
+		{
+			lock (sync)
+			{
+				return [.. ignored];
+			}
+		}
+	}
+
+	// Which slot each controller had last (by id): this run's slots, and an earlier run's for controllers not seen yet.
+	public IReadOnlyDictionary<string, int> SlotMemory
+	{
+		get
+		{
+			lock (sync)
+			{
+				Dictionary<string, int> all = new(saved, StringComparer.OrdinalIgnoreCase);
+				foreach ((string id, int s) in remembered)
+				{
+					all[id] = s;
+				}
+				return all;
+			}
+		}
+	}
+
+	// Slots saved by an earlier run (SlotMemory then): a controller seen again takes its old slot when that slot is free
+	// and every slot below it is in use, so a lone controller is still player 1 and a second one gets its old slot back.
+	// Out-of-range slots are skipped. Controllers already placed before the bridge first started (the app's first look
+	// can come before the settings are read) are placed again with the saved slots.
+	public void Remember(IEnumerable<KeyValuePair<string, int>> slots)
+	{
+		bool changed = false;
+		lock (sync)
+		{
+			foreach ((string id, int slotNumber) in slots)
+			{
+				if (!string.IsNullOrWhiteSpace(id) && slotNumber is >= 1 and <= MaxControllers)
+				{
+					saved[id] = slotNumber;
+				}
+			}
+			if (!active && !everActive && lastSeen.Count > 0)
+			{
+				string?[] before = [.. bound];
+				Array.Clear(bound);
+				Array.Clear(present);
+				remembered.Clear();
+				ignored.Clear();
+				Assign(lastSeen);
+				changed = !before.SequenceEqual(bound, StringComparer.OrdinalIgnoreCase);
+			}
+		}
+		if (changed)
+		{
+			ControllersChanged?.Invoke();
+		}
+	}
+
 	public string? BoundId(int slotNumber)
 	{
 		lock (sync)
@@ -148,10 +230,12 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 		}
 	}
 
-	// Player 1 keeps the user's pattern; the others show their slot while the user has the default player 1 pattern.
+	// Player 1 keeps the user's pattern; the others show their slot number whatever pattern is chosen (the number is how
+	// the players tell their controllers apart, and a pattern copied from the global settings or a profile would make two
+	// controllers look alike). Player LEDs turned off stay off on every controller.
 	public static LightSettings LightForSlot(LightSettings light, int slotNumber)
 	{
-		if (slotNumber <= 1 || !light.PlayerLeds || light.Options.PlayerPattern != PlayerLedPattern.One)
+		if (slotNumber <= 1 || !light.PlayerLeds || light.Options.PlayerPattern == PlayerLedPattern.Off)
 		{
 			return light;
 		}
@@ -174,7 +258,7 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 			{
 				now = [];
 			}
-			bool changed = Assign(now);
+			(bool changed, List<string> newlyIgnored) = Assign(now);
 			bool run = IsActive;
 			for (int i = 1; i < MaxControllers; i++)
 			{
@@ -196,6 +280,11 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 			{
 				ControllersChanged?.Invoke();
 			}
+			foreach (string id in newlyIgnored)
+			{
+				Diagnostics.AppLog.Write(FormattableString.Invariant($"controllers: a controller was left out: all {MaxControllers} slots are taken"));
+				ControllerIgnored?.Invoke(id);
+			}
 		}
 		finally
 		{
@@ -203,11 +292,14 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 		}
 	}
 
-	private bool Assign(IReadOnlyList<ControllerPresence> now)
+	// Returns whether the slots changed and the controllers newly left out.
+	private (bool Changed, List<string> Ignored) Assign(IReadOnlyList<ControllerPresence> now)
 	{
 		lock (sync)
 		{
+			lastSeen = now;
 			bool changed = false;
+			List<string> newlyIgnored = [];
 			Dictionary<string, ControllerPresence> byId = new(StringComparer.OrdinalIgnoreCase);
 			foreach (ControllerPresence p in now)
 			{
@@ -222,23 +314,34 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 				}
 				present[i] = next;
 			}
-			foreach (ControllerPresence p in byId.Values)
+			ignored.IntersectWith(byId.Keys);
+			// Controllers seen this run first, then by the slot an earlier run gave them, so a new one never takes the slot a
+			// returning one had.
+			foreach (ControllerPresence p in byId.Values
+				.OrderBy(p => remembered.ContainsKey(p.Id) ? 0 : 1)
+				.ThenBy(p => saved.TryGetValue(p.Id, out int s) ? s : MaxControllers + 1))
 			{
 				if (Array.Exists(bound, b => string.Equals(b, p.Id, StringComparison.OrdinalIgnoreCase)))
 				{
 					continue;
 				}
-				int free = remembered.TryGetValue(p.Id, out int last) && present[last - 1] == null ? last - 1 : FreeSlot();
+				int free = remembered.TryGetValue(p.Id, out int last) ? present[last - 1] == null ? last - 1 : FreeSlot()
+					: SavedSlot(p.Id) is >= 0 and int kept ? kept : FreeSlot();
 				if (free < 0)
 				{
+					if (ignored.Add(p.Id))
+					{
+						newlyIgnored.Add(p.Id);
+					}
 					continue;
 				}
+				ignored.Remove(p.Id);
 				bound[free] = p.Id;
 				present[free] = p;
 				remembered[p.Id] = free + 1;
 				changed = true;
 			}
-			return changed;
+			return (changed, newlyIgnored);
 		}
 	}
 
@@ -249,12 +352,31 @@ public sealed class BridgeManager : IGameBridge, IAsyncDisposable
 		return empty >= 0 ? empty : Array.FindIndex(present, p => p == null);
 	}
 
+	// Caller holds the lock: the slot an earlier run gave this controller, while it is unused this run and every slot
+	// below it has a controller now (one controller alone stays player 1, a second one takes its old slot 2), else -1.
+	private int SavedSlot(string id)
+	{
+		if (!saved.TryGetValue(id, out int s) || bound[s - 1] != null)
+		{
+			return -1;
+		}
+		for (int i = 0; i < s - 1; i++)
+		{
+			if (present[i] == null)
+			{
+				return -1;
+			}
+		}
+		return s - 1;
+	}
+
 	// Bridges every present controller (slot 1 waits for one as a single controller always did).
 	public async Task StartAsync()
 	{
 		lock (sync)
 		{
 			active = true;
+			everActive = true;
 		}
 		await RefreshAsync().ConfigureAwait(false);
 		await hosts[0].StartAsync("virtual controller start").ConfigureAwait(false);

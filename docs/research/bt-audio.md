@@ -27,7 +27,8 @@ release notes) and the Linux kernel driver documentation were read; no other pro
 ## What is uncertain
 
 1. Exact byte layout of 0x36 after the haptics sub-packet. **Our hypothesis** (in `SpeakerReports`): bytes 0..76
-   identical to 0x32 (`0x91 07 FE 00 00 00 00 depth counter`, `0x92 40` + 64 haptics bytes), then `0x93 C8` + 200 B Opus
+   identical to 0x32 (`0x91 07 FE depth depth depth depth depth counter`, `0x92 40` + 64 haptics bytes; depth 0x50 in
+   0x36, 0x20 in 0x32, rule at `BluetoothReports.DefaultBufferDepth`), then `0x93 C8` + 200 B Opus
    at 79..278, zeros to 393, CRC at 394. Whether the 0x10 state sub-packet is required is unknown.
 2. Whether bit 7 in the sub-packet id (0x91/0x92 in our working 0x32) applies to 0x13/0x16 too (we send 0x93/0x96).
 3. Whether 0x36 is defined in Windows' BT HID descriptor (writes need the full 547 B; 0x32 worked, so likely yes).

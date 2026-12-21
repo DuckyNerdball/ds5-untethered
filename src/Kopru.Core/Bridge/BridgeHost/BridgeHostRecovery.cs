@@ -50,6 +50,11 @@ public sealed partial class BridgeHost
 		await cleanupGate.WaitAsync(cancel).ConfigureAwait(false);
 		try
 		{
+			if (!attacher.IsAvailable)
+			{
+				// The recorded port is kept for the next start.
+				return [];
+			}
 			BridgeAttachState? recorded = StateFile?.Load();
 			IReadOnlyList<UsbIpImport>? imports;
 			try
@@ -59,6 +64,10 @@ public sealed partial class BridgeHost
 			catch (FileNotFoundException)
 			{
 				// No USB/IP client: nothing can be attached.
+				return [];
+			}
+			catch (SessionEndingException)
+			{
 				return [];
 			}
 			catch (Exception e) when (e is not OperationCanceledException)
@@ -73,6 +82,10 @@ public sealed partial class BridgeHost
 				{
 					await attacher.DetachAsync(port).ConfigureAwait(false);
 					AppLog.Write($"cleanup: detached stale virtual pad on port {port}");
+				}
+				catch (SessionEndingException)
+				{
+					return [];
 				}
 				catch (Exception e)
 				{

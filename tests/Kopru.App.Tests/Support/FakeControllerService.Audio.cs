@@ -21,6 +21,10 @@ public sealed partial class FakeControllerService
 	// Leave the pickers without Windows devices (they are then disabled with their reason).
 	public bool NoAudioDevices { get; set; }
 
+	public FakeAppAudioSessions AppSessions { get; } = new();
+
+	public IAppAudioSessions? AppAudioSessions => AppSessions;
+
 	// Slots by virtual hub port (several pads).
 	public Dictionary<int, int> AudioPortSlots { get; } = [];
 
@@ -107,6 +111,15 @@ public sealed class FakeAudioEndpoints : IAudioDefaultsSystem
 	public bool? GetMute(string id) => endpoints.ContainsKey(id) ? mutes.GetValueOrDefault(id) : null;
 
 	public void SetMute(string id, bool muted) => mutes[id] = muted;
+
+	private readonly Dictionary<string, float> volumes = [];
+
+	// Every endpoint starts at 40 % (Windows' volume keys or mixer change it with VolumeElsewhere).
+	public float? GetVolume(string id) => endpoints.ContainsKey(id) ? volumes.GetValueOrDefault(id, 0.4f) : null;
+
+	public void SetVolume(string id, float level) => volumes[id] = level;
+
+	public void VolumeElsewhere(string id, float level) => volumes[id] = level;
 
 	public void SetDefault(string id, AudioRole role)
 	{

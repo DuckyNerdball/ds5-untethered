@@ -23,6 +23,8 @@ public partial class MainWindow : Window
 		// InitializeComponent has created the named parts, so the property handlers skip until now; apply what they
 		// skipped once here, and again when the window opens with its real size.
 		ApplyLayoutState(force: true);
+		// A move to a screen with another display scaling changes how wide a hairline must be.
+		ScalingChanged += (_, _) => ApplyHairline();
 	}
 
 	// The current content scale (see UiScale).
@@ -46,8 +48,42 @@ public partial class MainWindow : Window
 			PopupScale.Instance.Set(factor);
 			// The top inset clears Windows' caption buttons, which do not scale: keep it 32 DIPs on screen.
 			Pages.Margin = new Thickness(0, CaptionHeight / factor, 0, 0);
+			ApplyHairline();
+			Resources["DialogMargin"] = DialogMargin(ContentScale);
 		}
 		Root.Margin = OffScreenMargin;
+	}
+
+	// Separators and card borders are one DIP. Scaled by the content factor and the display scaling together, a line under
+	// two device pixels can fall between two pixel rows and draw as two faint ones (1 DIP at 1.2 x 125 % is 1.5 px): then
+	// they are drawn two device pixels wide, which always covers one row whole. At a factor of 1 the layout puts them on
+	// whole pixels by itself.
+	public static double HairlineWidth(double factor, double scaling)
+	{
+		double pixels = factor * scaling;
+		return Math.Abs(factor - 1) > 0.001 && pixels < 2 - 1e-6 ? 2 / pixels : 1;
+	}
+
+	// The pop-ups' margin inside the scaled page: their top DialogTop window DIPs below the window's top and their bottom at
+	// least that far above its bottom at every content scale (the page starts under the caption band, which does not scale),
+	// 28 at the sides as the page's own margin.
+	public const double DialogTop = 48;
+	// The band above the pages for the window's caption buttons (PageHost's top margin in MainWindow.axaml); not scaled.
+	public const double CaptionBand = 32;
+	public static Thickness DialogMargin(double factor) =>
+		new(28, (DialogTop - CaptionBand) / factor, 28, DialogTop / factor);
+
+	private void ApplyHairline()
+	{
+		double width = HairlineWidth(ContentScale, RenderScaling);
+		if (Resources.TryGetValue("HairlineSize", out object? now) && now is double d && Math.Abs(d - width) < 1e-6)
+		{
+			return;
+		}
+		Resources["HairlineSize"] = width;
+		Resources["HairlineThickness"] = new Thickness(width);
+		Resources["HairlineTop"] = new Thickness(0, width, 0, 0);
+		Resources["HairlineScale"] = new ScaleTransform(1, width);
 	}
 
 	private const double CaptionHeight = 32;

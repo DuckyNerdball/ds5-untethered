@@ -266,7 +266,9 @@ public partial class BridgeTests
 			Assert.Contains(got, l => l.EndsWith($"bridge: game sound on the speaker channels (1-2), controller speaker {(speakerOn ? "on" : "off")}", StringComparison.Ordinal));
 			Assert.Contains(got, l => l.Contains("bridge: speaker channels quiet again after 50 ms", StringComparison.Ordinal)
 				&& l.Contains(speakerOn ? "underruns" : "controller speaker off, not played", StringComparison.Ordinal)
-				&& (!speakerOn || l.Contains("/53/", StringComparison.Ordinal) && l.Contains(" ms min/target/max, rate trim ", StringComparison.Ordinal)));
+				&& (!speakerOn || l.Contains("/53/", StringComparison.Ordinal) && l.Contains(" ms min/target/max, rate trim ", StringComparison.Ordinal)
+					// A -6 dBFS tone (+3 dB on the speaker) stays under the limiter's ceiling: no limiting.
+					&& l.EndsWith(", limited 0 ms, max reduction 0.0 dB)", StringComparison.Ordinal)));
 		}
 		finally
 		{

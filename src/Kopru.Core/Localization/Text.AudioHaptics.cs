@@ -33,6 +33,8 @@ public static partial class Text
 	public static string AudioHapticsStatusOff(Language? l = null) => T(l, "Audio.HapticsStatusOff");
 
 	public static string AudioHapticsStatusWaiting(Language? l = null) => T(l, "Audio.HapticsStatusWaiting");
+	public static string AudioHapticsWaitingNote(Language? l = null) => T(l, "Audio.HapticsWaitingNote");
+	public static string AudioHapticsWaitingThisGame(Language? l = null) => T(l, "Audio.HapticsWaitingThisGame");
 
 	public static string AudioHapticsStatusListening(string game, Language? l = null) => T(l, "Audio.HapticsStatusListening", A("game", game));
 

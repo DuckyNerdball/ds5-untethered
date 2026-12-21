@@ -32,9 +32,17 @@
   <Panel>
   <Grid RowDefinitions="Auto,16,*" Classes="page">
     <StackPanel Spacing="4">
-      <TextBlock Classes="h1" Text="{Binding Title}" />
-      <TextBlock Classes="body" Text="{Binding Intro}" />
-      <v:ControllerSelector DataContext="{Binding Picker}" Margin="0,6,0,0" />
+      <!-- The title with the controller chips on its row (16 apart; only with several controllers); under it the intro, or with
+           several controllers (or one on a profile of its own) what the page edits: the selected controller's own profile or
+           the global one, its name semibold -->
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <TextBlock Classes="h1" Text="{Binding Title}" VerticalAlignment="Center" />
+        <v:ControllerSelector DataContext="{Binding Picker}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock Classes="body" Text="{Binding Intro}" IsVisible="{Binding !Target.ShowsEditing}" />
+      <TextBlock Name="EditingLine" Classes="body" IsVisible="{Binding Target.ShowsEditing}" TextWrapping="Wrap">
+        <Run Text="{Binding Target.EditingLabel}" /><Run Text=" " /><Run Text="{Binding Target.EditingName}" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" /><Run Text=" " /><Run Text="{Binding Target.EditingScope}" />
+      </TextBlock>
     </StackPanel>
 
     <!-- The settings column is a little wider than the preview, so its explanations keep to one line and the card fits -->
@@ -46,7 +54,7 @@
       <Border Classes="stage" Padding="24,20" MinHeight="300">
         <Panel>
           <c:ControllerArt Name="LightArt" Classes.pickable="{Binding Look.IsAvailable}" IsEdge="{Binding IsEdge}" Look="{Binding Settings.ActiveLook}"
-                           LightColor="{Binding PreviewColor}" LightIntensity="{Binding Settings.LightIntensity}"
+                           LightColor="{Binding PreviewColor}" LightIntensity="{Binding Target.LightIntensity}"
                            PlayerLedMask="{Binding PreviewPlayerMask}" MaxHeight="420" VerticalAlignment="Center" Margin="0,105" />
           <v:LookCard Name="LightLookCard" DataContext="{Binding Look}" HorizontalAlignment="Right" VerticalAlignment="Top" />
         </Panel>
@@ -61,7 +69,7 @@
               <TextBlock Classes="body" Text="{Binding GameLightHint}" TextWrapping="Wrap" />
               <TextBlock Classes="caption" Text="{Binding GameLightOffReason}" IsVisible="{Binding HasGameLightOffReason}" TextWrapping="Wrap" Margin="0,2,0,0" />
             </StackPanel>
-            <ToggleSwitch Grid.Column="1" Name="GameLightSwitch" IsChecked="{Binding Settings.LightFromGame}" OnContent="{x:Null}" OffContent="{x:Null}"
+            <ToggleSwitch Grid.Column="1" Name="GameLightSwitch" IsChecked="{Binding Target.LightFromGame}" OnContent="{x:Null}" OffContent="{x:Null}"
                           VerticalAlignment="Center" AutomationProperties.Name="{Binding GameLightLabel}" AutomationProperties.HelpText="{Binding GameLightHint}" />
           </Grid>
         </Border>
@@ -120,21 +128,21 @@
                       <TextBlock Classes="h2" Text="{Binding BreathingPeriodLabel}" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1" Classes="value" Text="{Binding BreathingPeriodText}" />
                     </Grid>
-                    <Slider Minimum="1" Maximum="10" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding Settings.BreathingPeriod}" />
+                    <Slider Minimum="1" Maximum="10" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding Target.BreathingPeriod}" />
                   </StackPanel>
                   <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Classes="h2" Text="{Binding BreathingMinLabel}" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1" Classes="value" Text="{Binding BreathingMinText}" />
                     </Grid>
-                    <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Settings.BreathingMin}" />
+                    <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Target.BreathingMin}" />
                   </StackPanel>
                   <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Classes="h2" Text="{Binding BreathingMaxLabel}" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1" Classes="value" Text="{Binding BreathingMaxText}" />
                     </Grid>
-                    <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Settings.BreathingMax}" />
+                    <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Target.BreathingMax}" />
                   </StackPanel>
                 </StackPanel>
               </StackPanel>
@@ -147,7 +155,7 @@
                     <TextBlock Classes="h2" Text="{Binding RainbowSpeedLabel}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Classes="value" Text="{Binding RainbowSpeedText}" />
                   </Grid>
-                  <Slider Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Settings.RainbowSpeed}" />
+                  <Slider Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Target.RainbowSpeed}" />
                 </StackPanel>
               </StackPanel>
 
@@ -157,9 +165,9 @@
                 <StackPanel Spacing="4" Margin="0,12">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="h2" Text="{Binding BrightnessLabel}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="value" Text="{Binding Settings.BrightnessText}" />
+                    <TextBlock Grid.Column="1" Classes="value" Text="{Binding Target.BrightnessText}" />
                   </Grid>
-                  <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Settings.Brightness}" />
+                  <Slider Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Target.Brightness}" />
                 </StackPanel>
               </StackPanel>
 
@@ -170,12 +178,17 @@
                   <TextBlock Classes="h2" Text="{Binding PlayerLedsLabel}" />
                   <TextBlock Classes="body" Text="{Binding PatternHint}" />
                 </StackPanel>
-                <ListBox Name="PlayerLedPatternChoice" Theme="{StaticResource Segmented}" AutoScrollToSelectedItem="False" ItemsSource="{Binding Patterns}"
-                         SelectedIndex="{Binding PatternIndex}" AutomationProperties.Name="{Binding PlayerLedsLabel}">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:LabelledChoice"><TextBlock Text="{Binding Name}" Foreground="{Binding $parent[ListBoxItem].Foreground}" TextWrapping="NoWrap" /></DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
+                <!-- Under the pattern: why a controller in slot 2-4 shows its own number instead (only while that differs) -->
+                <StackPanel Spacing="6">
+                  <ListBox Name="PlayerLedPatternChoice" Theme="{StaticResource Segmented}" AutoScrollToSelectedItem="False" ItemsSource="{Binding Patterns}"
+                           SelectedIndex="{Binding PatternIndex}" AutomationProperties.Name="{Binding PlayerLedsLabel}">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:LabelledChoice"><TextBlock Text="{Binding Name}" Foreground="{Binding $parent[ListBoxItem].Foreground}" TextWrapping="NoWrap" /></DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <TextBlock Name="PlayerSlotHint" Classes="caption" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding PlayerSlotHint}"
+                             IsVisible="{Binding ShowsPlayerSlotHint}" TextWrapping="Wrap" />
+                </StackPanel>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Gap}" Margin="0,2,0,0">
                   <TextBlock Classes="label" Text="{Binding LedBrightnessLabel}" VerticalAlignment="Center" />
                   <ListBox Grid.Column="1" Name="LedBrightnessChoice" Theme="{StaticResource Segmented}" MinWidth="{StaticResource ControlWidthCompact}" AutoScrollToSelectedItem="False"

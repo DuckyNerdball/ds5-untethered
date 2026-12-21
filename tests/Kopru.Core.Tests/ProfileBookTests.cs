@@ -98,6 +98,19 @@ public class ProfileBookTests
 		Assert.Equal(3, book.IndexOf(b));
 	}
 
+	// A controller's own profile steps from that profile, whatever the active one is.
+	[Fact]
+	public void Step_FromAGivenProfile_LeavesTheActiveOne()
+	{
+		var book = new ProfileBook();
+		string a = book.Create("A", Racing)!.Id;
+		string b = book.Create("B", Racing)!.Id;
+		Assert.Equal(b, book.Step(a, 1));
+		Assert.Equal(ProfileBook.DefaultId, book.Step(b, 1));
+		Assert.Equal(b, book.Step(ProfileBook.DefaultId, -1));
+		Assert.Equal(ProfileBook.DefaultId, book.ActiveId);
+	}
+
 	[Fact]
 	public void Games_UseTheirProfile_OthersTheDefault()
 	{

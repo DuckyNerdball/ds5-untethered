@@ -146,7 +146,27 @@ public static class BluetoothReports
 	public const int HapticsFrames = 32;
 	public const int HapticsSampleRate = 3000;
 	public const int HapticsSamplesOffset = 13;
+	// Buffer depth: how much the controller buffers before playing (bytes 5..9 of the 0x11 stream-control block, all
+	// five slots always carry the same value). Measured over Bluetooth: 0x08 is about 25 ms, 0x20 about 50 ms, so roughly
+	// 1 ms per step on top of a fixed ~17 ms; 0x50 is then about 100 ms.
+	// The rule, in this one place:
+	// - Haptics-only reports (0x32) use DefaultBufferDepth (0x20, ~50 ms): the lowest depth verified to play a steady
+	//   haptics stream cleanly (issue #30), and haptics want low latency.
+	// - Speaker reports (0x36) use SpeakerDepth(): at least SpeakerBufferDepth (0x50), the depth PR #29 tested for 15+
+	//   minutes without static; the Opus stream needs that cushion against Bluetooth jitter. Its haptics frames ride in
+	//   the same report, so they get the same depth while the speaker plays.
+	// The depth thus changes only when the stream switches between 0x32 and 0x36, i.e. when a sound starts after quiet
+	// and when the speaker has been silent for ControllerBridge.SpeakerTailMs (2 s), not with every sound. One depth for
+	// both was not chosen: 0x20 for the speaker is below what was tested, and 0x50 for haptics would add ~50 ms to every
+	// hit. Should that switch itself turn out to glitch (issue #30, hypothesis 3), KOPRU_HAPTICS_DEPTH=80 makes both the
+	// same without a code change (SpeakerDepth never goes below the haptics depth).
 	public const byte DefaultBufferDepth = 0x20;
+	public const byte SpeakerBufferDepth = 0x50;
+	public const int BufferDepthOffset = 5;
+	public const int BufferDepthSlots = 5;
+
+	// The depth for a speaker report (0x36) when haptics-only reports use hapticsDepth.
+	public static byte SpeakerDepth(byte hapticsDepth) => Math.Max(hapticsDepth, SpeakerBufferDepth);
 	public static readonly TimeSpan HapticsInterval = TimeSpan.FromSeconds((double)HapticsFrames / HapticsSampleRate);
 
 	// report.Length may be larger than 78 (Windows writes at the device's full output length); the rest stays zero.
@@ -161,6 +181,9 @@ public static class BluetoothReports
 	}
 
 	// One haptics report: a stream-control block (0x11) and 32 frames of signed 8-bit stereo at 3 kHz (block 0x12).
+	// Bytes 5..9 of the control block are the controller's buffer length slots; all five carry bufferDepth (zeros in
+	// 5..8 were found to starve the controller's buffer on the speaker report, which shares this layout; issue #30).
+	// Which depth to pass: see DefaultBufferDepth.
 	public static void BuildHaptics(ReadOnlySpan<sbyte> left, ReadOnlySpan<sbyte> right, byte sequence, byte counter,
 		byte bufferDepth, Span<byte> report)
 	{
@@ -174,7 +197,7 @@ public static class BluetoothReports
 		report[2] = 0x91;
 		report[3] = 0x07;
 		report[4] = 0xFE;
-		report[9] = bufferDepth;
+		report[BufferDepthOffset..(BufferDepthOffset + BufferDepthSlots)].Fill(bufferDepth);
 		report[10] = counter;
 		report[11] = 0x92;
 		report[12] = HapticsFrames * 2;

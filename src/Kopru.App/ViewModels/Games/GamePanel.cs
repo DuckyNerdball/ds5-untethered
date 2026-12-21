@@ -120,7 +120,7 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 
 	// The profile edited without a game (Settings > Profiles, "Edit Settings"); null: the panel shows a game (or is closed).
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsProfileEditor))]
+	[NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsProfileEditor), nameof(AudioWaitingNote), nameof(AudioRumbleNote))]
 	private string? _editedProfileId;
 
 	partial void OnEditedProfileIdChanged(string? value)
@@ -395,6 +395,9 @@ public sealed partial class GamePanelViewModel : ViewModelBase
 	public string AudioHint => Text.AudioHapticsHint();
 	// Under the switch: the game's own rumble stays (set under Classic Rumble), or, while the game's own effects reach the
 	// controller, that sound to haptics stays quiet while they play.
+	// While Turn Sound Into Haptics waits: on a game's page it starts with that game; in the profile editor (the default
+	// or another profile) with any game from the Games list, so it says how to add one (issue #36).
+	public string AudioWaitingNote => IsProfileEditor ? Text.AudioHapticsWaitingNote() : Text.AudioHapticsWaitingThisGame();
 	public string AudioRumbleNote => ShowsGameEffects && !IsProfileEditor ? Text.AudioHapticsMutedNote() : Text.AudioHapticsRumbleNote();
 	public string AudioStrengthLabel => Text.AudioHapticsStrengthLabel();
 	public string AudioSensitivityLabel => Text.AudioHapticsSensitivityLabel();

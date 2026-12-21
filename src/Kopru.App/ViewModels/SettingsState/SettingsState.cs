@@ -69,6 +69,7 @@ public sealed partial class SettingsState : ViewModelBase
 			NotificationsEnabled = saved.NotificationsEnabled;
 			NotifyConnection = saved.NotifyConnection;
 			NotifyBattery = saved.NotifyBattery;
+			LowBatteryAlert = ClampBatteryAlert(saved.LowBatteryAlert);
 			NotifyGame = saved.NotifyGame;
 			NotifySteamInput = saved.NotifySteamInput;
 			NotifyPowerOff = saved.NotifyPowerOff;
@@ -89,6 +90,7 @@ public sealed partial class SettingsState : ViewModelBase
 			SpeakerVolume = Math.Clamp(saved.SpeakerVolume, 0, 100);
 			HeadphoneVolume = Math.Clamp(saved.HeadphoneVolume, 0, 100);
 			DesktopMode = saved.DesktopMode ?? DesktopModeSettings.Default;
+			ButtonCombos = saved.ButtonCombos ?? ComboSet.Empty;
 			LoadMic(saved);
 			AutoStartBridge = saved.AutoStartBridge;
 			LoadAudioDefaults(saved);
@@ -112,7 +114,7 @@ public sealed partial class SettingsState : ViewModelBase
 		if (store != null)
 		{
 			_saveTimer = new Timer(_ => Save(includeBattery: false));
-			Localizer.LanguageChanged += _ => ScheduleSave();
+			WeakLanguage.Subscribe(this, static s => s.ScheduleSave());
 			// Raised on the game tick's thread too (a learned game): the snapshot is taken on the UI thread, in order.
 			service.Games.MemoryChanged += () => RunOnUi(ScheduleSave);
 		}
@@ -194,6 +196,16 @@ public sealed partial class SettingsState : ViewModelBase
 
 	[ObservableProperty]
 	private bool _notifyBattery = true;
+
+	// The low battery notification's level (percent, steps of 10; 0 = the low and critical battery notifications off).
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(LowBatteryAlertText))]
+	private double _lowBatteryAlert = NotificationCenter.LowBatteryPercent;
+
+	public string LowBatteryAlertText => LowBatteryAlert < 5 ? Text.QuickStateOff() : Text.PercentValue(Math.Round(LowBatteryAlert));
+
+	public static double ClampBatteryAlert(double percent) =>
+		double.IsFinite(percent) ? Math.Clamp(Math.Round(percent / 10, MidpointRounding.AwayFromZero) * 10, 0, 100) : NotificationCenter.LowBatteryPercent;
 
 	[ObservableProperty]
 	private bool _notifyGame = true;
@@ -343,7 +355,9 @@ public sealed partial class SettingsState : ViewModelBase
 		PsOpensAppInGames = PsOpensAppInGames,
 		Speaker = new SpeakerSettings(SpeakerEnabled, Math.Clamp(SpeakerVolume / 100, 0, 1), Math.Clamp(HeadphoneVolume / 100, 0, 1)),
 		DesktopModeOn = DesktopModeOn,
+		DesktopSlot = _desktopSlot,
 		Desktop = DesktopMode,
+		Combos = ButtonCombos,
 		Mic = ToMicSettings(),
 		AudioHapticsOn = AudioHapticsOn,
 		AudioHapticsStrength = AudioHapticsStrength,
@@ -386,6 +400,7 @@ public sealed partial class SettingsState : ViewModelBase
 		NotificationsEnabled = NotificationsEnabled,
 		NotifyConnection = NotifyConnection,
 		NotifyBattery = NotifyBattery,
+		LowBatteryAlert = LowBatteryAlert,
 		NotifyGame = NotifyGame,
 		NotifySteamInput = NotifySteamInput,
 		NotifyPowerOff = NotifyPowerOff,
@@ -406,12 +421,15 @@ public sealed partial class SettingsState : ViewModelBase
 		SpeakerVolume = SpeakerVolume,
 		HeadphoneVolume = HeadphoneVolume,
 		DesktopMode = DesktopMode,
+		ButtonCombos = ButtonCombos.IsEmpty ? null : ButtonCombos,
 		MicEnabled = MicEnabled,
 		MicGain = MicGain,
 		MicNoiseGate = MicNoiseGate,
 		AutoStartBridge = AutoStartBridge,
 		ProtectDefaultAudio = ProtectDefaultAudio,
 		MicButtonMode = MicButtonMode,
+		MicLedWhenLive = MicLedWhenLive,
+		MicLedOff = MicLedOff,
 		ControllerSpeakerChosen = AudioChoices.ControllerSpeakerChosen,
 		ControllerMicChosen = AudioChoices.ControllerMicChosen,
 		SetupCompleted = SetupCompleted,

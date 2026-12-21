@@ -11,7 +11,12 @@ public enum RumbleFeel
 
 	// Higher, squarer tones (125 / 250 Hz) with a short kick: full strength for 60 ms after the motor speeds up, then
 	// 70 %. Sharper, shorter-feeling hits.
-	Punchy
+	Punchy,
+
+	// No haptic tones: the motor values go to the controller in its output report (0x31 over Bluetooth, 0x02 on the
+	// cable), whose own rumble emulation plays them (as with the app closed). While it runs the controller plays no
+	// haptics (sound to haptics, the game's haptics, test tones): BluetoothSession.SetClassicRumble.
+	Classic
 }
 
 // How the Xbox Series pad's trigger rumble (the game's "impulse trigger" motors) feels on the adaptive triggers

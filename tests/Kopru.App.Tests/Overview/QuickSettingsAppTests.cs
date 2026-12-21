@@ -250,27 +250,13 @@ public class QuickSettingsAppTests
 		Assert.Equal("Low Power On", Text.QuickSpeakerOffLowPower(Language.English));
 	}
 
-	// The sound output picker only while headphones are plugged into the controller; the microphone picker then shares the
-	// row, otherwise it takes the whole row.
+	// The speaker's sound is chosen on the Overview too: the sound output picker is Settings > Sound's own one (one
+	// AudioDevicesViewModel), with or without headphones in the controller.
 	[AvaloniaFact]
-	public void OutputPicker_OnlyWithHeadphonesInTheController()
+	public void OutputPicker_IsTheSettingsOne()
 	{
-		(MainWindowViewModel vm, FakeControllerService fake) = Create();
-		QuickSettingsViewModel q = vm.Overview.Quick;
-		Assert.False(q.ShowsOutputPicker);
-		Assert.Equal((0, 2), (q.MicPickerColumn, q.MicPickerSpan));
-		var changed = new List<string?>();
-		q.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-		fake.HeadphonesPlugged = true;
-		fake.RaiseStateChanged();
-		Settle();
-		Assert.True(q.ShowsOutputPicker);
-		Assert.Equal((1, 1), (q.MicPickerColumn, q.MicPickerSpan));
-		Assert.Contains(nameof(QuickSettingsViewModel.ShowsOutputPicker), changed);
-		fake.HeadphonesPlugged = false;
-		fake.RaiseStateChanged();
-		Settle();
-		Assert.False(q.ShowsOutputPicker);
+		(MainWindowViewModel vm, FakeControllerService _) = Create();
+		Assert.Same(vm.Settings.Audio, vm.Overview.Quick.Audio);
 	}
 
 	// The quick "Kumanda Türü" row edits the default type; its Automatic reads "Otomatik (Oyuna Göre)".
@@ -399,7 +385,7 @@ public class QuickSettingsAppTests
 				(MainWindowViewModel vm, _) = Create();
 				QuickSettingsViewModel q = vm.Overview.Quick;
 				string[] tips = [q.LowPowerTip, q.PadType.Tip, q.MouseModeTip, q.SpeakerTip, q.MicTip, q.ShortcutsTip, q.EditShortcutsTip, q.HapticsTip,
-					q.TriggerTip, q.LightTip, q.ProfileTip, q.MicButtonTip, q.Audio.OutputTip, q.Audio.InputTip, vm.Overview.Live.LeftHapticsTip, vm.Overview.Live.RightHapticsTip, vm.Overview.Live.TriggersTip];
+					q.TriggerTip, q.LightTip, q.ProfileTip, q.MicButtonTip, q.Audio.OutputTip, q.Audio.InputTip, q.MicLedTip];
 				Assert.All(tips, t => Assert.False(string.IsNullOrWhiteSpace(t)));
 				Assert.Equal(tips.Length, tips.Distinct().Count());
 				Assert.DoesNotContain(Text.QuickOverriddenByLowPower(), q.SpeakerTip);

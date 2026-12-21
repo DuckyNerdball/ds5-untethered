@@ -252,6 +252,12 @@ public sealed class OverviewHealthLineTests
 							{
 								problems.Add($"{at}: the line has {text.TextLayout.TextLines.Count} lines");
 							}
+							// The live card's state line: at most two lines, the tooltip has the whole paragraph.
+							TextBlock stateText = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "StateText");
+							if (stateText.IsEffectivelyVisible && (stateText.TextLayout.TextLines.Count > 2 || ToolTip.GetTip(stateText) is not string tip || !tip.Contains(stateText.Text!)))
+							{
+								problems.Add($"{at}: the state paragraph \"{stateText.Text}\" has {stateText.TextLayout.TextLines.Count} lines or no whole tooltip");
+							}
 							// The shipped languages show the whole line; the longer pseudo-locale may trim it (the tooltip has every item).
 							if (!PseudoLocale.IsPseudo(language.Code) && text.TextLayout.TextLines.Any(l => l.HasCollapsed))
 							{

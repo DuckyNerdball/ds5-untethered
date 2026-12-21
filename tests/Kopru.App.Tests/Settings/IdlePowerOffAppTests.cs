@@ -8,12 +8,13 @@ using Kopru.Core.Localization;
 
 namespace Kopru.App.Tests;
 
-// Settings → General → Power: Idle Time slider and the Turn Off The Controller sub-switch form one group,
-// the switch is disabled while the slider is 0, and Notifications uses the matching label.
+// Controller → Tests & Cable → Power: Idle Time slider and the Turn Off The Controller sub-switch form one group,
+// the switch is disabled while the slider is 0, and Notifications uses the matching label. The card is no longer on
+// Settings → General.
 public sealed class IdlePowerOffAppTests
 {
 	[AvaloniaFact]
-	public void PowerOffSwitch_IsGroupedWithIdleTime_AndDisabledWhenZero_InBothLanguages()
+	public void PowerCard_IsOnTheControllerPage_GroupedAndDisabledWhenZero_InBothLanguages()
 	{
 		foreach (Language language in new[] { Language.English, Language.Turkish })
 		{
@@ -23,8 +24,8 @@ public sealed class IdlePowerOffAppTests
 				Localizer.Chosen = language;
 				var fake = new FakeControllerService(animate: false);
 				var settings = new SettingsState(fake);
-				var vm = new SettingsViewModel(fake, settings) { SelectedTab = SettingsViewModel.GeneralTab };
-				var window = new Window { Content = new SettingsView { DataContext = vm }, Width = 1100, Height = 700 };
+				var vm = new ControllerPageViewModel(fake, settings, live: false) { SelectedTab = ControllerPageViewModel.OutputsTab };
+				var window = new Window { Content = new ControllerView { DataContext = vm }, Width = 1100, Height = 700 };
 				window.Show();
 				FitCheck.Settle(window);
 
@@ -54,7 +55,17 @@ public sealed class IdlePowerOffAppTests
 				// Notifications → Controller label names the idle power-off notification clearly.
 				Assert.Equal(language == Language.English ? "Powered Off When Idle" : "Boşta Kapanınca", Text.NotifyPowerOffSetting(language));
 
+				ToggleSwitch autoLowPower = window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "AutoLowPowerSwitch");
+				Assert.True(autoLowPower.IsEffectivelyVisible);
 				window.Close();
+
+				var settingsVm = new SettingsViewModel(fake, settings) { SelectedTab = SettingsViewModel.GeneralTab };
+				var settingsWindow = new Window { Content = new SettingsView { DataContext = settingsVm }, Width = 1100, Height = 700 };
+				settingsWindow.Show();
+				FitCheck.Settle(settingsWindow);
+				Assert.Empty(settingsWindow.GetVisualDescendants().OfType<Slider>().Where(s => s.Name == "IdleTimeSlider"));
+				Assert.Empty(settingsWindow.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "PowerPanel"));
+				settingsWindow.Close();
 			}
 			finally
 			{

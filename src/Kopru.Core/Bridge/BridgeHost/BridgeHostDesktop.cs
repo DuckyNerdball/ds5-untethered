@@ -17,6 +17,7 @@ public sealed partial class BridgeHost
 		{
 			Desktop.Sink = value;
 			GyroMouse.Sink = value;
+			Combos.Sink = value;
 		}
 	}
 }

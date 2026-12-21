@@ -14,17 +14,21 @@ public sealed class EdgeRemapPanel : ViewModelBase
 	private readonly Dictionary<DsButton, IReadOnlyList<ButtonOption>> _targets = [];
 	private bool? _builtAsEdge;
 
-	public EdgeRemapPanel(IControllerService service, SettingsState settings, Func<IReadOnlyList<ButtonOption>> standardTargets)
+	public EdgeRemapPanel(IControllerService service, SettingsState settings, Func<IReadOnlyList<ButtonOption>> standardTargets, EditTarget? target = null)
 	{
 		_service = service;
 		_standardTargets = standardTargets;
 		Settings = settings;
+		Target = target ?? new EditTarget(service, settings);
 		BuildTargets();
-		Rows = ButtonRemap.Paddles.Select(b => new RemapRow(settings, b, () => _targets[b])).ToList();
+		Rows = ButtonRemap.Paddles.Select(b => new RemapRow(Target, b, () => _targets[b])).ToList();
 		service.StateChanged += (_, _) => RunOnUi(() => OnPropertyChanged(nameof(IsVisible)));
 	}
 
 	public SettingsState Settings { get; }
+
+	// What the page edits: the selected controller's own profile, or the global settings.
+	public EditTarget Target { get; }
 
 	public IReadOnlyList<RemapRow> Rows { get; }
 
@@ -32,12 +36,12 @@ public sealed class EdgeRemapPanel : ViewModelBase
 
 	public bool PresentAsEdge
 	{
-		get => Settings.Remap.PresentAsEdge;
+		get => Target.Remap.PresentAsEdge;
 		set
 		{
-			if (value != Settings.Remap.PresentAsEdge)
+			if (value != Target.Remap.PresentAsEdge)
 			{
-				Settings.Remap = Settings.Remap with { PresentAsEdge = value };
+				Target.Remap = Target.Remap with { PresentAsEdge = value };
 			}
 		}
 	}
@@ -61,15 +65,15 @@ public sealed class EdgeRemapPanel : ViewModelBase
 	// Built again only when PresentAsEdge changed, so the paddle pickers keep their selection otherwise.
 	private void BuildTargets()
 	{
-		if (_builtAsEdge == Settings.Remap.PresentAsEdge)
+		if (_builtAsEdge == Target.Remap.PresentAsEdge)
 		{
 			return;
 		}
-		_builtAsEdge = Settings.Remap.PresentAsEdge;
+		_builtAsEdge = Target.Remap.PresentAsEdge;
 		foreach (DsButton paddle in ButtonRemap.Paddles)
 		{
 			IReadOnlyList<ButtonOption> standard = _standardTargets();
-			_targets[paddle] = Settings.Remap.PresentAsEdge ? [new ButtonOption(paddle, () => Text.EdgeKeepPaddle()), .. standard] : standard;
+			_targets[paddle] = Target.Remap.PresentAsEdge ? [new ButtonOption(paddle, () => Text.EdgeKeepPaddle()), .. standard] : standard;
 		}
 	}
 }

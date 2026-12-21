@@ -54,7 +54,7 @@ public sealed partial class OverviewViewModel : PageViewModel
 		Settings = settings;
 		Func<FixAction, Task> fix = service.ExecuteFix;
 		HealthChips = [.. Enum.GetValues<HealthChipKind>().Select(k => new HealthChipViewModel(k, fix))];
-		Live = new LivePanelViewModel(service, () => settings.ControllerMicSelected && settings.MicLive);
+		Live = new LivePanelViewModel(service);
 		Live.OnStateChanged();
 		Quick = new QuickSettingsViewModel(service, settings);
 		_service.StateChanged += (_, _) => RunOnUi(() =>
@@ -70,10 +70,6 @@ public sealed partial class OverviewViewModel : PageViewModel
 			{
 				OnPropertyChanged(nameof(ArtLightIntensity));
 				OnPropertyChanged(nameof(ArtPlayerLeds));
-			}
-			else if (e.PropertyName is nameof(SettingsState.MicLive) or nameof(SettingsState.ControllerMicSelected))
-			{
-				Live.OnStateChanged();
 			}
 			OnPadStateChanged(e.PropertyName);
 		};
@@ -350,7 +346,6 @@ public sealed partial class OverviewViewModel : PageViewModel
 	// Live panel: input rate, link delay and haptics output while the bridge runs with a controller.
 	public bool IsLive => _service.IsConnected && _service.IsBridgeRunning;
 	public bool IsNotLive => !IsLive;
-	public string LiveTitle => Text.LiveTitle();
 	public string LiveIdle => Text.LiveIdle();
 	public string StatRateLabel => Text.StatInputRate();
 	public string StatLatencyLabel => Text.StatLatency();
@@ -641,8 +636,11 @@ public sealed partial class LightViewModel : PageViewModel
 		Swatches = [.. Presets, Custom];
 		_selectedPreset = Presets[0];
 		Look = new ControllerLookViewModel(service, settings);
+		Target = new EditTarget(service, settings);
 		InitCustomColour();
 		InitEffects();
+		// Another controller selected (or connected): the drawing follows it.
+		_service.StateChanged += (_, _) => RunOnUi(() => OnPropertyChanged(nameof(IsEdge)));
 	}
 
 	// The controller colour tile in the preview's corner and its picker: the same choice as the Controller page's tile (the
@@ -650,6 +648,9 @@ public sealed partial class LightViewModel : PageViewModel
 	public ControllerLookViewModel Look { get; }
 
 	public SettingsState Settings { get; }
+
+	// What the page edits: the selected controller's own profile, or the global settings (see EditTarget).
+	public EditTarget Target { get; }
 	// The six preset colours; Swatches: the presets and Custom after them (what the page shows).
 	public IReadOnlyList<ColourPreset> Presets { get; }
 	public IReadOnlyList<ColourPreset> Swatches { get; }
@@ -659,7 +660,8 @@ public sealed partial class LightViewModel : PageViewModel
 	public string BrightnessLabel => Text.Brightness();
 	public string PlayerLedsLabel => Text.PlayerLeds();
 	public string PlayerLedsHint => Text.PlayerLedsHint();
-	public bool IsEdge => _service.Kind == ControllerKind.DualSenseEdge;
+	// The controller the page edits (the one selected with several): its drawing is an Edge's for an Edge.
+	public bool IsEdge => _service.SelectedController is { } selected ? selected.IsEdge : _service.Kind == ControllerKind.DualSenseEdge;
 
 	// The chosen swatch: a preset, or Custom (see LightCustomColour.cs).
 	[ObservableProperty]
@@ -702,8 +704,6 @@ public sealed partial class SettingsViewModel : PageViewModel
 	public string LanguageLabel => Text.LanguageLabel();
 	public string StartWithWindowsLabel => Text.StartWithWindows();
 	public string StartWithWindowsHint => Text.StartWithWindowsHint();
-	public string IdlePowerOffLabel => Text.IdlePowerOff();
-	public string IdlePowerOffHint => Text.IdlePowerOffHint();
 	public string ToolsLabel => Text.Tools();
 	public string AboutLabel => Text.About();
 	public string AppName => AppInfo.Name;
@@ -725,12 +725,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 	public string RunActionText => Text.ActionRun();
 	public string TestActionText => Text.ActionTest();
 	public string ExportActionText => Text.ActionExport();
-	public string PowerOffWhenIdleLabel => Text.PowerOffWhenIdleSetting();
-	public string PowerOffWhenIdleHint => Text.PowerOffWhenIdleHint();
 	public string PauseHapticsLabel => Text.PauseHapticsInSilence();
 	public string PauseHapticsHint => Text.PauseHapticsInSilenceHint();
-	public string AutoLowPowerLabel => Text.AutoLowPower();
-	public string AutoLowPowerHint => Text.AutoLowPowerHint();
 	public string KeepInTrayLabel => Text.KeepInTray();
 	public string KeepInTrayHint => Text.KeepInTrayHint();
 	public string NotificationsLabel => Text.GroupNotifications();
@@ -742,6 +738,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 	public string NotifyConnectionHint => Text.NotifyConnectionHint();
 	public string NotifyBatteryLabel => Text.NotifyBatterySetting();
 	public string NotifyBatteryHint => Text.NotifyBatteryHint();
+	public string LowBatteryAlertLabel => Text.LowBatteryAlert();
+	public string LowBatteryAlertHint => Text.LowBatteryAlertHint();
 	public string NotifyGameLabel => Text.NotifyGameSetting();
 	public string NotifyGameHint => Text.NotifyGameHint();
 	public string NotifySteamInputLabel => Text.NotifySteamInputSetting();

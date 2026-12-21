@@ -36,6 +36,7 @@ public sealed partial class FakeControllerService : IControllerService, ILiveInp
 
 	public FakeControllerService(ControllerKind kind = ControllerKind.DualSense, bool animate = true)
 	{
+		TestHeap.CollectLeftovers();
 		Kind = kind;
 		IsConnected = kind != ControllerKind.None;
 		Games = new GameModeController(SampleCatalog, Watcher, null);
@@ -179,8 +180,15 @@ public sealed partial class FakeControllerService : IControllerService, ILiveInp
 
 	public event EventHandler<Kopru.Core.Input.ShortcutAction>? Shortcut;
 
-	// Simulates a controller shortcut (raised on the calling thread).
-	public void RaiseShortcut(Kopru.Core.Input.ShortcutAction action) => Shortcut?.Invoke(this, action);
+	public event EventHandler<SlotShortcut>? ShortcutFromSlot;
+
+	// Simulates a controller shortcut from the controller in a player slot (raised on the calling thread, slot event first
+	// like the real service).
+	public void RaiseShortcut(Kopru.Core.Input.ShortcutAction action, int slot = 1)
+	{
+		ShortcutFromSlot?.Invoke(this, new SlotShortcut(slot, action));
+		Shortcut?.Invoke(this, action);
+	}
 
 	public event EventHandler<Kopru.Core.Bridge.GameUse>? GameUsingController;
 

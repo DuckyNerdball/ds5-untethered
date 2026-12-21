@@ -67,6 +67,8 @@ public sealed class OverviewLinkStatesTests
 		}
 	}
 
+	private static bool IsDeviceName(TextBlock text) => text.GetVisualAncestors().OfType<ComboBox>().Any(c => c.Classes.Contains("quickDevice"));
+
 	private static void Check(MainWindow window, string state, string at)
 	{
 		OverviewView view = window.GetVisualDescendants().OfType<OverviewView>().Single();
@@ -90,7 +92,11 @@ public sealed class OverviewLinkStatesTests
 			foreach (TextBlock text in card.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.TextLayout.TextLines.Count > 0
 				&& (!string.IsNullOrEmpty(t.Text) || t.Inlines?.Count > 0)))
 			{
-				Assert.False(text.TextLayout.TextLines.Any(l => l.HasCollapsed), $"{at}: \"{text.Text}\" is cut ({text.Bounds.Width:0.#} for {text.DesiredSize.Width:0.#})");
+				// (A sound device name may be trimmed in its closed picker, the input rate after the delay's caption too: their
+				// tooltips have them whole.)
+				// (The not-live state shows its paragraph's last sentence in two lines at most: its tooltip has the whole paragraph.)
+				bool trimsWithTip = text.Name == "StateText" && ToolTip.GetTip(text) is string tip && tip.Contains(text.Text!);
+			Assert.False(!IsDeviceName(text) && text.Name != "LiveRate" && !trimsWithTip && text.TextLayout.TextLines.Any(l => l.HasCollapsed), $"{at}: \"{text.Text}\" is cut ({text.Bounds.Width:0.#} for {text.DesiredSize.Width:0.#})");
 				Rect r = Rect(text, card);
 				Assert.True(r.Top >= pad.Top - 0.5 && r.Bottom <= card.Bounds.Height - pad.Bottom + 0.5 && r.Right <= card.Bounds.Width - pad.Right + 0.5,
 					$"{at}: \"{text.Text}\" leaves its card ({r} in {card.Bounds.Size})");
@@ -113,7 +119,9 @@ public sealed class OverviewLinkStatesTests
 		Assert.Equal(connected, heroLink.IsEffectivelyVisible);
 		Viewbox art = hero.GetVisualDescendants().OfType<Viewbox>().Single(v => v.Name == "HeroArt");
 		// (Beside the state texts without a controller it gives way to their 180 px, as drawn.)
-		Assert.True(art.Bounds.Width >= (connected ? 150 : 110), $"{at}: the drawing is {art.Bounds.Width:0.#} wide");
+		// (In a short window it is 76 high, 114 wide, centred in its column.)
+		bool shortWindow = hero.GetVisualAncestors().OfType<OverviewView>().First().Bounds.Height < OverviewView.ShortHeight;
+		Assert.True(art.Bounds.Width >= (shortWindow ? 110 : connected ? 150 : 110), $"{at}: the drawing is {art.Bounds.Width:0.#} wide");
 
 		// The live card: the numbers while live, the chain with a title and a paragraph otherwise.
 		bool isLive = state is "bt" or "charge" or "wired" or "game" or "game-confirm";
@@ -122,11 +130,17 @@ public sealed class OverviewLinkStatesTests
 		Assert.Equal(!isLive, chain.IsEffectivelyVisible);
 		Assert.Equal(state == "wired", live.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "WiredTile").IsEffectivelyVisible);
 		Assert.Equal(isLive && state != "wired", live.GetVisualDescendants().OfType<QualityGauge>().Single().IsEffectivelyVisible);
-		// The features strip is gone: no row of feature icons under the chart, the footer line ends on the card's bottom.
+		// The features strip is gone: no row of feature icons under the chart, the footer line ends on the live part's bottom,
+		// right over the card's Sound part.
 		if (isLive)
 		{
+			// (On a short page the line is hidden, the chart's tooltip says it: the chart ends there.)
 			TextBlock note = live.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ChartNote");
-			Assert.InRange(Rect(note, live).Bottom, live.Bounds.Height - live.Padding.Bottom - 1, live.Bounds.Height - live.Padding.Bottom + 0.5);
+			Control last = note.IsEffectivelyVisible ? note : live.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "ChartPanel");
+			Assert.Equal(hero.GetVisualAncestors().OfType<OverviewView>().First().Bounds.Height >= OverviewView.ShortHeight, note.IsEffectivelyVisible);
+			Border sound = live.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SoundSection");
+			double liveBottom = Rect(sound, live).Top - sound.Margin.Top;
+			Assert.InRange(Rect(last, live).Bottom, liveBottom - 1, liveBottom + 0.5);
 		}
 
 		// The header: the title on one line, every button inside the page and right of the title.

@@ -13,7 +13,7 @@ public sealed class CableModeOption(CableMode mode, Func<string> name) : Labelle
 
 // The controller page's tabs, each fitted to one window: Test (live input with every stick setting, the trigger ranges and
 // drift calibration beside it), Tests & Cable (vibration, trigger effects and strength, light; plus the cable mode
-// setting), Buttons (button remapping), Gyro & Sticks (gyro aiming and calibration, stick swap and invert) and, only while
+// setting and the Power card: idle time, turn off when idle, Low Power below 20%), Buttons (button remapping), Gyro & Sticks (gyro aiming and calibration, stick swap and invert) and, only while
 // a DualSense Edge is connected, Edge (back paddles and presentation). Every setting is on one tab only. The live readouts
 // run only while the page is shown and the tab with them is selected: the Test tab holds the controller
 // (TesterViewModel), the Gyro & Sticks tab polls the virtual controller's input for its gyro preview (SticksViewModel).
@@ -32,7 +32,7 @@ public sealed partial class ControllerPageViewModel : PageViewModel
 	public ControllerPageViewModel(IControllerService service, SettingsState settings, bool live = true)
 	{
 		_settings = settings;
-		Tuning = new SticksViewModel(service, settings, livePreview: live);
+		Tuning = new SticksViewModel(service, settings, livePreview: live, target: new EditTarget(service, settings));
 		Test = new TesterViewModel(service, settings, live, Tuning);
 		Look = new ControllerLookViewModel(service, settings);
 		CableModes =
@@ -72,6 +72,9 @@ public sealed partial class ControllerPageViewModel : PageViewModel
 
 	public TesterViewModel Test { get; }
 
+	// What the remap, gyro and stick settings edit: the selected controller's own profile, or the global settings.
+	public EditTarget Target => Tuning.Target;
+
 	// The selected controller's look and its picker (the colour tile beside the header and the tabs).
 	public ControllerLookViewModel Look { get; }
 	public SticksViewModel Tuning { get; }
@@ -84,6 +87,19 @@ public sealed partial class ControllerPageViewModel : PageViewModel
 	// Describes the selected choice, so it never reads like cable mode is on while Charge Only is picked.
 	public string CableModeShort => SelectedCableMode?.Mode == CableMode.Wired ? Text.CableModeShort() : Text.CableModeShortChargeOnly();
 	public string CableModeHint => Text.CableModeHint();
+
+	// The Power card under Cable (on the Tests & Cable tab): the idle time with its turn-off switch and the automatic
+	// switch to Low Power. They bind straight to the shared settings (Settings), which save and apply them as before.
+	public SettingsState Settings => _settings;
+	public string PowerGroupLabel => Text.RowPower();
+	public string IdlePowerOffLabel => Text.IdlePowerOff();
+	public string IdlePowerOffHint => Text.IdlePowerOffHint();
+	public string PowerOffWhenIdleLabel => Text.PowerOffWhenIdleSetting();
+	public string PowerOffWhenIdleShort => Text.PowerOffWhenIdleShort();
+	public string PowerOffWhenIdleHint => Text.PowerOffWhenIdleHint();
+	public string AutoLowPowerLabel => Text.AutoLowPower();
+	public string AutoLowPowerShort => Text.AutoLowPowerShort();
+	public string AutoLowPowerHint => Text.AutoLowPowerHint();
 
 	// The cable behaviour choice (Settings.CableMode both ways; a cleared selection while the language switch
 	// rebuilds nothing is ignored, as with the language picker).

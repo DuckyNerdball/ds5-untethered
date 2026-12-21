@@ -10,6 +10,10 @@ public interface IReadOnlyControllerSource
 {
 	// Null while no Bluetooth DualSense can be opened. The link's Write must never be called.
 	IHidLink? TryOpenReadOnly();
+
+	// Opens the Bluetooth DualSense with that id (ControllerPresence.Id) read-only; null while it can't be opened. Sources
+	// that know one controller only open that one.
+	IHidLink? TryOpenReadOnly(string id) => TryOpenReadOnly();
 }
 
 // Reads the battery of a Bluetooth DualSense while the bridge is stopped: opens it read-only, reads input reports for
@@ -36,6 +40,13 @@ public sealed class BatteryProbe
 
 	public TimeSpan ReadTime { get; set; } = DefaultReadTime;
 
+	// Target's answer when nothing should be read.
+	public const string NoTarget = "";
+
+	// Which controller to read (its id), when several may be paired (BridgeManager sets one per slot): null reads the
+	// first one, NoTarget reads nothing. Null: always the first one.
+	public Func<string?>? Target { get; set; }
+
 	// Called with the open (read-only) Bluetooth link before the battery is read, e.g. to read feature reports once.
 	public Action<IHidLink>? Opened { get; set; }
 
@@ -56,7 +67,12 @@ public sealed class BatteryProbe
 		IHidLink? link;
 		try
 		{
-			link = source.TryOpenReadOnly();
+			string? id = Target?.Invoke();
+			if (id is { Length: 0 })
+			{
+				return null;
+			}
+			link = id == null ? source.TryOpenReadOnly() : source.TryOpenReadOnly(id);
 		}
 		catch (Exception)
 		{

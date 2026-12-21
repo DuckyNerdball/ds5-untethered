@@ -37,6 +37,100 @@ public sealed partial class ControllerBridge
 	public static readonly TimeSpan RumbleFadeTime = TimeSpan.FromSeconds(1);
 	public static readonly TimeSpan BitsOffFadeTime = TimeSpan.FromMilliseconds(250);
 
+	// Classic rumble (RumbleFeel.Classic), over Bluetooth and on the cable: the controller's own rumble emulation plays the
+	// motors, not our haptic tones.
+	public bool ClassicRumbleActive => rumbleFeel == RumbleFeel.Classic;
+
+	// The motor bytes the controller gets for classic rumble: the game's, times the rumble level and the fade, at most 255.
+	// A motor the game runs stays at 1 or more while the factor is above 0, so a low level never drops it (the light right
+	// motor gets the smallest values).
+	internal static (byte Left, byte Right) ClassicMotorBytes((byte Left, byte Right) motors, double level, double gain)
+	{
+		static byte Scale(byte motor, double factor) =>
+			motor == 0 || factor <= 0 ? (byte)0 : (byte)Math.Clamp(Math.Round(motor * factor, MidpointRounding.AwayFromZero), 1, 255);
+		double factor = Math.Max(0, level) * Math.Clamp(gain, 0, 1);
+		return (Scale(motors.Left, factor), Scale(motors.Right, factor));
+	}
+
+	// Classic rumble: the game's resends of a held rumble (repeats of its last report, which are otherwise dropped) reach the
+	// controller as they do with the app closed, at most one write per ClassicRefreshInterval. The motor values are latched
+	// on the controller as far as we know, but its rumble emulation is not documented; mirroring the game's own refresh
+	// keeps a held rumble exactly as long as without the app, whatever the controller does with a value nobody resends.
+	public static readonly TimeSpan ClassicRefreshInterval = TimeSpan.FromMilliseconds(20);
+
+	// When an output report carrying the classic motors was last written for a game report (Time's units).
+	private long lastClassicWrite = long.MinValue / 2;
+
+	// Classic rumble refreshes written for game resends (tests, diagnostics).
+	public long ClassicRefreshes => Interlocked.Read(ref classicRefreshes);
+
+	private long classicRefreshes;
+
+	private void NoteClassicWrite()
+	{
+		if (ClassicRumbleActive && Motors != (0, 0))
+		{
+			Interlocked.Exchange(ref lastClassicWrite, Time.GetTimestamp());
+		}
+	}
+
+	// A game report that sent nothing new: if it carries the rumble bits with running motors, the classic rumble is written
+	// again (rate limited).
+	private void RefreshClassicRumble(ReadOnlySpan<byte> block)
+	{
+		if (disposed || !ClassicRumbleActive || !HasRumbleBits(block)
+			|| (block[OutputBlock.MotorLeft] == 0 && block[OutputBlock.MotorRight] == 0) || Motors == (0, 0))
+		{
+			return;
+		}
+		long now = Time.GetTimestamp();
+		if (Time.GetElapsedTime(Interlocked.Read(ref lastClassicWrite), now) < ClassicRefreshInterval)
+		{
+			return;
+		}
+		if (session.RefreshClassicRumble())
+		{
+			Interlocked.Exchange(ref lastClassicWrite, now);
+			Interlocked.Increment(ref classicRefreshes);
+		}
+	}
+
+	private bool classicLogged;
+
+	// Sends the classic motors to the controller (or (0, 0) when Classic is not active, the bridge is gone or nothing runs);
+	// the session sends only changes.
+	private void ApplyClassicRumble()
+	{
+		// Read and sent under one gate: values read before a stop must not go out after it.
+		lock (classicGate)
+		{
+			(byte Left, byte Right) bytes = !disposed && ClassicRumbleActive ? ClassicMotorBytes(Motors, RumbleLevel, RumbleGain) : ((byte)0, (byte)0);
+			if (bytes != (0, 0) && !classicLogged)
+			{
+				classicLogged = true;
+				RumbleLog($"rumble{LogSlot}: classic, played by the controller's own rumble emulation (no haptics while it runs)");
+			}
+			SendClassicRumble(bytes.Left, bytes.Right);
+		}
+	}
+
+	// Taken before rumbleGate and the session's gates.
+	private readonly object classicGate = new();
+
+	// Under classicGate. A lost controller must not fail the caller (the monitor's pass, the bridge's own Dispose): the
+	// link's reader notices the loss.
+	private void SendClassicRumble(byte left, byte right)
+	{
+		try
+		{
+			session.SetClassicRumble(left, right);
+		}
+		catch (Exception)
+		{
+			// The controller may already be gone.
+		}
+	}
+
 	// Where the rumble stop lines go (tests replace it).
 	public Action<string> RumbleLog { get; set; } = Diagnostics.AppLog.Write;
 
@@ -114,6 +208,10 @@ public sealed partial class ControllerBridge
 			leftMotor = rightMotor = 0;
 			gameRumbleOn = false;
 		}
+		lock (classicGate)
+		{
+			SendClassicRumble(0, 0);
+		}
 		lock (lastBlock)
 		{
 			resendNext = true;
@@ -142,6 +240,8 @@ public sealed partial class ControllerBridge
 			return;
 		}
 		(double gain, bool bitsOff) = GainAndCause();
+		// Classic rumble follows the fade (the haptics path reads the gain itself as it synthesises).
+		ApplyClassicRumble();
 		if (gain <= 0)
 		{
 			StopRumble(bitsOff

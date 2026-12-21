@@ -75,6 +75,42 @@ public class MicAppTests
 		}
 	}
 
+	// "Light Button While On": on by default (the LED shows a live mic), pushed to the service, saved; older files load on.
+	[AvaloniaFact]
+	public void LedWhenLive_IsOnByDefault_ReachesTheService_AndRoundTrips()
+	{
+		string dir = Path.Combine(Path.GetTempPath(), "untethered-" + Guid.NewGuid().ToString("N"));
+		string path = Path.Combine(dir, "settings.json");
+		Directory.CreateDirectory(dir);
+		try
+		{
+			File.WriteAllText(path, """{ "Brightness": 50 }""");
+			var fake = new FakeControllerService(animate: false);
+			var state = new SettingsState(fake, new JsonSettingsStore(path));
+			Assert.True(state.MicLedWhenLive);
+			Assert.True(fake.Settings.Mic.LedWhenLive);
+
+			state.MicEnabled = true;
+			state.MicLedWhenLive = false;
+			Assert.False(fake.Settings.Mic.LedWhenLive);
+			Assert.True(fake.Settings.Mic.IsLive);
+			Assert.False(fake.Settings.Mic.MuteLedLit);
+			state.MicMuted = true;
+			Assert.True(fake.Settings.Mic.MuteLedLit);
+			state.SaveNow();
+			Assert.Contains("\"MicLedWhenLive\": false", File.ReadAllText(path));
+
+			var again = new FakeControllerService(animate: false);
+			var loaded = new SettingsState(again, new JsonSettingsStore(path));
+			Assert.False(loaded.MicLedWhenLive);
+			Assert.False(again.Settings.Mic.LedWhenLive);
+		}
+		finally
+		{
+			Directory.Delete(dir, true);
+		}
+	}
+
 	[AvaloniaFact]
 	public void Profiles_KeepTheirOwnMicSettings()
 	{

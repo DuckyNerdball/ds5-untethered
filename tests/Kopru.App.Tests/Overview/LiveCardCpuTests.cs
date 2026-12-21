@@ -12,10 +12,9 @@ using Kopru.App.Views;
 namespace Kopru.App.Tests;
 
 // The live card's CPU cost, measured only with KOPRU_LIVE_CPU_SECONDS set (the seconds per run): the Overview with the
-// bridge running, a new second of history every second, the Signals samples every 33 ms while that view is shown, and the
-// render loop ticked at 60 Hz the way the compositor ticks it (timers the headless dispatcher does not run on its own, the
-// Signals sampler and the chart's slide timer, are ticked here at their interval). Link view in front, Signals view in
-// front, and the window hidden. Appends the process CPU time per wall second to %TEMP%\kopru-live-cpu.txt.
+// bridge running, a new second of history every second, and the render loop ticked at 60 Hz the way the compositor ticks
+// it (the chart's slide timer, which the headless dispatcher does not run on its own, is ticked here at its interval). The
+// card in front, and the window hidden. Appends the process CPU time per wall second to %TEMP%\kopru-live-cpu.txt.
 public sealed class LiveCardCpuTests
 {
 	[AvaloniaFact]
@@ -40,14 +39,11 @@ public sealed class LiveCardCpuTests
 		};
 		Run(vm, fake, tickChart, 2);
 		string link = Run(vm, fake, tickChart, seconds);
-		vm.Overview.Live.SelectedView = LivePanelViewModel.SignalsView;
-		string signals = Run(vm, fake, tickChart, seconds);
-		vm.Overview.Live.SelectedView = LivePanelViewModel.LinkView;
 		window.Hide();
 		LiveCardRenderTests.Settle();
 		string hidden = Run(vm, fake, tickChart, seconds);
 		File.AppendAllText(Path.Combine(Path.GetTempPath(), "kopru-live-cpu.txt"),
-			$"{DateTime.Now:s} link in front {link} | signals in front {signals} | hidden {hidden}{Environment.NewLine}");
+			$"{DateTime.Now:s} link in front {link} | hidden {hidden}{Environment.NewLine}");
 		window.Close();
 	}
 
@@ -76,13 +72,6 @@ public sealed class LiveCardCpuTests
 			}
 			if (++frame % 2 == 0)
 			{
-				if (vm.Overview.Live.IsSignalsRunning)
-				{
-					double t = clock.Elapsed.TotalSeconds;
-					fake.RawInput = [128, 128, 128, 128, (byte)(127 + 120 * Math.Sin(t * 0.9)), (byte)(127 + 120 * Math.Sin(t * 2.6)), 0, 0, 0];
-					fake.SetHapticsLevels(0.4 + 0.3 * Math.Sin(t * 5.1), 0.3 + 0.3 * Math.Sin(t * 4.3));
-					vm.Overview.Live.Follow();
-				}
 				tickChart();
 			}
 			Dispatcher.UIThread.RunJobs();

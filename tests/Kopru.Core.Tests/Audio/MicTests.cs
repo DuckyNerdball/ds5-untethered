@@ -474,6 +474,53 @@ public class MicHostTests
 		WaitUntil(() => link.Writes.Last(w => w[0] == 0x31)[3 + OutputBlock.MuteLed] == OutputBlock.MuteLedOn);
 	}
 
+	// The "light while on" switch: on (default) the LED shows a live microphone; off it stays dark while the microphone is
+	// live and lights while it is muted or off instead.
+	[Theory]
+	[InlineData(true, false, null, true, true)]
+	[InlineData(true, true, null, true, false)]
+	[InlineData(false, false, null, true, false)]
+	[InlineData(false, false, true, true, true)]
+	[InlineData(true, false, false, true, false)]
+	[InlineData(true, false, null, false, false)]
+	[InlineData(true, true, null, false, true)]
+	[InlineData(false, false, null, false, true)]
+	[InlineData(false, false, true, false, false)]
+	[InlineData(true, false, false, false, true)]
+	public void MuteLedLit_FollowsTheLightWhileOnSwitch(bool enabled, bool muted, bool? live, bool ledWhenLive, bool lit)
+	{
+		MicSettings s = new(enabled, Muted: muted) { Live = live, LedWhenLive = ledWhenLive };
+		Assert.Equal(lit, s.MuteLedLit);
+		Assert.True(MicSettings.Off.LedWhenLive);
+	}
+
+	[Fact]
+	public async Task LightWhileOnOff_TheLedIsDarkWhileLive_AndLitWhileMuted()
+	{
+		StepClock clock = new();
+		await using BridgeHost host = Host(clock);
+		FakeLink link = new();
+		controllers.Links.Enqueue(link);
+		host.ApplyMic(new MicSettings(true) { LedWhenLive = false });
+		await host.StartAsync();
+		WaitUntil(() => host.State == BridgeState.Running);
+		WaitUntil(() => link.Writes.Any(w => w[0] == 0x31 && (w[3 + OutputBlock.Flag1] & OutputBlock.MuteLedControl) != 0
+			&& w[3 + OutputBlock.MuteLed] == OutputBlock.MuteLedOff));
+		Assert.True(host.Mic.IsLive);
+
+		host.ApplyMic(new MicSettings(true, Muted: true) { LedWhenLive = false });
+		WaitUntil(() => link.Writes.Last(w => w[0] == 0x31)[3 + OutputBlock.MuteLed] == OutputBlock.MuteLedOn);
+		host.ApplyMic(new MicSettings(false) { Live = true, LedWhenLive = false });
+		WaitUntil(() => link.Writes.Last(w => w[0] == 0x31)[3 + OutputBlock.MuteLed] == OutputBlock.MuteLedOff);
+		host.ApplyMic(new MicSettings(false) { Live = false, LedWhenLive = false });
+		WaitUntil(() => link.Writes.Last(w => w[0] == 0x31)[3 + OutputBlock.MuteLed] == OutputBlock.MuteLedOn);
+		// Back to the default: lit while live.
+		host.ApplyMic(new MicSettings(true));
+		WaitUntil(() => link.Writes.Last(w => w[0] == 0x31)[3 + OutputBlock.MuteLed] == OutputBlock.MuteLedOn);
+		host.ApplyMic(new MicSettings(true, Muted: true));
+		WaitUntil(() => link.Writes.Last(w => w[0] == 0x31)[3 + OutputBlock.MuteLed] == OutputBlock.MuteLedOff);
+	}
+
 	// The bridge's mic level follows the controller's packets while nothing reads the virtual mic endpoint (no app
 	// records), and falls back to 0 when they stop.
 	[Fact]

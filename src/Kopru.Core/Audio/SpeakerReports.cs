@@ -18,10 +18,10 @@ public static class SpeakerReports
 	public const byte HeadsetPacket = 0x16;
 
 	public const int OpusFrameBytes = 200;
-	public const byte MinAudioBufferDepth = 80;
 	public const int OpusHeaderOffset = BluetoothReports.HapticsSamplesOffset + BluetoothReports.HapticsFrames * 2;
 	public const int OpusOffset = OpusHeaderOffset + 2;
 
+	// bufferDepth: the haptics-only (0x32) depth; the report carries BluetoothReports.SpeakerDepth of it in all five slots.
 	public static void Build(ReadOnlySpan<sbyte> left, ReadOnlySpan<sbyte> right, ReadOnlySpan<byte> opus, bool headset,
 		byte sequence, byte counter, byte bufferDepth, Span<byte> report)
 	{
@@ -33,20 +33,13 @@ public static class SpeakerReports
 		{
 			throw new ArgumentException($"need at least {Size} bytes", nameof(report));
 		}
-		// Bytes 0..76 follow report 0x32, except all 5 controller audio/haptics buffer length bytes (5..9) must be
-		// populated when streaming speaker/headset Opus audio (leaving bytes 5..8 at 0 starves the controller's audio
-		// jitter buffer and causes crackling/static).
+		// Bytes 0..76 follow report 0x32 built with the speaker depth (all five buffer length slots, bytes 5..9: zeros in
+		// 5..8 starve the controller's audio jitter buffer, heard as crackling and static; PR #29).
 		Span<byte> haptics = stackalloc byte[BluetoothReports.HapticsSize];
-		BluetoothReports.BuildHaptics(left, right, sequence, counter, bufferDepth, haptics);
+		BluetoothReports.BuildHaptics(left, right, sequence, counter, BluetoothReports.SpeakerDepth(bufferDepth), haptics);
 		report.Clear();
 		haptics[..OpusHeaderOffset].CopyTo(report);
 		report[0] = ReportId;
-		byte audioBufferDepth = Math.Max(bufferDepth, MinAudioBufferDepth);
-		report[5] = audioBufferDepth;
-		report[6] = audioBufferDepth;
-		report[7] = audioBufferDepth;
-		report[8] = audioBufferDepth;
-		report[9] = audioBufferDepth;
 		report[OpusHeaderOffset] = (byte)(0x80 | (headset ? HeadsetPacket : SpeakerPacket));
 		report[OpusHeaderOffset + 1] = OpusFrameBytes;
 		opus.CopyTo(report[OpusOffset..]);
@@ -82,6 +75,12 @@ public static class AudioOutput
 	public const byte MinSpeakerVolume = 0x3D;
 	public const byte MaxSpeakerVolume = 0x64;
 	public const byte DefaultPreamp = 2;
+
+	// The preamp the session sends with the user's volume. Diagnostic: KOPRU_SPEAKER_PREAMP (0..7) replaces
+	// DefaultPreamp, for listening tests (higher may be louder; whether it adds hiss or distortion is not measured).
+	public static readonly byte Preamp =
+		byte.TryParse(Environment.GetEnvironmentVariable("KOPRU_SPEAKER_PREAMP"), System.Globalization.NumberStyles.Integer,
+			System.Globalization.CultureInfo.InvariantCulture, out byte p) && p <= PreampMask ? p : DefaultPreamp;
 
 	// volume: 0..1 of the usable range for the chosen output; 0 mutes.
 	public static void SetRoute(Span<byte> block, bool headset, double volume, byte preamp = DefaultPreamp)

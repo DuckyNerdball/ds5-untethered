@@ -167,6 +167,7 @@ public sealed class HapticsConverter
 		}
 	}
 
-	// tanh keeps small signals linear and bends strong ones smoothly towards full scale; anything under one step is 0.
-	internal static sbyte ToSample(double value) => (sbyte)(int)(Math.Tanh(value) * 127);
+	// tanh keeps small signals linear and bends strong ones smoothly towards full scale; rounded to the nearest
+	// step, so only what is under half a step becomes 0 (cutting the fraction off lost quiet haptics twice as loud, #30).
+	internal static sbyte ToSample(double value) => (sbyte)Math.Round(Math.Tanh(value) * 127);
 }

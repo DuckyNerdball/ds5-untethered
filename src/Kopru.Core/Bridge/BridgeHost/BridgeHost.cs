@@ -25,7 +25,10 @@ public enum BridgeError
 	AttachFailed,
 	ControllerOpenFailed,
 	ControllerLost,
-	Watchdog
+	Watchdog,
+
+	// usbip attached the virtual pad but Windows never started it (issue #31).
+	PadNotStarted
 }
 
 // What the UI shows. Battery is null until the first input report.
@@ -117,7 +120,7 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 	{
 		WindowsControllerSource source = new();
 		return new(source, IdentitySources.Default(), new UsbIpExeAttacher()) { BatteryProbe = new BatteryProbe(source), StateFile = BridgeStateFile.CreateDefault(), InputSink = new Input.WindowsInputSink(),
-			SeriesStore = XboxSeriesStore.Shared };
+			SeriesStore = XboxSeriesStore.Shared, PadStart = PadStartLimits.Default };
 	}
 
 	// A running haptics stream without a new report for this long trips the watchdog. Infinite turns it off.
@@ -262,6 +265,7 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 		BridgeError.ControllerOpenFailed => Text.BridgeControllerOpenFailed(language),
 		BridgeError.ControllerLost => Text.BridgeControllerLost(language),
 		BridgeError.Watchdog => Text.BridgeWatchdog(language),
+		BridgeError.PadNotStarted => Text.BridgePadNotStarted(language),
 		_ => null
 	};
 
@@ -369,7 +373,8 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 			{
 				SetState(BridgeState.WaitingForController);
 				IHidLink? link;
-				while ((link = controllers.TryOpen()) == null)
+				// Not while Windows ends the session: nothing could be plugged in any more.
+				while (!attacher.IsAvailable || (link = controllers.TryOpen()) == null)
 				{
 					await Task.Delay(PollInterval, token).ConfigureAwait(false);
 				}
@@ -428,6 +433,13 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 					await connection.CloseAsync().ConfigureAwait(false);
 					return;
 				}
+				catch (SessionEndingException)
+				{
+					// No error to show: the app is about to end (or Windows stays after all, then this tries again).
+					await connection.CloseAsync().ConfigureAwait(false);
+					await Task.Delay(PollInterval, token).ConfigureAwait(false);
+					continue;
+				}
 				catch (Exception e)
 				{
 					await connection.CloseAsync().ConfigureAwait(false);
@@ -439,7 +451,10 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 				connection.Session.PauseHapticsInSilence = PauseHapticsInSilence;
 				StartLightSender(connection);
 				linkHistory.Reset();
-				SetState(BridgeState.Running);
+				if (CheckPadStart(connection))
+				{
+					SetState(BridgeState.Running);
+				}
 				linkQuality.Restart(NowMs, "connected");
 				try
 				{
@@ -448,7 +463,11 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 						RereadMissingDetails(connection, link);
 						CheckXboxSeriesStart(connection);
 						await SwapPadIfNeededAsync(connection, token).ConfigureAwait(false);
-						await Task.Delay(MonitorInterval, token).ConfigureAwait(false);
+						if (CheckPadStart(connection))
+						{
+							SetState(BridgeState.Running);
+						}
+						await Task.Delay(connection.PadStarted || MonitorInterval < PadStartInterval ? MonitorInterval : PadStartInterval, token).ConfigureAwait(false);
 					}
 				}
 				catch (OperationCanceledException)
@@ -465,6 +484,11 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 				}
 				if (token.IsCancellationRequested)
 				{
+					return;
+				}
+				if (connection.PadNotStarted is { } why)
+				{
+					Fail(BridgeError.PadNotStarted, why);
 					return;
 				}
 				if (connection.WatchdogReason is { } reason)
@@ -509,6 +533,10 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 		}
 		TimeSpan timeout = NoInputTimeout;
 		if (c.PowerOff != null)
+		{
+			return true;
+		}
+		if (c.PadNotStarted != null)
 		{
 			return true;
 		}
@@ -680,6 +708,7 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 			Session = new BluetoothSession(link) { PauseHapticsInSilence = host.PauseHapticsInSilence };
 			Bridge = CreateBridge();
 			host.Shortcuts.Reset();
+			host.Combos.Reset();
 			DateTimeOffset now = host.time.GetUtcNow();
 			LastInputAt = LastActivityAt = RateSince = now;
 			Watchdog = new BridgeWatchdog(host.HapticsStallTimeout, now);
@@ -745,6 +774,14 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 
 		public bool XboxSeriesJudged;
 
+		// Windows started the current virtual pad (BridgeHost.CheckPadStart), or why it counts as not started.
+		public bool PadStarted;
+
+		public string? PadNotStarted;
+
+		// What Windows asked of the current pad so far.
+		public (bool Asked, bool Configured, bool Polled) HostUse => server is { } s ? (s.HostAsked, s.HostConfigured, s.HostPolled) : default;
+
 		public async Task AttachAsync(CancellationToken token)
 		{
 			await host.CleanupStaleAsync(token).ConfigureAwait(false);
@@ -766,6 +803,7 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 			// The Xbox Series pad must be started by Windows within XboxSeriesStartTimeout (BridgeHostPads).
 			PadAttachedAt = host.AwakeTime();
 			XboxSeriesJudged = false;
+			PadStarted = false;
 			// Games see the pad from now on: their first reports to it are no new use of the controller.
 			Bridge.QuietGameUse(ControllerBridge.GameUseSettle);
 		}
@@ -786,6 +824,11 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 					await host.attacher.DetachAsync(p).ConfigureAwait(false);
 					host.ClearAttached();
 				}
+				catch (SessionEndingException)
+				{
+					// The server closing below ends the connection; the recorded port stays for the next start's cleanup.
+					Diagnostics.AppLog.Write($"virtual pad{host.LogSlot}: Windows ends the session, port {p} not detached by usbip.exe");
+				}
 				catch (Exception)
 				{
 					// Already gone; the server closing below ends the connection anyway.
@@ -797,6 +840,8 @@ public sealed partial class BridgeHost : IAsyncDisposable, IGameBridge
 			host.lastGameUse = Bridge.CaptureGameUse();
 			host.lastGameLight = Bridge.CaptureGameLight();
 			Bridge.Dispose();
+			// No more input: a combo's shortcut still down must not stay down in Windows.
+			host.Combos.Reset();
 			if (server != null)
 			{
 				await server.DisposeAsync().ConfigureAwait(false);

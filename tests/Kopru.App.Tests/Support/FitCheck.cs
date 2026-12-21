@@ -23,11 +23,12 @@ internal static class FitCheck
 
 	// The three required review sizes: design size, owner's window (225% DPI layout units), and minimum window.
 	public static readonly (double Width, double Height)[] ReviewSizes = [(1100, 700), (1152, 700), (960, 640)];
-	// The window's minimum, common screens, ultra-wide, tall, 4:3.
+	// The window's minimum, common screens, ultra-wide, 4K (the scale is capped there: the content is centred in a wider
+	// layout), tall, 4:3.
 	public static readonly (double Width, double Height)[] Matrix =
 	[
 		(960, 640), (1100, 700), (1280, 720), (1366, 768), (1536, 864), (1600, 900), (1920, 1080), (2560, 1440), (2560, 1080),
-		(1100, 1000), (1400, 1050)
+		(3840, 2160), (1100, 1000), (1400, 1050)
 	];
 
 	// The controls a card must hold inside its bounds.

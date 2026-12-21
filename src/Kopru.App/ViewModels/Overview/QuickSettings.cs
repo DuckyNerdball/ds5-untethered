@@ -28,6 +28,7 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 					OnPropertyChanged(nameof(CanEditOverridden));
 					OnSpeakerStateChanged();
 					OnPropertyChanged(nameof(MicFeatureOff));
+					OnPropertyChanged(nameof(MicOffHint));
 					OnPropertyChanged(nameof(MicStateText));
 					OnPropertyChanged(nameof(MicTip));
 					break;
@@ -50,6 +51,9 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 				case nameof(SettingsState.MicLive):
 					OnPropertyChanged(nameof(MicTile));
 					break;
+				case nameof(SettingsState.MicLedOff):
+					OnPropertyChanged(nameof(MicLedOn));
+					break;
 				case nameof(SettingsState.MicEnabled):
 				case nameof(SettingsState.ControllerMicSelected):
 				case nameof(SettingsState.MicStateText):
@@ -63,13 +67,24 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 					break;
 			}
 		};
+		_controllerHeadphones = service.HeadphonesPlugged;
 		service.StateChanged += (_, _) => RunOnUi(() =>
 		{
 			OnPropertyChanged(nameof(ShowsDisconnectedNote));
-			OnPropertyChanged(nameof(ShowsOutputPicker));
-			OnPropertyChanged(nameof(MicPickerColumn));
-			OnPropertyChanged(nameof(MicPickerSpan));
+			if (_service.HeadphonesPlugged != _controllerHeadphones)
+			{
+				_controllerHeadphones = _service.HeadphonesPlugged;
+				OnControllerVolumeChanged();
+			}
 		});
+		settings.PropertyChanged += (_, e) =>
+		{
+			if (e.PropertyName is nameof(SettingsState.SpeakerVolume) or nameof(SettingsState.HeadphoneVolume))
+			{
+				OnPropertyChanged(nameof(ControllerVolume));
+				OnPropertyChanged(nameof(ControllerVolumeText));
+			}
+		};
 		settings.PropertyChanged += (_, e) => OnTileSettingChanged(e.PropertyName);
 	}
 
@@ -102,6 +117,32 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 
 	// The rows Low Power overrides (haptics, triggers, light, speaker, microphone).
 	public bool CanEditOverridden => !Settings.LowPowerOn;
+
+	// The game's haptics reach the controller only through a virtual DualSense, trigger effects through a DualSense or
+	// an Xbox Series pad; with another type the row is greyed out with the reason (the rows stay, so the card keeps its shape).
+	public bool HapticsWork => CanEditOverridden && Settings.CurrentPadType == VirtualPadType.DualSense;
+	public bool TriggerWorks => CanEditOverridden && Settings.CurrentPadType is VirtualPadType.DualSense or VirtualPadType.XboxSeries;
+	public string? HapticsNote => !CanEditOverridden || HapticsWork ? OwnProfileNote : Text.QuickNotOnThisType();
+	public string? TriggerNote => !CanEditOverridden || TriggerWorks ? OwnProfileNote : Text.QuickNotOnThisType();
+
+	// A controller on its own profile doesn't follow the haptics, trigger and light rows: "Not for <name>: own profile".
+	// (Short on the row, "Kumanda 2: kendi profili"; the full sentence in its tooltip.)
+	public string? OwnProfileNote => _picker?.OnOwnProfile is { Count: > 0 } own ? Text.QuickOwnProfileShort(string.Join(", ", own.Select(i => i.SlotText))) : null;
+	public string? OwnProfileNoteFull => _picker?.OnOwnProfile is { Count: > 0 } own ? Text.QuickNotForPad(string.Join(", ", own.Select(i => i.Name))) : null;
+
+	private ControllerPickerViewModel? _picker;
+
+	public void UsePicker(ControllerPickerViewModel picker)
+	{
+		_picker = picker;
+		picker.PropertyChanged += (_, _) =>
+		{
+			OnPropertyChanged(nameof(OwnProfileNote));
+			OnPropertyChanged(nameof(OwnProfileNoteFull));
+			OnPropertyChanged(nameof(HapticsNote));
+			OnPropertyChanged(nameof(TriggerNote));
+		};
+	}
 
 	// Haptics, trigger strength and light: percentage sliders over the same values the game panel's and the Light page's
 	// sliders edit (haptics 0-300 %, triggers 0-100 %, light 0-100 % with 0 as off, in their steps), the value beside them
@@ -152,6 +193,73 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 		OnPropertyChanged(nameof(SpeakerAvailable));
 		OnPropertyChanged(nameof(SpeakerOn));
 		OnPropertyChanged(nameof(SpeakerUnavailableText));
+		OnPropertyChanged(nameof(ControllerMuted));
+		OnPropertyChanged(nameof(ControllerMuteTip));
+		OnPropertyChanged(nameof(ControllerVolumeText));
+		foreach (string p in new[] { nameof(HapticsWork), nameof(TriggerWorks), nameof(HapticsNote), nameof(TriggerNote) })
+		{
+			OnPropertyChanged(p);
+		}
+	}
+
+	// The Sound part's controller row: the app's own controller speaker volume (Settings > Audio's Speaker Volume), or the
+	// Headphone Volume while headphones are in the controller's jack (the controller then plays there, not on its speaker).
+	// Its gamepad (or headphones) icon is the Speaker tile's switch: crossed while the speaker is off; the row is off with
+	// the tile when the speaker can't play (Low Power, another controller type). The - / + step is the Settings slider's 5.
+	public const double ControllerVolumeStep = 5;
+
+	private bool _controllerHeadphones;
+
+	public bool ControllerHeadphones => _controllerHeadphones;
+
+	public double ControllerVolume
+	{
+		get => _controllerHeadphones ? Settings.HeadphoneVolume : Settings.SpeakerVolume;
+		set
+		{
+			double v = Math.Clamp(Math.Round(value / ControllerVolumeStep) * ControllerVolumeStep, 0, 100);
+			if (_controllerHeadphones)
+			{
+				Settings.HeadphoneVolume = v;
+			}
+			else
+			{
+				Settings.SpeakerVolume = v;
+			}
+		}
+	}
+
+	// (The speaker switched off: "Off" instead of the level.)
+	public string ControllerVolumeText => SpeakerAvailable && !SpeakerOn ? OffText
+		: _controllerHeadphones ? Settings.HeadphoneVolumeText : Settings.SpeakerVolumeText;
+
+	public string ControllerVolumeLabel => _controllerHeadphones ? Text.QuickControllerHeadphoneVolume() : Text.QuickControllerVolume();
+
+	public string ControllerVolumeTip => Text.QuickControllerVolumeTip();
+
+	// The row's own name on its icon (tooltip and screen readers): the controller's speaker, or its headphones.
+	public string ControllerRowName => _controllerHeadphones ? Text.ControllerHeadphonesDevice() : Text.ControllerSpeakerDevice();
+
+	public bool ControllerMuted => !SpeakerOn;
+
+	public string ControllerMuteTip => !SpeakerAvailable ? SpeakerUnavailableText : SpeakerOn ? Text.QuickControllerSpeakerOff() : Text.QuickControllerSpeakerOn();
+
+	[RelayCommand]
+	private void ToggleControllerSpeaker() => SpeakerOn = !SpeakerOn;
+
+	[RelayCommand]
+	private void ControllerVolumeDown() => ControllerVolume = Math.Max(0, ControllerVolume - ControllerVolumeStep);
+
+	[RelayCommand]
+	private void ControllerVolumeUp() => ControllerVolume = Math.Min(100, ControllerVolume + ControllerVolumeStep);
+
+	private void OnControllerVolumeChanged()
+	{
+		OnPropertyChanged(nameof(ControllerHeadphones));
+		OnPropertyChanged(nameof(ControllerVolume));
+		OnPropertyChanged(nameof(ControllerVolumeText));
+		OnPropertyChanged(nameof(ControllerVolumeLabel));
+		OnPropertyChanged(nameof(ControllerRowName));
 	}
 
 	// The Microphone tile mirrors the controller's mic button: a click is a press (the value clicked is not used), the tile
@@ -169,6 +277,10 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 	// True when the controller microphone feature itself is turned off in Settings → Audio (outside Low Power).
 	public bool MicFeatureOff => Settings.ControllerMicSelected && !Settings.MicEnabled && !Settings.LowPowerOn;
 
+	// The mic row while the controller microphone is off in Settings: "Off In Settings" for its level, and where to turn it on.
+	public string MicOffShort => OffText;
+	public string? MicOffHint => MicFeatureOff ? Text.QuickMicOffInSettingsTip() : null;
+
 	public string MicStateText => MicFeatureOff ? Text.QuickMicOffInSettings() : Settings.MicStateText;
 
 	public bool CanPressMic => Settings.CanPressMic;
@@ -176,11 +288,13 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 	// The pickers (shared with the Settings page).
 	public AudioDevicesViewModel Audio => Settings.Audio;
 
-	// The sound output picker only while headphones are plugged into the controller (to send game sound there); otherwise
-	// it has nothing to do with the controller and stays on Settings > Sound, and the microphone picker takes the whole row.
-	public bool ShowsOutputPicker => _service.HeadphonesPlugged;
-	public int MicPickerColumn => ShowsOutputPicker ? 1 : 0;
-	public int MicPickerSpan => ShowsOutputPicker ? 1 : 2;
+	// The mixer opened from the Sound part (made on first use).
+	public MixerViewModel Mixer => _mixer ??= new MixerViewModel(_service, Audio, ReadAppIcon);
+
+	// An app's exe icon for the mixer (32 px for the 24 px slot on a scaled screen); null when it can't be read.
+	public static Func<string, Avalonia.Media.Imaging.Bitmap?>? ReadAppIcon { get; set; }
+
+	private MixerViewModel? _mixer;
 
 	// "Kumanda Türü": the default type, for the games without their own choice (shared with the games pages; its Automatic
 	// choice reads "Otomatik (Oyuna Göre)").
@@ -189,6 +303,16 @@ public sealed partial class QuickSettingsViewModel : ViewModelBase
 	// "Mikrofon Tuşu": 0 = Sessize Al, 1 = Tamamen Kapat.
 	public string MicButtonLabel => Text.MicButtonModeLabel();
 	public string MicButtonTip => Text.QuickMicButtonTip();
+
+	// "Mikrofon Işığı": the controller's mute LED; off keeps it dark whatever the microphone does.
+	public string MicLedLabel => Text.QuickMicLed();
+	public string MicLedTip => Text.QuickMicLedTip();
+
+	public bool MicLedOn
+	{
+		get => !Settings.MicLedOff;
+		set => Settings.MicLedOff = !value;
+	}
 	public IReadOnlyList<LabelledChoice> MicButtonModes { get; } = [new(() => Text.MicButtonMute()), new(() => Text.MicButtonTurnOffShort())];
 
 	public int MicButtonModeIndex

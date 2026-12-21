@@ -15,6 +15,9 @@ public sealed partial class SettingsState
 	// The profile id a controller runs, or null for the global settings.
 	public string? ControllerProfileId(string controllerId) => _controllerProfiles.TryGetValue(controllerId, out string? id) ? id : null;
 
+	// Raised (UI thread) after a controller was given a profile of its own or put back on the global settings.
+	public event Action? ControllerProfilesChanged;
+
 	public void AssignControllerProfile(string controllerId, string? profileId)
 	{
 		if (profileId == null || _profiles.Find(profileId) == null)
@@ -32,6 +35,7 @@ public sealed partial class SettingsState
 			PushControllerProfiles();
 		}
 		ScheduleSave();
+		ControllerProfilesChanged?.Invoke();
 	}
 
 	// The global settings with a profile's values.
