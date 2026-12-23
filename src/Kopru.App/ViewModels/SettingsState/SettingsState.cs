@@ -69,7 +69,7 @@ public sealed partial class SettingsState : ViewModelBase
 			NotificationsEnabled = saved.NotificationsEnabled;
 			NotifyConnection = saved.NotifyConnection;
 			NotifyBattery = saved.NotifyBattery;
-			LowBatteryAlert = ClampBatteryAlert(saved.LowBatteryAlert);
+			LowBatteryAlert = LoadBatteryAlert(saved);
 			NotifyGame = saved.NotifyGame;
 			NotifySteamInput = saved.NotifySteamInput;
 			NotifyPowerOff = saved.NotifyPowerOff;
@@ -86,6 +86,7 @@ public sealed partial class SettingsState : ViewModelBase
 			ShortcutsEnabled = saved.ShortcutsEnabled;
 			PsOpensApp = saved.PsOpensApp;
 			PsOpensAppInGames = saved.PsOpensAppInGames;
+			PsHoldPowersOff = saved.PsHoldPowersOff;
 			SpeakerEnabled = saved.SpeakerEnabled;
 			SpeakerVolume = Math.Clamp(saved.SpeakerVolume, 0, 100);
 			HeadphoneVolume = Math.Clamp(saved.HeadphoneVolume, 0, 100);
@@ -197,15 +198,22 @@ public sealed partial class SettingsState : ViewModelBase
 	[ObservableProperty]
 	private bool _notifyBattery = true;
 
-	// The low battery notification's level (percent, steps of 10; 0 = the low and critical battery notifications off).
+	// One step below 0 %: the low and critical battery notifications off (also the slider's minimum).
+	public const double BatteryAlertOff = -10;
+
+	// The low battery notification's level (percent, steps of 10; 0 = only once the controller reports 0 %, or BatteryAlertOff).
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(LowBatteryAlertText))]
 	private double _lowBatteryAlert = NotificationCenter.LowBatteryPercent;
 
-	public string LowBatteryAlertText => LowBatteryAlert < 5 ? Text.QuickStateOff() : Text.PercentValue(Math.Round(LowBatteryAlert));
+	public string LowBatteryAlertText => ClampBatteryAlert(LowBatteryAlert) < 0 ? Text.QuickStateOff() : Text.PercentValue(Math.Round(LowBatteryAlert));
 
 	public static double ClampBatteryAlert(double percent) =>
-		double.IsFinite(percent) ? Math.Clamp(Math.Round(percent / 10, MidpointRounding.AwayFromZero) * 10, 0, 100) : NotificationCenter.LowBatteryPercent;
+		double.IsFinite(percent) ? Math.Clamp(Math.Round(percent / 10, MidpointRounding.AwayFromZero) * 10, BatteryAlertOff, 100) : NotificationCenter.LowBatteryPercent;
+
+	// In the file 0 means off, as in the versions before the 0 % step; that step is the separate flag.
+	private static double LoadBatteryAlert(AppSettings saved) =>
+		ClampBatteryAlert(saved.LowBatteryAlert) is var level && level > 0 ? level : saved.LowBatteryAlertAtZero ? 0 : BatteryAlertOff;
 
 	[ObservableProperty]
 	private bool _notifyGame = true;
@@ -353,6 +361,7 @@ public sealed partial class SettingsState : ViewModelBase
 		ShortcutsEnabled = ShortcutsEnabled,
 		PsOpensApp = PsOpensApp,
 		PsOpensAppInGames = PsOpensAppInGames,
+		PsHoldPowersOff = PsHoldPowersOff,
 		Speaker = new SpeakerSettings(SpeakerEnabled, Math.Clamp(SpeakerVolume / 100, 0, 1), Math.Clamp(HeadphoneVolume / 100, 0, 1)),
 		DesktopModeOn = DesktopModeOn,
 		DesktopSlot = _desktopSlot,
@@ -400,7 +409,8 @@ public sealed partial class SettingsState : ViewModelBase
 		NotificationsEnabled = NotificationsEnabled,
 		NotifyConnection = NotifyConnection,
 		NotifyBattery = NotifyBattery,
-		LowBatteryAlert = LowBatteryAlert,
+		LowBatteryAlert = Math.Max(0, ClampBatteryAlert(LowBatteryAlert)),
+		LowBatteryAlertAtZero = ClampBatteryAlert(LowBatteryAlert) == 0,
 		NotifyGame = NotifyGame,
 		NotifySteamInput = NotifySteamInput,
 		NotifyPowerOff = NotifyPowerOff,
@@ -416,6 +426,7 @@ public sealed partial class SettingsState : ViewModelBase
 		ShortcutsEnabled = ShortcutsEnabled,
 		PsOpensApp = PsOpensApp,
 		PsOpensAppInGames = PsOpensAppInGames,
+		PsHoldPowersOff = PsHoldPowersOff,
 		SpeakerEnabled = SpeakerEnabled,
 		UnifiedProfile = true,
 		SpeakerVolume = SpeakerVolume,

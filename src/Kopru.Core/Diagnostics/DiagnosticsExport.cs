@@ -21,8 +21,17 @@ public sealed record ControllerInfo(int VendorId, int ProductId, bool IsEdge, Tr
 
 	public string? Battery { get; init; }
 
+	// The controller's firmware as already read (ControllerDetails), or null.
+	public FirmwareInfo? Firmware { get; init; }
+
 	public static ControllerInfo From(HidDevice device, byte[]? firmwareFeature = null) =>
 		new(device.VendorId, device.ProductId, device.IsEdge, device.Transport, device.Path, firmwareFeature);
+
+	// With the firmware from the details read, when they are this device's.
+	public static ControllerInfo From(HidDevice device, ControllerDetails? details) => From(device) with
+	{
+		Firmware = details != null && string.Equals(details.Path, device.Path, StringComparison.OrdinalIgnoreCase) ? details.Firmware : null
+	};
 }
 
 // Where the export takes its parts from; any part may be missing.
@@ -189,7 +198,14 @@ public static partial class DiagnosticsExport
 		b.AppendLine(inv, $"Edge: {c.IsEdge}");
 		b.AppendLine(inv, $"Transport: {c.Transport}");
 		b.AppendLine(inv, $"Path: {c.Path ?? "?"}");
-		b.AppendLine(inv, $"Firmware feature: {(c.FirmwareFeature == null ? "not read" : Convert.ToHexString(c.FirmwareFeature))}");
+		if (c.Firmware is { } f)
+		{
+			b.AppendLine(inv, $"Firmware: {f.FirmwareText} ({f.FirmwareHex}), hardware {f.HardwareText}, built {f.BuildText}");
+		}
+		else
+		{
+			b.AppendLine(inv, $"Firmware feature: {(c.FirmwareFeature == null ? "not read" : Convert.ToHexString(c.FirmwareFeature))}");
+		}
 		if (c.State != null)
 		{
 			b.AppendLine(inv, $"Bridge: {c.State}");

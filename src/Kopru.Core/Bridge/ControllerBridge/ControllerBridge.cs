@@ -531,6 +531,7 @@ public sealed partial class ControllerBridge : IDisposable
 	{
 		// The last rumble must not outlive the bridge (app exit, bridge stop, pad swap): the refill stops topping it up.
 		StopRumble("bridge stopped");
+		LogRumbleSummary("bridge stopped");
 		disposed = true;
 		session.InputBodyReceived -= OnInput;
 		pad.OutputReceived -= OnOutput;
@@ -654,7 +655,9 @@ public sealed partial class ControllerBridge : IDisposable
 				gameRumbleOn = running;
 				leftMotor = asked.Left;
 				rightMotor = asked.Right;
+				gameRumbleBits = RumbleBits.From(sent);
 			}
+			NoteRumbleRun(asked, RumbleBits.From(sent));
 			if (motorsStarted)
 			{
 				RaiseGameUse(GameUse.Rumble);

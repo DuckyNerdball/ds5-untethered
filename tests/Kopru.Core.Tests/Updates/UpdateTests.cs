@@ -59,6 +59,21 @@ public sealed class UpdateTests
 	[Fact]
 	public void Version_PrintsThreeParts() => Assert.Equal("0.1.6", AppVersion.Parse("0.1.6.0")!.ToString());
 
+	// 0.2.8.1 must know itself as 0.2.8.1: read as 0.2.8, the update check would offer the running version again and again.
+	[Theory]
+	[InlineData("0.2.8.0", "0.2.8")]
+	[InlineData("0.2.8.1", "0.2.8.1")]
+	public void Version_OfAnAssembly_KeepsTheFourthPart(string assembly, string shown)
+	{
+		var name = new System.Reflection.AssemblyName("VersionStandIn") { Version = new Version(assembly) };
+		AppVersion own = AppVersion.OfAssembly(System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(name,
+			System.Reflection.Emit.AssemblyBuilderAccess.Run));
+
+		Assert.Equal(shown, own.ToString());
+		Assert.False(AppVersion.Parse(shown)! > own);
+		Assert.True(AppVersion.Parse("0.2.8.2")! > own);
+	}
+
 	// --- Manifest ---
 
 	[Fact]

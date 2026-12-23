@@ -367,8 +367,9 @@ public static class AppInfo
 	// Product name; the same in every language.
 	public const string Name = "DS5 Untethered";
 
-	// Major.minor.patch of the app assembly.
-	public static string Version { get; } = typeof(AppInfo).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
+	// The app assembly's version: "0.2.8", or "0.2.8.1" when it has a fourth part. The update check compares with it, so
+	// a dropped fourth part would offer the running version to itself again and again.
+	public static string Version { get; } = Kopru.Core.Updates.AppVersion.OfAssembly(typeof(AppInfo).Assembly).ToString();
 }
 
 // 24x24 stroke icons (own drawings), drawn in the sidebar by IconSlot on their 24 grid: each glyph's ink is centred on

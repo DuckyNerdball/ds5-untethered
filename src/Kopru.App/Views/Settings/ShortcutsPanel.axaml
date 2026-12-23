@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Kopru.App.ViewModels" xmlns:v="using:Kopru.App.Views" x:Class="Kopru.App.Views.ShortcutsPanel" x:DataType="vm:ShortcutsViewModel">
-  <!-- The controller shortcuts switch and "PS: Open The App" (the button combinations are their own card beside it) -->
+  <!-- The controller shortcuts switch "PS: Open The App" and "PS: Hold To Turn Off" (the button combinations are their own card beside it) -->
   <DockPanel Classes="card">
     <TextBlock Classes="section" Text="{Binding Title}" />
     <Border Classes="panel" Padding="20,0" Name="ShortcutsGroup">
@@ -31,6 +31,16 @@
           </StackPanel>
           <ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.PsOpensAppInGames}" OnContent="{x:Null}" OffContent="{x:Null}"
                         AutomationProperties.Name="{Binding InGamesLabel}" AutomationProperties.HelpText="{Binding InGamesHint}" />
+        </Grid>
+        <Border Classes="divider" />
+        <!-- PS held alone: turn the controller off; works with the shortcuts switch on -->
+        <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsEnabled="{Binding Settings.ShortcutsEnabled}" ToolTip.Tip="{Binding HoldPowerOffHint}">
+          <StackPanel Classes="text">
+            <TextBlock Classes="label" Text="{Binding HoldPowerOffLabel}" />
+            <TextBlock Classes="body" Text="{Binding HoldPowerOffShort, Converter={x:Static v:KeepLastWords.Instance}}" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" Name="HoldPowerOffSwitch" IsChecked="{Binding Settings.PsHoldPowersOff}" OnContent="{x:Null}" OffContent="{x:Null}"
+                        AutomationProperties.Name="{Binding HoldPowerOffLabel}" AutomationProperties.HelpText="{Binding HoldPowerOffHint}" />
         </Grid>
       </StackPanel>
     </Border>

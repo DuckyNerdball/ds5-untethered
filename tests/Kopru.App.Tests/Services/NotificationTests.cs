@@ -132,13 +132,14 @@ public class NotificationTests
 	}
 
 	// The low battery level setting (steps of 10): the low warning once at <= the level, the critical one at 10 % while the
-	// level is above 10; at 10 only the critical warning; at 0 neither.
+	// level is above 10; at 10 only the critical warning; at 0 that one at 0 %; off neither.
 	[AvaloniaTheory]
 	[InlineData(20, new double[] { 30, 21, 20, 15, 11, 10, 5 }, new[] { NotificationType.BatteryLow, NotificationType.BatteryCritical }, 20.0)]
 	[InlineData(50, new double[] { 60, 51, 50, 49, 30, 20, 11, 10, 5 }, new[] { NotificationType.BatteryLow, NotificationType.BatteryCritical }, 50.0)]
 	[InlineData(100, new double[] { 100, 99, 50, 10, 5 }, new[] { NotificationType.BatteryLow, NotificationType.BatteryCritical }, 100.0)]
 	[InlineData(10, new double[] { 30, 20, 15, 11, 10, 9, 5 }, new[] { NotificationType.BatteryCritical }, 10.0)]
-	[InlineData(0, new double[] { 30, 20, 10, 5, 1 }, new NotificationType[0], null)]
+	[InlineData(0, new double[] { 30, 20, 10, 0, 0 }, new[] { NotificationType.BatteryCritical }, 0.0)]
+	[InlineData(SettingsState.BatteryAlertOff, new double[] { 30, 20, 10, 5, 0 }, new NotificationType[0], null)]
 	public void Battery_LowLevelSetting_DecidesTheWarnings(double level, double[] steps, NotificationType[] expected, double? firstValue)
 	{
 		var h = new Harness();
@@ -184,14 +185,41 @@ public class NotificationTests
 	{
 		Assert.Equal(20, SettingsState.ClampBatteryAlert(20));
 		Assert.Equal(20, SettingsState.ClampBatteryAlert(17));
-		Assert.Equal(0, SettingsState.ClampBatteryAlert(-5));
+		Assert.Equal(0, SettingsState.ClampBatteryAlert(-4));
+		Assert.Equal(SettingsState.BatteryAlertOff, SettingsState.ClampBatteryAlert(-10));
+		Assert.Equal(SettingsState.BatteryAlertOff, SettingsState.ClampBatteryAlert(-50));
 		Assert.Equal(100, SettingsState.ClampBatteryAlert(250));
 		Assert.Equal(20, SettingsState.ClampBatteryAlert(double.NaN));
 		var h = new Harness();
 		Assert.Equal(20, h.Settings.LowBatteryAlert);
 		Assert.Equal(Text.PercentValue(20), h.Settings.LowBatteryAlertText);
 		h.Settings.LowBatteryAlert = 0;
+		Assert.Equal(Text.PercentValue(0), h.Settings.LowBatteryAlertText);
+		h.Settings.LowBatteryAlert = SettingsState.BatteryAlertOff;
 		Assert.Equal(Text.QuickStateOff(), h.Settings.LowBatteryAlertText);
+	}
+
+	// Files keep 0 for "off" (what 0.2.8 wrote and reads); the 0 % level is a flag beside it.
+	[AvaloniaTheory]
+	[InlineData("{ \"LowBatteryAlert\": 0 }", SettingsState.BatteryAlertOff)]
+	[InlineData("{ \"LowBatteryAlert\": 0, \"LowBatteryAlertAtZero\": true }", 0)]
+	[InlineData("{ \"LowBatteryAlert\": 30, \"LowBatteryAlertAtZero\": true }", 30)]
+	public void Battery_ZeroLevel_AndOff_AreKeptApartInTheFile(string json, double expected)
+	{
+		string path = Path.Combine(Path.GetTempPath(), "kopru-notify-" + Guid.NewGuid().ToString("N") + ".json");
+		try
+		{
+			File.WriteAllText(path, json);
+			SettingsState s = new Harness(store: new JsonSettingsStore(path)).Settings;
+			Assert.Equal(expected, s.LowBatteryAlert);
+			AppSettings saved = s.ToAppSettings();
+			Assert.Equal(Math.Max(0, expected), saved.LowBatteryAlert);
+			Assert.Equal(expected == 0, saved.LowBatteryAlertAtZero);
+		}
+		finally
+		{
+			File.Delete(path);
+		}
 	}
 
 	[AvaloniaFact]

@@ -49,6 +49,10 @@ public sealed record FirmwareInfo(DateTime? BuildTime, string BuildText, uint Ha
 
 	public string FirmwareHex => Hex(FirmwareVersion);
 
+	// The controller knows the improved rumble emulation (OutputBlock.ImprovedRumble). It came with a 2.x update; from 3.00
+	// on it is there for sure, and anything older or unknown counts as not knowing it.
+	public bool HasImprovedRumble => UpdateVersion >= 0x0300;
+
 	public string HardwareText => Hex(HardwareVersion);
 
 	public static string Hex(uint value) => string.Create(CultureInfo.InvariantCulture, $"0x{value:X8}");

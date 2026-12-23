@@ -268,6 +268,7 @@ public sealed partial class ControllerBridge
 			forwardedLight = "nothing yet";
 		}
 		LightLog(line);
+		LogRumbleSummary(why);
 	}
 }
 

@@ -159,6 +159,25 @@ public class BridgeControlsTests
 		Assert.Null(host.Details);
 	}
 
+	// Classic rumble follows the game's choice of rumble emulation only as far as the real controller's firmware knows it.
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task RunningBridge_KnowsTheImprovedRumble_FromTheControllersFirmware(bool answers)
+	{
+		await using BridgeHost host = Host();
+		host.DetailsRetryInterval = Timeout.InfiniteTimeSpan;
+		controllers.Links.Enqueue(new FakeLink
+		{
+			FeatureAnswer = id => id == PairingInfo.ReportId ? Pairing()
+				: id == FirmwareInfo.ReportId && answers ? ControllerInfoTests.FirmwareFixture() : null
+		});
+		await host.StartAsync();
+		Assert.True(SpinWait.SpinUntil(() => host.State == BridgeState.Running, 5000));
+		Assert.Equal(answers, host.BridgeKnowsImprovedRumble);
+		await host.StopAsync();
+	}
+
 	[Fact]
 	public async Task RunningBridge_ReadsTheDetailsAgain_WhileTheControllerDidNotAnswerItsAddress()
 	{

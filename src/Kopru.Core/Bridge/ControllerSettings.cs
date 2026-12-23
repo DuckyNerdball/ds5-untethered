@@ -74,6 +74,9 @@ public sealed record ControllerSettings(
 	// "Also In Games": with PsOpensApp on, the tap opens the app while a game is in front too (PsTapRule).
 	public bool PsOpensAppInGames { get; init; } = true;
 
+	// "PS: Hold To Turn Off": holding PS alone turns the controller off (ShortcutProcessor.HoldPowersOff; under ShortcutsEnabled).
+	public bool PsHoldPowersOff { get; init; }
+
 	// The controller speaker: the one switch (plays what the game sends to the controller's speaker; only a virtual
 	// DualSense has one). Off in this record's default; the app's setting is on by default.
 	public SpeakerSettings Speaker { get; init; } = SpeakerSettings.Off;

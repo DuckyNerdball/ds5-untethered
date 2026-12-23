@@ -103,6 +103,27 @@ public class MultiControllerCareTests
 		Assert.Equal("DualSense (Kumanda 2)", Text.NotifyPadTitle("DualSense", 2, Language.Turkish));
 	}
 
+	// The 0 % level: one critical notice per controller, only once it reports 0 %.
+	[AvaloniaFact]
+	public void BatteryAlertAtZero_WarnsOnlyAtZero_OnEachController()
+	{
+		(FakeControllerService fake, MainWindowViewModel vm, List<AppNotification> raised) = Harness();
+		vm.Settings.LowBatteryAlert = 0;
+		Change(fake, l => l.AddRange([Entry("a", 1, 80), Entry("b", 2, 80)]));
+		Later();
+		raised.Clear();
+		Change(fake, l => { l[0] = l[0] with { BatteryPercent = 10 }; l[1] = l[1] with { BatteryPercent = 10 }; });
+		Assert.Empty(raised);
+		Change(fake, l => l[1] = l[1] with { BatteryPercent = 0 });
+		AppNotification n = Assert.Single(raised);
+		Assert.Equal(NotificationType.BatteryCritical, n.Type);
+		Assert.Equal(Text.NotifyPadTitle("DualSense", 2), n.Title);
+		Later();
+		vm.Settings.LowBatteryAlert = SettingsState.BatteryAlertOff;
+		Change(fake, l => l[0] = l[0] with { BatteryPercent = 0 });
+		Assert.Single(raised);
+	}
+
 	[AvaloniaFact]
 	public void BatteryLow_UsesTheUsersNameForTheController()
 	{

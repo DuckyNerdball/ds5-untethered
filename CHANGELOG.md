@@ -6,6 +6,13 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 
 ## English
 
+### 0.2.8.1 — 2026-12-23
+
+- **Rumble Feel: Classic is closer to the game's own rumble.** The controller now gets the rumble mode the game asks for, and the end of a rumble is no longer cut short, also with Turn Sound Into Haptics on (#36, thanks to @vakhazhldv for the testing).
+- **ø: Hold To Turn Off.** A new setting in Settings > Shortcuts, off by default: hold only the ø button for 2 seconds to turn the controller off, in games too. Shorter presses work as before (#38). If it doesn't work for you, please tell us in #38.
+- **Low Battery Alert has a 0% step.** At 0% you only get the last notice, when the controller itself reports 0%.
+- The Diagnostics Report now lists the length and strength of each Classic rumble and the controller's firmware version.
+
 ### 0.2.8 — 2026-12-21
 
 - **Steadier haptics over Bluetooth.** The app keeps a small reserve of the game's haptics, so short gaps in the game's audio are less likely to interrupt them (#37, #30).
@@ -170,6 +177,13 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 ## Türkçe
 
 Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/Midzer00/ds5-untethered/releases) sayfasında.
+
+### 0.2.8.1 — 23.12.2026
+
+- **Titreşim Hissi: Klasik artık oyunun kendi titreşimine daha yakın.** Kumanda oyunun istediği titreşim modunu kullanıyor. Sesi Titreşime Çevir açıkken bile titreşim sonuna kadar sürüyor (#36, test ettiği için @vakhazhldv'ye teşekkürler).
+- **ø: Basılı Tutarak Kapat.** Ayarlar > Kısayollar bölümündeki bu yeni ayar varsayılan olarak kapalı. Ayarı açtığınızda yalnızca ø tuşunu 2 saniye basılı tutarak kumandayı kapatabilirsiniz. Bu özellik oyunlarda da çalışıyor. Tuşa daha kısa bastığınızda eskisi gibi çalışıyor (#38). Sizde çalışmazsa lütfen #38 üzerinden bize bildirin.
+- **Düşük Pil Uyarısı artık %0 seviyesini de içeriyor.** %0 seviyesinde yalnızca son bildirimi alırsınız. Bu bildirim, kumandanın kendisi pil seviyesini %0 olarak bildirdiğinde gelir.
+- Tanılama Raporu artık her Klasik titreşimin süresini ve şiddetini, ayrıca kumandanın donanım yazılımı sürümünü listeliyor.
 
 ### 0.2.8 — 21.12.2026
 

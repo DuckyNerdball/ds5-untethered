@@ -11,6 +11,9 @@ namespace Kopru.Core.Bridge;
 //    dropped (NativeHaptics);
 //  - classic rumble is mixed into the frames (the rumble refill stays out of the way while they arrive, as it does for
 //    the game's audio), so the user's rumble level still sets how strong the rumble part is;
+//  - Classic rumble (RumbleFeel.Classic) wins too, until ClassicReleaseDelay after it stops: the frames are dropped. The
+//    controller plays none of them in its rumble mode, and right after a stop they would end that mode at once, so with
+//    audio haptics on a rumble would not feel as it does with the app closed (issue #36);
 //  - while the game streams (silent) audio to the virtual pad itself, the frames are added into that stream's frames
 //    instead of being queued a second time (both run on their own clock; queued separately they would double up);
 //  - otherwise they go into the haptics mixer and wake the stream; silence goes in as exact zeros, so the stream idles.
@@ -26,7 +29,7 @@ public sealed partial class ControllerBridge : IAudioHapticsOutput
 	// The game played its own haptics within GameHapticsQuietGap: audio haptics stays quiet.
 	public bool NativeHapticsActive => Stopwatch.GetElapsedTime(Interlocked.Read(ref lastGameHapticsSound)) <= GameHapticsQuietGap;
 
-	// Audio haptics frames played (diagnostics, tests).
+	// Audio haptics frames played, without the ones dropped for Classic rumble (diagnostics, tests).
 	public long AudioHapticsFrames => Interlocked.Read(ref audioHapticsFrames);
 
 	private long audioHapticsFrames;
@@ -50,6 +53,11 @@ public sealed partial class ControllerBridge : IAudioHapticsOutput
 		lock (audioGate)
 		{
 			Interlocked.Exchange(ref lastAudioHaptics, now);
+			if (session.ClassicRumbleHolds)
+			{
+				overlayHead = overlayCount = 0;
+				return AudioHapticsPush.Played;
+			}
 			if (now - Interlocked.Read(ref lastAudio) <= AudioIdleTicks)
 			{
 				// The game's own audio stream carries them (OnAudio adds them in).

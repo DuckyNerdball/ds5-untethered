@@ -33,7 +33,6 @@ public sealed partial class NotificationCenter
 		}
 		bool many = list.Count > 1;
 		double low = SettingsState.ClampBatteryAlert(_settings.LowBatteryAlert);
-		bool warn = low > 0;
 		foreach (ControllerEntry c in list)
 		{
 			if (!_padBattery.TryGetValue(c.Id, out PadBatteryState? state))
@@ -57,7 +56,7 @@ public sealed partial class NotificationCenter
 			}
 			Kopru.App.Controls.PadLook look = _settings.LookOf(c.Id, c.IsEdge);
 			AppNotification? n = null;
-			if (warn && !charging && percent <= CriticalBatteryPercent && !state.Critical)
+			if (!charging && percent <= Math.Min(CriticalBatteryPercent, low) && !state.Critical)
 			{
 				state.Critical = state.Low = true;
 				n = many
@@ -66,7 +65,7 @@ public sealed partial class NotificationCenter
 					: new(NotificationType.BatteryCritical, NotificationKind.Error, Text.NotifyBatteryCriticalTitle(), Text.NotifyBatteryCriticalBody(percent),
 						AppPage.Overview, percent, c.IsEdge, Look: look);
 			}
-			else if (warn && low > CriticalBatteryPercent && !charging && percent <= low && !state.Low)
+			else if (low > CriticalBatteryPercent && !charging && percent <= low && !state.Low)
 			{
 				state.Low = true;
 				n = many

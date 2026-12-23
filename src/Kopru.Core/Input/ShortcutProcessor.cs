@@ -56,7 +56,7 @@ public static class PsTapRule
 
 // Controller shortcuts with the PS button held as a modifier: PS + D-pad left/right = previous/next profile, PS + D-pad
 // up/down = game haptics level up/down, PS + Options = desktop mode on/off, PS + Triangle held PowerOffHold = turn the
-// controller off. PS + Square does nothing (it used to switch the removed DualSense Mode; still taken as a combo, so the
+// controller off; with HoldPowersOff on, PS held alone for PsPowerOffHold does so too. PS + Square does nothing (it used to switch the removed DualSense Mode; still taken as a combo, so the
 // game gets no Square and the PS release is no tap). Works on the 63-byte input body in place, before games see it:
 // - while PS is held it is hidden from the game; released without a combo, it is passed on as a short tap (TapLength),
 //   so a plain PS press still reaches the game; a short one (OpenAppMaxHold) asks TapRoute first and may open the app instead;
@@ -75,14 +75,19 @@ public sealed class ShortcutProcessor
 	public const byte HatMask = 0x0F, HatNone = 0x08, SquareBit = 0x10, TriangleBit = 0x80, PsBit = 0x01, TouchpadBit = 0x02;
 
 	public static readonly TimeSpan PowerOffHold = TimeSpan.FromSeconds(1);
+	// PS held alone (HoldPowersOff): longer than the combo, so a slow PS press or a late combo does not turn the controller off.
+	public static readonly TimeSpan PsPowerOffHold = TimeSpan.FromSeconds(2);
 	public static readonly TimeSpan TapLength = TimeSpan.FromMilliseconds(100);
 	// A PS press held longer than this is not a "single tap" for TapRoute: it goes to the game as before.
 	public static readonly TimeSpan OpenAppMaxHold = TimeSpan.FromMilliseconds(600);
 
 	private readonly TimeProvider time;
 	private volatile bool enabled = true;
+	private volatile bool holdPowersOff;
 
 	private bool psHeld, comboUsed;
+	// No report since Reset yet, and whether PS was already down in the first one (it switched the controller on).
+	private bool noReportYet, psFromStart;
 	private long tapUntil;
 	private bool tapPending;
 	private ShortcutAction? lastDirection;
@@ -104,6 +109,13 @@ public sealed class ShortcutProcessor
 		set => enabled = value;
 	}
 
+	// "PS: Hold To Turn Off": holding PS alone for PsPowerOffHold turns the controller off (that press never reaches the game).
+	public bool HoldPowersOff
+	{
+		get => holdPowersOff;
+		set => holdPowersOff = value;
+	}
+
 	public event Action<ShortcutAction>? Triggered;
 
 	// Asked on the input thread when a single short PS tap ends (keep it cheap); null or a throw: the game gets the tap.
@@ -122,9 +134,12 @@ public sealed class ShortcutProcessor
 	private bool psDownWhileOff;
 	private long psDownWhileOffSince;
 
-	// Forgets a combo in progress (a new connection).
+	// Forgets a combo in progress (a new connection). A PS still held from switching the controller on does not count for
+	// HoldPowersOff until it was let go once.
 	public void Reset()
 	{
+		noReportYet = true;
+		psFromStart = false;
 		psHeld = comboUsed = tapPending = false;
 		lastDirection = null;
 		lastSquare = lastTriangle = false;
@@ -172,6 +187,7 @@ public sealed class ShortcutProcessor
 		{
 			// Buttons already down when PS goes down do not count as a combo.
 			psHeld = true;
+			psFromStart = noReportYet;
 			psSince = now;
 			comboUsed = false;
 			tapPending = false;
@@ -205,6 +221,12 @@ public sealed class ShortcutProcessor
 				powerFired = true;
 				Triggered?.Invoke(ShortcutAction.PowerOff);
 			}
+			if (ps && holdPowersOff && !comboUsed && !psFromStart && time.GetElapsedTime(psSince, now) >= PsPowerOffHold)
+			{
+				// Counts as a combo: once per press, and the release is not passed on.
+				comboUsed = true;
+				Triggered?.Invoke(ShortcutAction.PowerOff);
+			}
 			if (!ps)
 			{
 				psHeld = false;
@@ -235,6 +257,7 @@ public sealed class ShortcutProcessor
 				}
 			}
 		}
+		noReportYet = false;
 		if (!triangle)
 		{
 			triangleTiming = false;

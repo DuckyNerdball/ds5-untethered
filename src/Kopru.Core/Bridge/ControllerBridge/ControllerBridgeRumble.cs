@@ -95,6 +95,19 @@ public sealed partial class ControllerBridge
 		}
 	}
 
+	// The rumble bits of the game's last report with motors (under rumbleGate).
+	private RumbleBits gameRumbleBits = RumbleBits.All;
+
+	// The real controller knows the improved rumble emulation (its firmware, FirmwareInfo.HasImprovedRumble).
+	public Func<bool> KnowsImprovedRumble { get; init; } = () => false;
+
+	// The rumble bits the controller gets for the game's: the same ones on the virtual DualSense, so it plays the emulation
+	// the game chose, as with the app closed. The game chose by the virtual controller's firmware though: when it asks for
+	// the improved emulation alone and the real controller isn't known to have it, all bits are set, or it would stay silent.
+	// The other pads' games know nothing of these bits: all of them.
+	private RumbleBits ClassicBits(RumbleBits game) =>
+		pad.Type != VirtualPadType.DualSense || !game.Any || (game.OnlyImproved && !KnowsImprovedRumble()) ? RumbleBits.All : game;
+
 	private bool classicLogged;
 
 	// Sends the classic motors to the controller (or (0, 0) when Classic is not active, the bridge is gone or nothing runs);
@@ -104,13 +117,20 @@ public sealed partial class ControllerBridge
 		// Read and sent under one gate: values read before a stop must not go out after it.
 		lock (classicGate)
 		{
-			(byte Left, byte Right) bytes = !disposed && ClassicRumbleActive ? ClassicMotorBytes(Motors, RumbleLevel, RumbleGain) : ((byte)0, (byte)0);
+			(byte Left, byte Right) motors;
+			RumbleBits bits;
+			lock (rumbleGate)
+			{
+				motors = (leftMotor, rightMotor);
+				bits = gameRumbleBits;
+			}
+			(byte Left, byte Right) bytes = !disposed && ClassicRumbleActive ? ClassicMotorBytes(motors, RumbleLevel, RumbleGain) : ((byte)0, (byte)0);
 			if (bytes != (0, 0) && !classicLogged)
 			{
 				classicLogged = true;
 				RumbleLog($"rumble{LogSlot}: classic, played by the controller's own rumble emulation (no haptics while it runs)");
 			}
-			SendClassicRumble(bytes.Left, bytes.Right);
+			SendClassicRumble(bytes.Left, bytes.Right, ClassicBits(bits));
 		}
 	}
 
@@ -119,11 +139,11 @@ public sealed partial class ControllerBridge
 
 	// Under classicGate. A lost controller must not fail the caller (the monitor's pass, the bridge's own Dispose): the
 	// link's reader notices the loss.
-	private void SendClassicRumble(byte left, byte right)
+	private void SendClassicRumble(byte left, byte right, RumbleBits bits)
 	{
 		try
 		{
-			session.SetClassicRumble(left, right);
+			session.SetClassicRumble(left, right, bits);
 		}
 		catch (Exception)
 		{
@@ -198,9 +218,11 @@ public sealed partial class ControllerBridge
 	public bool StopRumble(string why)
 	{
 		byte left, right;
+		RumbleBits bits;
 		lock (rumbleGate)
 		{
 			(left, right) = (leftMotor, rightMotor);
+			bits = gameRumbleBits;
 			if (left == 0 && right == 0)
 			{
 				return false;
@@ -210,7 +232,7 @@ public sealed partial class ControllerBridge
 		}
 		lock (classicGate)
 		{
-			SendClassicRumble(0, 0);
+			SendClassicRumble(0, 0, ClassicBits(bits));
 		}
 		lock (lastBlock)
 		{
@@ -220,6 +242,7 @@ public sealed partial class ControllerBridge
 		// A pad that reports only changes (Xbox Series) forgets the levels too, or a held rumble resent would not come back.
 		(pad as IChangeOnlyMotors)?.ForgetMotors(main: true, triggers: false);
 		RumbleLog($"rumble{LogSlot}: stopped ({why}); motors were {left}/{right}");
+		EndRumbleRun("by the app");
 		return true;
 	}
 

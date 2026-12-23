@@ -277,7 +277,9 @@ public class StuckRumbleTests
 		Assert.Equal(((byte)0, (byte)0), rig.Bridge.Motors);
 		Assert.Single(rig.Lines, l => l.Contains("stopped (bridge stopped); motors were 70/0"));
 		rig.Dispose();
-		Assert.Single(rig.Lines);
+		// Said once, and the rumble summed up once.
+		Assert.Equal(2, rig.Lines.Length);
+		Assert.Single(rig.Lines, l => l.Contains("summary (bridge stopped): 1 runs"));
 	}
 
 	[Fact]

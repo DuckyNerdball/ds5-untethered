@@ -38,6 +38,10 @@ public sealed partial class SettingsState
 	[ObservableProperty]
 	private bool _psOpensAppInGames = true;
 
+	// "PS: Hold To Turn Off": holding PS alone turns the controller off (only with the shortcuts switch on).
+	[ObservableProperty]
+	private bool _psHoldPowersOff;
+
 	// Whether "Also In Games" can be changed (both switches above it on).
 	public bool PsOpensAppInGamesAvailable => ShortcutsEnabled && PsOpensApp;
 

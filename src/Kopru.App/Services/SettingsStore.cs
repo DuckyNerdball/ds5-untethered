@@ -54,8 +54,10 @@ public sealed class AppSettings
 	public bool MicLedOff { get; set; }
 
 	// The low battery notification's level in percent, steps of 10 (missing in older files: 20, as before); 0 turns the
-	// low and critical battery notifications off.
+	// low and critical battery notifications off, unless LowBatteryAlertAtZero (0.2.9; older versions read that as off) makes
+	// it the 0 % level.
 	public double LowBatteryAlert { get; set; } = 20;
+	public bool LowBatteryAlertAtZero { get; set; }
 
 	// Turn the controller off after IdlePowerOffMinutes (missing in older files: off).
 	public bool PowerOffWhenIdle { get; set; }
@@ -201,6 +203,8 @@ public sealed class AppSettings
 	public bool PsOpensApp { get; set; } = true;
 	// "Also In Games" (missing in older files: on).
 	public bool PsOpensAppInGames { get; set; } = true;
+	// "PS: Hold To Turn Off" (missing in older files: off).
+	public bool PsHoldPowersOff { get; set; }
 	// Controller id (device instance id) to the profile id it runs instead of the global settings.
 	public Dictionary<string, string>? ControllerProfiles { get; set; }
 	// The controllers the app has seen, by the same id, with the user's names (missing in older files: none yet).

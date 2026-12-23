@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Collections.Concurrent;
+using Kopru.Core.Audio;
 using Kopru.Core.Bluetooth;
 using Kopru.Core.Bridge;
 using Kopru.Core.Hid;
@@ -17,20 +18,29 @@ public class ClassicRumbleTests
 	{
 		public readonly FakeLink Link;
 		public readonly GameClock Clock = new();
+		public readonly TimerClock SessionClock = new();
 		public readonly BluetoothSession Session;
 		public readonly VirtualDualSense Pad;
 		public readonly ControllerBridge Bridge;
 		public readonly ConcurrentQueue<string> Log = new();
 
-		public Rig(RumbleFeel feel = RumbleFeel.Classic, Transport transport = Transport.Bluetooth)
+		public Rig(RumbleFeel feel = RumbleFeel.Classic, Transport transport = Transport.Bluetooth, bool improved = false)
 		{
 			Link = new FakeLink(transport);
-			Session = new BluetoothSession(Link);
+			Session = new BluetoothSession(Link) { Time = SessionClock };
 			Pad = GameLightTests.NewPad();
-			Bridge = new ControllerBridge(Session, Pad) { Time = Clock, RumbleLog = Log.Enqueue, RumbleFeel = feel };
+			Bridge = new ControllerBridge(Session, Pad)
+			{
+				Time = Clock, RumbleLog = Log.Enqueue, RumbleFeel = feel, KnowsImprovedRumble = () => improved
+			};
 		}
 
 		public void Rumble(byte left, byte right) => GameLightTests.SendOutput(Pad, b => OutputBlock.SetRumble(b, left, right));
+
+		public void Rumble(byte left, byte right, RumbleBits bits) => GameLightTests.SendOutput(Pad, b => OutputBlock.SetRumble(b, left, right, bits));
+
+		// The time after a stop until the haptics mode is back.
+		public void PassRelease() => SessionClock.Advance((long)BluetoothSession.ClassicReleaseDelay.TotalMilliseconds);
 
 		// The output blocks of the 0x31 reports written so far.
 		public byte[][] Blocks => Link.Writes.Where(w => w[0] == BluetoothReports.OutputId).Select(w => w.AsSpan(3, OutputBlock.Size).ToArray()).ToArray();
@@ -43,7 +53,7 @@ public class ClassicRumbleTests
 		}
 	}
 
-	private static bool RumbleBits(byte[] block) =>
+	private static bool HasBits(byte[] block) =>
 		(block[OutputBlock.Flag0] & (OutputBlock.CompatibleVibration | OutputBlock.HapticsSelect)) == (OutputBlock.CompatibleVibration | OutputBlock.HapticsSelect);
 
 	private static (byte Left, byte Right) MotorsIn(byte[] block) => (block[OutputBlock.MotorLeft], block[OutputBlock.MotorRight]);
@@ -54,7 +64,7 @@ public class ClassicRumbleTests
 		using Rig rig = new();
 		rig.Rumble(200, 100);
 		byte[] last = rig.Blocks[^1];
-		Assert.True(RumbleBits(last));
+		Assert.True(HasBits(last));
 		Assert.Equal(((byte)200, (byte)100), MotorsIn(last));
 		Assert.Equal(((byte)200, (byte)100), rig.Session.ClassicMotors);
 		// No tones synthesised into the haptics stream.
@@ -70,26 +80,30 @@ public class ClassicRumbleTests
 		// A light change while the motors run: the report still carries the rumble, not the haptics mode's power controls.
 		GameLightTests.SendOutput(rig.Pad, b => OutputBlock.SetLightbar(b, 1, 2, 3));
 		byte[] last = rig.Blocks[^1];
-		Assert.True(RumbleBits(last));
+		Assert.True(HasBits(last));
 		Assert.Equal(((byte)150, (byte)0), MotorsIn(last));
 		Assert.Equal(0, last[OutputBlock.Flag1] & OutputBlock.HapticsLowPass);
 	}
 
 	[Fact]
-	public void Classic_GameStops_OneReportZeroesTheMotors_ThenHapticsModeIsBack()
+	public void Classic_GameStops_TheMotorsStopAtOnce_TheHapticsModeIsBackAfterTheRelease()
 	{
 		using Rig rig = new();
 		rig.Rumble(200, 100);
 		int before = rig.Blocks.Length;
 		rig.Rumble(0, 0);
-		byte[][] after = rig.Blocks[before..];
-		Assert.True(after.Length >= 2);
-		// First the motors at 0 with the rumble bits (the controller holds motor values until told otherwise)...
-		Assert.True(RumbleBits(after[0]));
-		Assert.Equal(((byte)0, (byte)0), MotorsIn(after[0]));
-		// ...then the haptics mode again, so a haptics stream plays.
-		byte[] last = after[^1];
-		Assert.False(RumbleBits(last));
+		// The motors at 0 with the rumble bits (the controller holds motor values until told otherwise), and no mode switch
+		// right behind it (issue #36: with the app closed there is none).
+		byte[] stop = Assert.Single(rig.Blocks[before..]);
+		Assert.True(HasBits(stop));
+		Assert.Equal(((byte)0, (byte)0), MotorsIn(stop));
+		rig.SessionClock.Advance((long)BluetoothSession.ClassicReleaseDelay.TotalMilliseconds - 1);
+		Assert.Equal(before + 1, rig.Blocks.Length);
+		// Then the haptics mode again, so a haptics stream plays.
+		rig.SessionClock.Advance(1);
+		Assert.Equal(before + 2, rig.Blocks.Length);
+		byte[] last = rig.Blocks[^1];
+		Assert.False(HasBits(last));
 		Assert.NotEqual(0, last[OutputBlock.Flag1] & OutputBlock.HapticsLowPass);
 		Assert.Equal(((byte)0, (byte)0), rig.Session.ClassicMotors);
 	}
@@ -125,11 +139,13 @@ public class ClassicRumbleTests
 
 		rig.Bridge.RumbleFeel = RumbleFeel.Classic;
 		Assert.Equal(((byte)200, (byte)100), rig.Session.ClassicMotors);
-		Assert.True(RumbleBits(rig.Blocks[^1]));
+		Assert.True(HasBits(rig.Blocks[^1]));
 
 		rig.Bridge.RumbleFeel = RumbleFeel.Punchy;
 		Assert.Equal(((byte)0, (byte)0), rig.Session.ClassicMotors);
-		Assert.False(RumbleBits(rig.Blocks[^1]));
+		Assert.Equal(((byte)0, (byte)0), MotorsIn(rig.Blocks[^1]));
+		rig.PassRelease();
+		Assert.False(HasBits(rig.Blocks[^1]));
 	}
 
 	[Fact]
@@ -139,7 +155,9 @@ public class ClassicRumbleTests
 		rig.Rumble(200, 100);
 		rig.Bridge.Dispose();
 		Assert.Equal(((byte)0, (byte)0), rig.Session.ClassicMotors);
-		Assert.False(RumbleBits(rig.Blocks[^1]));
+		Assert.Equal(((byte)0, (byte)0), MotorsIn(rig.Blocks[^1]));
+		rig.PassRelease();
+		Assert.False(HasBits(rig.Blocks[^1]));
 	}
 
 	// The link drops while the motors run: neither the monitor's pass nor the bridge's end may throw.
@@ -166,7 +184,235 @@ public class ClassicRumbleTests
 		rig.Session.SetClassicRumble(204, 204);
 		Assert.Equal(((byte)204, (byte)204), MotorsIn(rig.Blocks[^1]));
 		rig.Session.Dispose();
-		Assert.Equal(((byte)0, (byte)0), MotorsIn(rig.Blocks[^1]));
+		// The haptics mode can't wait for its time: the link closes.
+		Assert.Equal(((byte)0, (byte)0), MotorsIn(rig.Blocks[^2]));
+		Assert.True(HasBits(rig.Blocks[^2]));
+		Assert.False(HasBits(rig.Blocks[^1]));
+		int closed = rig.Blocks.Length;
+		rig.PassRelease();
+		Assert.Equal(closed, rig.Blocks.Length);
+	}
+
+	// A new rumble within the release: the earlier stop's haptics mode never lands in it.
+	[Fact]
+	public void Classic_NewRumbleWithinTheRelease_KeepsTheRumbleBits()
+	{
+		using Rig rig = new();
+		rig.Rumble(200, 100);
+		int before = rig.Blocks.Length;
+		rig.Rumble(0, 0);
+		rig.SessionClock.Advance(100);
+		rig.Rumble(90, 0);
+		rig.PassRelease();
+		rig.PassRelease();
+		Assert.Equal(before + 2, rig.Blocks.Length);
+		Assert.All(rig.Blocks[before..], b => Assert.True(HasBits(b)));
+		Assert.Equal(((byte)90, (byte)0), MotorsIn(rig.Blocks[^1]));
+
+		// Its own stop waits its own full time.
+		rig.Rumble(0, 0);
+		rig.SessionClock.Advance(400);
+		Assert.True(HasBits(rig.Blocks[^1]));
+		rig.SessionClock.Advance(100);
+		Assert.False(HasBits(rig.Blocks[^1]));
+	}
+
+	[Fact]
+	public void Classic_LightWithinTheRelease_CarriesTheStoppedMotors()
+	{
+		using Rig rig = new();
+		rig.Rumble(200, 100);
+		rig.Rumble(0, 0);
+		GameLightTests.SendOutput(rig.Pad, b => OutputBlock.SetLightbar(b, 1, 2, 3));
+		byte[] last = rig.Blocks[^1];
+		Assert.Equal(1, last[OutputBlock.Red]);
+		Assert.True(HasBits(last));
+		Assert.Equal(((byte)0, (byte)0), MotorsIn(last));
+		rig.PassRelease();
+		Assert.False(HasBits(rig.Blocks[^1]));
+		Assert.Equal(1, rig.Blocks[^1][OutputBlock.Red]);
+	}
+
+	// Haptics with something to play don't wait for the release: the controller plays none of them until it is over.
+	[Fact]
+	public void Classic_HapticsWithinTheRelease_BringTheHapticsModeBackAtOnce()
+	{
+		using Rig rig = new();
+		rig.Rumble(200, 100);
+		rig.Rumble(0, 0);
+		// Silence doesn't end it.
+		rig.Session.StartHaptics("test");
+		Assert.True(SpinWait.SpinUntil(() => rig.Session.HapticsReports >= 2, 5000));
+		rig.SessionClock.Advance(0);
+		Assert.True(HasBits(rig.Blocks[^1]));
+		for (int i = 0; i < 320; i++)
+		{
+			rig.Session.Haptics.Push(50, 50);
+		}
+		rig.Session.WakeHaptics();
+		Assert.True(SpinWait.SpinUntil(() =>
+		{
+			rig.SessionClock.Advance(0);
+			return !HasBits(rig.Blocks[^1]);
+		}, 5000));
+	}
+
+	// The link fails while the release waits: the timer's write must not throw (it runs on a pool thread).
+	// Issue #36: with Turn Sound Into Haptics on, a rumble goes out exactly as with it off: no sound haptics while it plays,
+	// and none that end the release early; they come back after it.
+	[Fact]
+	public void Classic_SoundHaptics_StayOut_UntilTheReleaseIsOver()
+	{
+		using Rig rig = new();
+		sbyte[] sound = Enumerable.Repeat((sbyte)60, 32).ToArray();
+		rig.Rumble(200, 100);
+		Assert.True(rig.Session.ClassicRumbleHolds);
+		Assert.Equal(AudioHapticsPush.Played, rig.Bridge.PushAudioHaptics(sound, sound));
+		rig.Rumble(0, 0);
+		int stopped = rig.Blocks.Length;
+		for (int i = 0; i < 5; i++)
+		{
+			Assert.Equal(AudioHapticsPush.Played, rig.Bridge.PushAudioHaptics(sound, sound));
+			Thread.Sleep(15);
+			rig.SessionClock.Advance(1);
+		}
+		Assert.Equal(0, rig.Session.Haptics.Buffered);
+		Assert.Equal(0, rig.Bridge.AudioHapticsFrames);
+		Assert.Equal(stopped, rig.Blocks.Length);
+		Assert.True(HasBits(rig.Blocks[^1]));
+
+		rig.PassRelease();
+		Assert.False(rig.Session.ClassicRumbleHolds);
+		Assert.False(HasBits(rig.Blocks[^1]));
+		rig.Bridge.PushAudioHaptics(sound, sound);
+		Assert.Equal(32, rig.Bridge.AudioHapticsFrames);
+	}
+
+	// The other feels mix rumble and sound haptics as before.
+	[Fact]
+	public void Soft_SoundHaptics_PlayWhileTheGameRumbles()
+	{
+		using Rig rig = new(RumbleFeel.Soft);
+		sbyte[] sound = Enumerable.Repeat((sbyte)60, 32).ToArray();
+		rig.Rumble(200, 100);
+		Assert.False(rig.Session.ClassicRumbleHolds);
+		rig.Bridge.PushAudioHaptics(sound, sound);
+		Assert.Equal(32, rig.Bridge.AudioHapticsFrames);
+	}
+
+	[Fact]
+	public void Classic_LostWithinTheRelease_EndsQuietly()
+	{
+		using Rig rig = new();
+		rig.Rumble(200, 100);
+		rig.Rumble(0, 0);
+		rig.Link.FailWrites = true;
+		rig.PassRelease();
+		rig.Link.FailWrites = false;
+		rig.Session.UpdateOutput(_ => { });
+		Assert.False(HasBits(rig.Blocks[^1]));
+	}
+
+	// Issue #36: the controller plays the emulation the game chose, so the rumble bits go out as the game set them.
+	[Theory]
+	[InlineData(0x03, 0x00)] // the original emulation
+	[InlineData(0x01, 0x00)]
+	[InlineData(0x02, 0x04)] // the improved one
+	[InlineData(0x00, 0x04)]
+	[InlineData(0x03, 0x04)]
+	public void Classic_CarriesTheGamesOwnRumbleBits(byte flag0, byte flag2)
+	{
+		using Rig rig = new(improved: true);
+		// The first game report always goes out a second time without its rumble.
+		GameLightTests.SendOutput(rig.Pad, _ => { });
+		int before = rig.Blocks.Length;
+		RumbleBits bits = new(flag0, flag2);
+		rig.Rumble(200, 100, bits);
+		rig.Clock.Advance(TimeSpan.FromMilliseconds(50));
+		rig.Rumble(200, 100, bits);
+		rig.Rumble(0, 0, bits);
+		byte[][] sent = rig.Blocks[before..];
+		Assert.Equal(3, sent.Length);
+		Assert.All(sent, b => Assert.Equal(bits, RumbleBits.From(b)));
+		Assert.Equal(((byte)200, (byte)100), MotorsIn(sent[1]));
+		Assert.Equal(((byte)0, (byte)0), MotorsIn(sent[2]));
+	}
+
+	[Fact]
+	public void Classic_GameChangesTheEmulation_WithTheSameMotors_GoesOut()
+	{
+		using Rig rig = new(improved: true);
+		rig.Rumble(200, 100, new RumbleBits(0x03, 0));
+		rig.Rumble(200, 100, new RumbleBits(0x02, 0x04));
+		Assert.Equal(new RumbleBits(0x02, 0x04), RumbleBits.From(rig.Blocks[^1]));
+		Assert.Equal(((byte)200, (byte)100), MotorsIn(rig.Blocks[^1]));
+	}
+
+	// The game chose by the virtual controller's firmware: a real one not known to have the improved emulation would stay
+	// silent with its bit alone, so it gets both.
+	[Theory]
+	[InlineData(0x02, 0x04, true)]
+	[InlineData(0x00, 0x04, true)]
+	[InlineData(0x03, 0x00, false)]
+	public void Classic_FirmwareNotKnownToHaveTheImprovedEmulation_StillRumbles(byte flag0, byte flag2, bool all)
+	{
+		using Rig rig = new(improved: false);
+		RumbleBits bits = new(flag0, flag2);
+		rig.Rumble(200, 100, bits);
+		Assert.Equal(all ? RumbleBits.All : bits, RumbleBits.From(rig.Blocks[^1]));
+	}
+
+	// The other pads' games know nothing of the DualSense's rumble bits.
+	[Fact]
+	public void Classic_XboxPad_SetsAllRumbleBits()
+	{
+		using FakeLink link = new();
+		using BluetoothSession session = new(link) { Time = new TimerClock() };
+		using VirtualXbox360 pad = new();
+		using ControllerBridge bridge = new(session, pad) { RumbleLog = _ => { }, RumbleFeel = RumbleFeel.Classic, KnowsImprovedRumble = () => true };
+		byte[] rumble = [0x00, 0x08, 0x00, 200, 60, 0, 0, 0];
+		pad.Submit(new UsbIp.SubmitCommand(5, 0, UsbIp.UsbIpCodes.DirOut, 1, 0, rumble.Length, 0, -1, 1, new byte[8], rumble, []), _ => { });
+		byte[] last = link.Writes.Last(w => w[0] == BluetoothReports.OutputId).AsSpan(3, OutputBlock.Size).ToArray();
+		Assert.Equal(RumbleBits.All, RumbleBits.From(last));
+		Assert.Equal(((byte)200, (byte)60), MotorsIn(last));
+	}
+
+	[Fact]
+	public void Log_SaysEachClassicRun_AndSumsUpTheGamesRumble()
+	{
+		using Rig rig = new(improved: true);
+		RumbleBits bits = new(0x02, 0x04);
+		rig.Rumble(100, 0, bits);
+		rig.Clock.Advance(TimeSpan.FromMilliseconds(100));
+		rig.Rumble(255, 0, bits);
+		rig.Clock.Advance(TimeSpan.FromMilliseconds(100));
+		rig.Rumble(0, 0, bits);
+		Assert.Contains("rumble: classic run 200 ms, motors up to 255/0 (left/right), game bits 0x02/0x04, sent bits 0x02/0x04, ended by the game", rig.Log);
+		rig.Rumble(0, 60, bits);
+		rig.Clock.Advance(TimeSpan.FromMilliseconds(50));
+		rig.Rumble(0, 0, bits);
+		rig.Bridge.EndGameSession("test");
+		Assert.Contains("rumble: summary (test): 2 runs of 50-200 ms, left motor in 1 (up to 255), right motor in 1 (up to 60), game bits 0x02/0x04", rig.Log);
+
+		// Counting starts anew, and a session without rumble says nothing.
+		int lines = rig.Log.Count;
+		GameLightTests.SendOutput(rig.Pad, b => OutputBlock.SetLightbar(b, 1, 2, 3));
+		rig.Bridge.EndGameSession("test");
+		Assert.Equal(lines, rig.Log.Count);
+	}
+
+	[Fact]
+	public void Log_LimitsTheClassicRuns_NotTheSummary()
+	{
+		using Rig rig = new();
+		for (int i = 0; i < ControllerBridge.ClassicRunLogLimit + 5; i++)
+		{
+			rig.Rumble(200, 0);
+			rig.Rumble(0, 0);
+		}
+		Assert.Equal(ControllerBridge.ClassicRunLogLimit, rig.Log.Count(l => l.Contains("classic run", StringComparison.Ordinal)));
+		rig.Bridge.Dispose();
+		Assert.Contains(rig.Log, l => l.Contains($"summary (bridge stopped): {ControllerBridge.ClassicRunLogLimit + 5} runs", StringComparison.Ordinal));
 	}
 
 	[Fact]
@@ -176,7 +422,7 @@ public class ClassicRumbleTests
 		{
 			using Rig rig = new(feel);
 			rig.Rumble(200, 100);
-			Assert.All(rig.Blocks, b => Assert.False(RumbleBits(b)));
+			Assert.All(rig.Blocks, b => Assert.False(HasBits(b)));
 		}
 	}
 
@@ -189,15 +435,16 @@ public class ClassicRumbleTests
 		rig.Rumble(200, 100);
 		byte[][] usb() => rig.Link.Writes.Where(w => w[0] == UsbReports.OutputId).Select(w => w.AsSpan(1, OutputBlock.Size).ToArray()).ToArray();
 		byte[] last = usb()[^1];
-		Assert.True(RumbleBits(last));
+		Assert.True(HasBits(last));
 		Assert.Equal(((byte)200, (byte)100), MotorsIn(last));
 		Assert.Equal(0, rig.Session.Haptics.Buffered);
 		int before = usb().Length;
 		rig.Rumble(0, 0);
-		byte[][] after = usb()[before..];
-		Assert.True(RumbleBits(after[0]));
-		Assert.Equal(((byte)0, (byte)0), MotorsIn(after[0]));
-		Assert.False(RumbleBits(after[^1]));
+		byte[] stop = Assert.Single(usb()[before..]);
+		Assert.True(HasBits(stop));
+		Assert.Equal(((byte)0, (byte)0), MotorsIn(stop));
+		rig.PassRelease();
+		Assert.False(HasBits(usb()[^1]));
 		Assert.Empty(rig.Blocks);
 	}
 
@@ -245,7 +492,7 @@ public class ClassicRumbleTests
 		// A light report while both run keeps both.
 		GameLightTests.SendOutput(rig.Pad, b => OutputBlock.SetLightbar(b, 9, 9, 9));
 		Assert.Equal(((byte)180, (byte)120), MotorsIn(rig.Blocks[^1]));
-		Assert.True(RumbleBits(rig.Blocks[^1]));
+		Assert.True(HasBits(rig.Blocks[^1]));
 	}
 
 	// A short pulse: on, then off one game frame later. The controller gets the motors, then the zeros, in the same order and
@@ -260,11 +507,10 @@ public class ClassicRumbleTests
 		Assert.Equal(((byte)255, (byte)255), MotorsIn(rig.Blocks[^1]));
 		rig.Clock.Advance(TimeSpan.FromMilliseconds(16));
 		rig.Rumble(0, 0);
-		byte[][] off = rig.Blocks[onAt..];
-		Assert.True(RumbleBits(off[0]));
-		Assert.Equal(((byte)0, (byte)0), MotorsIn(off[0]));
-		Assert.False(RumbleBits(off[^1]));
-		Assert.All(rig.Blocks[before..onAt], b => Assert.True(RumbleBits(b)));
+		byte[] off = Assert.Single(rig.Blocks[onAt..]);
+		Assert.True(HasBits(off));
+		Assert.Equal(((byte)0, (byte)0), MotorsIn(off));
+		Assert.All(rig.Blocks[before..onAt], b => Assert.True(HasBits(b)));
 		Assert.Equal(0, rig.Bridge.RumbleStops);
 	}
 
@@ -287,7 +533,7 @@ public class ClassicRumbleTests
 		Assert.Equal(5, rig.Bridge.ClassicRefreshes);
 		Assert.All(refreshes, b =>
 		{
-			Assert.True(RumbleBits(b));
+			Assert.True(HasBits(b));
 			Assert.Equal(((byte)140, (byte)70), MotorsIn(b));
 		});
 	}

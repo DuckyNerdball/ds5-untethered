@@ -38,10 +38,10 @@ public sealed class AppVersion : IComparable<AppVersion>, IEquatable<AppVersion>
 
 	public static AppVersion? Parse(string? text) => TryParse(text, out AppVersion v) ? v : null;
 
-	// The running app's version (major.minor.patch of the given assembly; the entry assembly by default).
+	// The running app's version (all four parts of the given assembly's; the entry assembly by default).
 	public static AppVersion OfAssembly(System.Reflection.Assembly? assembly = null) =>
 		(assembly ?? System.Reflection.Assembly.GetEntryAssembly() ?? typeof(AppVersion).Assembly).GetName().Version is { } v
-			? new AppVersion([v.Major, v.Minor, Math.Max(0, v.Build), 0])
+			? new AppVersion([v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision)])
 			: new AppVersion([0, 0, 0, 0]);
 
 	public int CompareTo(AppVersion? other)

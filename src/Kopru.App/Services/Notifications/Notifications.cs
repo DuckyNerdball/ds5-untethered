@@ -463,9 +463,9 @@ public sealed partial class NotificationCenter
 		}
 		double percent = Math.Round(_service.BatteryPercent);
 		bool charging = _service.IsCharging;
-		// The user's low level: 0 = no low or critical warning; 10 = the critical warning alone (no second toast at 10 %).
+		// The user's low level: 10 or 0 = the critical warning alone, at that level (no second toast); BatteryAlertOff (below 0)
+		// = no low or critical warning.
 		double low = SettingsState.ClampBatteryAlert(_settings.LowBatteryAlert);
-		bool warn = low > 0;
 		if (charging || percent > Math.Max(BatteryRearmPercent, low + BatteryRearmMargin))
 		{
 			_lowShown = _criticalShown = false;
@@ -474,13 +474,13 @@ public sealed partial class NotificationCenter
 		{
 			_chargedShown = false;
 		}
-		if (warn && !charging && percent <= CriticalBatteryPercent && !_criticalShown)
+		if (!charging && percent <= Math.Min(CriticalBatteryPercent, low) && !_criticalShown)
 		{
 			_criticalShown = _lowShown = true;
 			pending.Add(new AppNotification(NotificationType.BatteryCritical, NotificationKind.Error, Text.NotifyBatteryCriticalTitle(),
 				Text.NotifyBatteryCriticalBody(percent), AppPage.Overview, percent, IsEdge));
 		}
-		else if (warn && low > CriticalBatteryPercent && !charging && percent <= low && !_lowShown)
+		else if (low > CriticalBatteryPercent && !charging && percent <= low && !_lowShown)
 		{
 			_lowShown = true;
 			pending.Add(new AppNotification(NotificationType.BatteryLow, NotificationKind.Warning, Text.NotifyBatteryLowTitle(),

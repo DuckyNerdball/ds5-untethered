@@ -346,6 +346,7 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 		host.SetPauseHapticsInSilence(value.PauseHapticsReason);
 		CableMode = value.CableMode;
 		host.Shortcuts.Enabled = value.ShortcutsEnabled;
+		host.Shortcuts.HoldPowersOff = value.PsHoldPowersOff;
 		psOpensApp = value.PsOpensApp;
 		psOpensAppInGames = value.PsOpensAppInGames;
 		host.Desktop.Settings = value.Desktop;
@@ -537,7 +538,7 @@ public sealed partial class RealControllerService : IControllerService, IMicLeve
 	public Task<bool> PowerOffAsync(int slot) => HostOf(slot).PowerOffAsync($"PS + Triangle shortcut (slot {slot})");
 
 	public Task ExportDiagnosticsAsync(string path) =>
-		DiagnosticsExport.CreateZipAsync(path, DiagnosticsSources.Default(Device is { } d ? ControllerInfo.From(d) : null) with { Controllers = ControllerInfos() });
+		DiagnosticsExport.CreateZipAsync(path, DiagnosticsSources.Default(Device is { } d ? ControllerInfo.From(d, Details) : null) with { Controllers = ControllerInfos() });
 
 	// The verdict only when the test measured properly; the text is AdapterCheck.Explain's (verdict, values, advice).
 	public static AdapterTestResult DescribeAll(MultiAdapterReport all)

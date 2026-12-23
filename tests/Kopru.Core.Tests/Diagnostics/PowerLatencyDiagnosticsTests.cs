@@ -293,6 +293,20 @@ public class DiagnosticsExportTests : IDisposable
 			Controller = ControllerInfo.From(device, [0x20, 1, 2])
 		});
 
+		// With the details read: the firmware in words; the details of another controller don't count.
+		FirmwareInfo firmware = FirmwareInfo.Parse(ControllerInfoTests.FirmwareFixture())!;
+		ControllerDetails details = new(device.Path, true, Transport.Bluetooth, firmware, 0xA0B1C2D3E4F5);
+		Assert.Null(ControllerInfo.From(device, details with { Path = "other" }).Firmware);
+		string withFirmware = Path.Combine(dir, "out", "firmware.zip");
+		await DiagnosticsExport.CreateZipAsync(withFirmware, new DiagnosticsSources { Controller = ControllerInfo.From(device, details) });
+		using (ZipArchive z = ZipFile.OpenRead(withFirmware))
+		using (StreamReader r = new(z.GetEntry("controller.txt")!.Open()))
+		{
+			string text = r.ReadToEnd();
+			Assert.Contains("Firmware: 06.30 (0x0110002A), hardware 0x00000616, built Jun 5 2023 14:13:39", text, StringComparison.Ordinal);
+			Assert.DoesNotContain("A0B1C2D3E4F5", text, StringComparison.OrdinalIgnoreCase);
+		}
+
 		using ZipArchive zip = ZipFile.OpenRead(zipPath);
 		Dictionary<string, string> entries = zip.Entries.ToDictionary(e => e.FullName, e =>
 		{

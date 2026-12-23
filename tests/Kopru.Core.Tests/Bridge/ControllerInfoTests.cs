@@ -94,6 +94,18 @@ public class ControllerInfoTests
 		Assert.Equal("0x0110002A", FirmwareInfo.Parse(odd)!.FirmwareText);
 	}
 
+	[Theory]
+	[InlineData(0x0630, true)]
+	[InlineData(0x0300, true)]
+	[InlineData(0x0224, false)] // may have it, but not known for sure
+	[InlineData(0x0000, false)]
+	public void Firmware_ImprovedRumble_OnlyWhenItIsSurelyThere(int update, bool expected)
+	{
+		byte[] r = FirmwareFixture();
+		BinaryPrimitives.WriteUInt16LittleEndian(r.AsSpan(44), (ushort)update);
+		Assert.Equal(expected, FirmwareInfo.Parse(r)!.HasImprovedRumble);
+	}
+
 	[Fact]
 	public void Pairing_AddressIsLsbFirst_AndMatchesTheExistingParser()
 	{

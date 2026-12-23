@@ -6,7 +6,7 @@
 # ("1.4k" moves every 100 downloads; stars are exact below 1,000). Visitors make no request: the numbers are in the HTML.
 #
 # Security: gh-pages is checked out without the app code; the only input is two numbers from the GitHub API, which the
-# script checks are integers (and an x.y.z version) before writing them. Nothing from the API reaches a shell.
+# script checks are integers (and an x.y.z or x.y.z.w version) before writing them. Nothing from the API reaches a shell.
 name: Site counts
 
 on:
@@ -54,7 +54,7 @@ jobs:
                   return json.load(r)
           stars = get(f'https://api.github.com/repos/{REPO}')['stargazers_count']
           version = get(f'https://api.github.com/repos/{REPO}/releases/latest')['tag_name'].lstrip('v')
-          if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+          if not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?', version):
               sys.exit(f'unexpected release tag {version!r}')
           total, page = 0, 1
           while True:
@@ -83,7 +83,7 @@ jobs:
                   s, k = pat.subn(lambda m: m.group(1) + new + m.group(2), s, count=1)
                   if k != 1:
                       sys.exit(f'{page}: no {cls} pill found')
-              for vpat in (r'(<p class="hero-release"><a [^>]*>[^<]*?v)\d+\.\d+\.\d+', r'("softwareVersion": ")\d+\.\d+\.\d+'):
+              for vpat in (r'(<p class="hero-release"><a [^>]*>[^<]*?v)\d+\.\d+\.\d+(?:\.\d+)?', r'("softwareVersion": ")\d+\.\d+\.\d+(?:\.\d+)?'):
                   s, k = re.subn(vpat, lambda m: m.group(1) + version, s, count=1)
                   if k != 1:
                       sys.exit(f'{page}: no version line for {vpat}')

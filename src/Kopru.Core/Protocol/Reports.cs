@@ -116,6 +116,45 @@ public static class OutputBlock
 			block[Flag2] |= ImprovedRumble;
 		}
 	}
+
+	// Classic rumble with exactly these rumble bits.
+	public static void SetRumble(Span<byte> block, byte large, byte small, RumbleBits bits)
+	{
+		block[Flag0] = (byte)((block[Flag0] & ~RumbleBits.Flag0Mask) | bits.Flag0);
+		block[Flag2] = (byte)((block[Flag2] & ~RumbleBits.Flag2Mask) | bits.Flag2);
+		block[MotorLeft] = large;
+		block[MotorRight] = small;
+	}
+}
+
+// The rumble bits of an output block: which of the controller's rumble emulations a report asks for. A game sends the
+// original one (Flag0) or the improved one (Flag2, newer firmware); the same motor values feel different in each.
+public readonly record struct RumbleBits
+{
+	public const byte Flag0Mask = OutputBlock.CompatibleVibration | OutputBlock.HapticsSelect;
+	public const byte Flag2Mask = OutputBlock.ImprovedRumble;
+
+	public static readonly RumbleBits All = new(Flag0Mask, Flag2Mask);
+
+	public RumbleBits(byte flag0, byte flag2)
+	{
+		Flag0 = (byte)(flag0 & Flag0Mask);
+		Flag2 = (byte)(flag2 & Flag2Mask);
+	}
+
+	public byte Flag0 { get; }
+
+	public byte Flag2 { get; }
+
+	public bool Any => Flag0 != 0 || Flag2 != 0;
+
+	// Only the improved emulation: a controller whose firmware doesn't know it would not rumble at all.
+	public bool OnlyImproved => Flag2 != 0 && (Flag0 & OutputBlock.CompatibleVibration) == 0;
+
+	public static RumbleBits From(ReadOnlySpan<byte> block) => new(block[OutputBlock.Flag0], block[OutputBlock.Flag2]);
+
+	// "0x02/0x04": the bits in flags0 / flags2.
+	public override string ToString() => $"0x{Flag0:X2}/0x{Flag2:X2}";
 }
 
 public static class UsbReports

@@ -532,11 +532,10 @@
           </DockPanel>
         </c:SettingsLayout>
 
-        <!-- Shortcuts: the switches and the user's keyboard shortcut combos under them (the list scrolls in its card), the
-             button combinations beside them -->
+        <!-- Shortcuts: the switches; beside them the button combinations and under those the user's keyboard shortcut combos
+             (the list scrolls in its card) -->
         <c:SettingsLayout IsVisible="{Binding IsShortcutsTab}">
           <v:ShortcutsPanel DataContext="{Binding Settings.ShortcutsPanel}" />
-          <v:CombosPanel DataContext="{Binding Settings.CombosPanel}" c:SettingsLayout.Fill="True" />
           <DockPanel Classes="card" c:SettingsLayout.Column="1">
             <TextBlock Classes="section" Text="{Binding ShortcutCombosLabel}" />
             <Border Classes="panel" Padding="20,6">
@@ -544,6 +543,7 @@
                             IsEnabled="{Binding Settings.ShortcutsEnabled}" />
             </Border>
           </DockPanel>
+          <v:CombosPanel DataContext="{Binding Settings.CombosPanel}" c:SettingsLayout.Column="1" c:SettingsLayout.Fill="True" />
         </c:SettingsLayout>
 
         <!-- Mouse mode: the switch, pointer stick and speeds; the button mapping beside them -->
@@ -609,7 +609,7 @@
                       <TextBlock Classes="body" Name="LowBatteryAlertHintLine" Text="{Binding LowBatteryAlertHint, Converter={x:Static v:KeepLastWords.Instance}}" />
                     </StackPanel>
                     <Grid Classes="sliderValue control wide" ColumnDefinitions="*,Auto">
-                      <Slider Name="LowBatteryAlertSlider" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Settings.LowBatteryAlert}"
+                      <Slider Name="LowBatteryAlertSlider" Minimum="{x:Static vm:SettingsState.BatteryAlertOff}" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Settings.LowBatteryAlert}"
                               AutomationProperties.Name="{Binding LowBatteryAlertLabel}" AutomationProperties.HelpText="{Binding LowBatteryAlertHint}" />
                       <TextBlock Grid.Column="1" Classes="value" MinWidth="56" Text="{Binding Settings.LowBatteryAlertText}" />
                     </Grid>

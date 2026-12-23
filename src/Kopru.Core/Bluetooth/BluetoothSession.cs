@@ -121,6 +121,23 @@ public sealed class BluetoothSession : IDisposable
 	// across a switch between Bluetooth and the cable (the next output report carries it on the new link). Under outputGate.
 	private (byte Left, byte Right) classicMotors;
 
+	// The rumble bits those motors go out with, and whether they just stopped (ClassicReleaseDelay). Under outputGate.
+	private RumbleBits classicBits = RumbleBits.All;
+	private volatile bool classicPlaying, classicReleasing;
+
+	private volatile ITimer? classicReleaseTimer;
+
+	// After classic rumble stops, the output reports keep the rumble bits with the motors at 0 for this long before the
+	// haptics mode is back: with the app closed nothing switches the controller's mode right after a rumble, and switching
+	// at once may cut its last moments (issue #36: with this and the game's own rumble bits the reporter felt no difference
+	// to the app closed any more). Haptics that have something to play end the
+	// wait early.
+	public static readonly TimeSpan ClassicReleaseDelay = TimeSpan.FromMilliseconds(500);
+
+	// Classic rumble plays or just stopped (ClassicReleaseDelay): the controller is in its rumble mode and plays no haptics
+	// stream. Read on the sound haptics' thread, so without outputGate.
+	public bool ClassicRumbleHolds => classicPlaying || classicReleasing;
+
 	// What the output report carries as classic rumble now (tests, log).
 	public (byte Left, byte Right) ClassicMotors
 	{
@@ -138,23 +155,65 @@ public sealed class BluetoothSession : IDisposable
 	// closed. While a motor runs every output report carries the rumble bits instead of the haptics mode. Over Bluetooth the
 	// controller then plays no haptics stream (report 0x32 is silent with the rumble bits on: found on hardware, 2026-11-09,
 	// OutputBlock.SetHapticsMode); on the cable the haptics audio channels are expected to pause the same way (not yet
-	// checked on hardware). Back to (0, 0): one report with the motors at 0 stops them (the motor values are latched
-	// state), then the next ones are in haptics mode again.
-	public void SetClassicRumble(byte left, byte right)
+	// checked on hardware). Back to (0, 0): a report with the motors at 0 stops them (the motor values are latched
+	// state), and after ClassicReleaseDelay the haptics mode is back.
+	public void SetClassicRumble(byte left, byte right) => SetClassicRumble(left, right, RumbleBits.All);
+
+	// bits: the rumble bits the reports carry (the game's own: which of the controller's rumble emulations plays).
+	public void SetClassicRumble(byte left, byte right, RumbleBits bits)
 	{
 		lock (outputGate)
 		{
-			if (classicMotors == (left, right))
+			bool stops = (left, right) == (0, 0);
+			if (classicMotors == (left, right) && (stops || classicBits == bits))
 			{
 				return;
 			}
-			bool stopping = (left, right) == (0, 0);
 			classicMotors = (left, right);
-			if (stopping)
+			classicBits = bits;
+			if (stops)
 			{
-				Send(sent => OutputBlock.SetRumble(sent, 0, 0));
+				// Releasing first: ClassicRumbleHolds never reads false in between.
+				classicReleasing = true;
+				classicPlaying = false;
+				// Armed before the write: a write that fails must not leave the haptics mode off.
+				classicReleaseTimer ??= Time.CreateTimer(_ => FinishClassicRelease(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+				classicReleaseTimer.Change(ClassicReleaseDelay, Timeout.InfiniteTimeSpan);
+			}
+			else
+			{
+				classicPlaying = true;
+				classicReleasing = false;
 			}
 			UpdateOutput(_ => { });
+		}
+	}
+
+	// The haptics thread has something to play: the haptics mode comes back now (on the timer's thread, never waiting here).
+	private void HurryClassicRelease()
+	{
+		if (classicReleasing)
+		{
+			classicReleaseTimer?.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+		}
+	}
+
+	private void FinishClassicRelease()
+	{
+		try
+		{
+			lock (outputGate)
+			{
+				if (classicReleasing && !stopping)
+				{
+					classicReleasing = false;
+					UpdateOutput(_ => { });
+				}
+			}
+		}
+		catch (Exception)
+		{
+			// The controller may already be gone.
 		}
 	}
 
@@ -563,9 +622,9 @@ public sealed class BluetoothSession : IDisposable
 			byte[] sent = (byte[])block.Clone();
 			Volatile.Write(ref sentLight, sentLight.After(sent));
 			bool usb = Volatile.Read(ref wired) != null;
-			if (classicMotors != (0, 0))
+			if (classicMotors != (0, 0) || classicReleasing)
 			{
-				OutputBlock.SetRumble(sent, classicMotors.Left, classicMotors.Right);
+				OutputBlock.SetRumble(sent, classicMotors.Left, classicMotors.Right, classicBits);
 			}
 			else if (HapticsMode)
 			{
@@ -578,20 +637,14 @@ public sealed class BluetoothSession : IDisposable
 					OutputBlock.SetHapticsMode(sent);
 				}
 			}
-			Send(_ => { }, sent);
+			Send(sent);
 		}
 	}
 
-	// Writes the block (a copy of the output state with `change` applied, or `sent` as is) as the output report: 0x02 on
-	// the cable (wired mode), else 0x31 over Bluetooth (nothing when the cable is gone and there is no Bluetooth). Under
-	// outputGate.
-	private void Send(Action<byte[]> change, byte[]? sent = null)
+	// Writes the block as the output report: 0x02 on the cable (wired mode), else 0x31 over Bluetooth (nothing when the
+	// cable is gone and there is no Bluetooth). Under outputGate.
+	private void Send(byte[] sent)
 	{
-		if (sent == null)
-		{
-			sent = (byte[])block.Clone();
-			change(sent);
-		}
 		if (Volatile.Read(ref wired) is { } usb)
 		{
 			byte[] report = new byte[Math.Max(usb.Device.OutputLength, UsbReports.OutputSize)];
@@ -948,7 +1001,10 @@ public sealed class BluetoothSession : IDisposable
 		{
 			// The controller may already be gone.
 		}
+		// The link closes now, so the haptics mode can't wait for its time.
+		FinishClassicRelease();
 		stopping = true;
+		classicReleaseTimer?.Dispose();
 		// A wired link is dropped quietly first (no resend): its reader leaves once the read is cancelled.
 		if (Interlocked.Exchange(ref wired, null) is { } usb)
 		{
@@ -1262,6 +1318,10 @@ public sealed class BluetoothSession : IDisposable
 				bool gameFed = Fed;
 				int buffered = Haptics.Buffered;
 				bool sound = Haptics.Take(left, right, gameFed);
+				if (sound)
+				{
+					HurryClassicRelease();
+				}
 				Audio.IWiredAudioSink? sink = Volatile.Read(ref wiredAudio);
 				SpeakerAudioSender? s = speaker;
 				// While the wired endpoint plays the speaker, no Opus frame is taken from its Bluetooth sender.

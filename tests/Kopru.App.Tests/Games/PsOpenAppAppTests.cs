@@ -171,6 +171,10 @@ public class PsOpenAppAppTests
 		Assert.Equal(new PsTapDecision(PsTapRoute.OpenApp, "game in front, opens anyway: player.exe"), service.RoutePsTap());
 		service.ApplySettings(new ControllerSettings { PsOpensAppInGames = false });
 		Assert.Equal(new PsTapDecision(PsTapRoute.Game, "game in front: player.exe"), service.RoutePsTap());
+		// "PS: Hold To Turn Off" reaches the bridge's shortcut processor.
+		Assert.False(HostOf(service).Shortcuts.HoldPowersOff);
+		service.ApplySettings(new ControllerSettings { PsHoldPowersOff = true });
+		Assert.True(HostOf(service).Shortcuts.HoldPowersOff);
 		fullScreen = null;
 		service.ApplySettings(new ControllerSettings { PsOpensApp = false });
 		Assert.Equal(new PsTapDecision(PsTapRoute.Game, "setting off"), service.RoutePsTap());
@@ -370,6 +374,22 @@ public class PsOpenAppAppTests
 		// An older settings file without the field loads with it on.
 		AppSettings old = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{\"PsOpensApp\": true}")!;
 		Assert.True(old.PsOpensAppInGames);
+	}
+
+	[AvaloniaFact]
+	public void HoldToTurnOff_IsOffByDefault_SavedAndPushed()
+	{
+		var store = new MemorySettingsStore();
+		var fake = new FakeControllerService(animate: false);
+		var state = new SettingsState(fake, store);
+		Assert.False(state.PsHoldPowersOff);
+		Assert.False(fake.Settings.PsHoldPowersOff);
+
+		state.PsHoldPowersOff = true;
+		Assert.True(fake.Settings.PsHoldPowersOff);
+		state.SaveNow();
+		Assert.True(store.Saved!.PsHoldPowersOff);
+		Assert.True(new SettingsState(new FakeControllerService(animate: false), store).PsHoldPowersOff);
 	}
 
 	[Fact]

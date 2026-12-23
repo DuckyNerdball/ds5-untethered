@@ -365,7 +365,7 @@ public sealed partial class RealControllerService
 		{
 			BridgeStatus s = c.Host.Status;
 			HidDevice device = c.Host.Device ?? c.Device;
-			return ControllerInfo.From(device) with
+			return ControllerInfo.From(device, c.Host.Details) with
 			{
 				Slot = c.Slot,
 				Selected = c.Slot == selected,
@@ -435,6 +435,7 @@ public sealed partial class RealControllerService
 		target.PowerOffWhenIdle = value.PowerOffWhenIdle;
 		target.SetPauseHapticsInSilence(value.PauseHapticsReason);
 		target.Shortcuts.Enabled = value.ShortcutsEnabled;
+		target.Shortcuts.HoldPowersOff = value.PsHoldPowersOff;
 		target.Desktop.Settings = value.Desktop;
 		target.Desktop.Active = DrivesMouse(settings, slotNumber);
 		target.Combos.Combos = value.Combos;

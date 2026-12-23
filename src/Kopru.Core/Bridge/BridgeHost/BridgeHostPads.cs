@@ -244,6 +244,7 @@ public sealed partial class BridgeHost
 			GameLightIdle = host.GameLightIdle,
 			AppMuteLed = Bridge?.AppMuteLed ?? ControllerBridge.NoAppMuteLed,
 			RumbleFeel = host.profile.Feel,
+			KnowsImprovedRumble = () => host.knowsImprovedRumble,
 			LightFromGame = host.profile.LightFromGame,
 			TriggerIntensity = host.profile.TriggerIntensity,
 			FallbackTrigger = host.profile.FallbackTrigger,

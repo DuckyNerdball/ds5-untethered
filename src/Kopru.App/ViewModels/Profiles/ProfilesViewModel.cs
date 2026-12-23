@@ -404,6 +404,9 @@ public sealed class ShortcutsViewModel : ViewModelBase
 	public string InGamesLabel => Text.PsOpenAppInGames();
 	public string InGamesShort => Text.PsOpenAppInGamesShort();
 	public string InGamesHint => Text.PsOpenAppInGamesHint();
+	public string HoldPowerOffLabel => Text.PsHoldPowerOff();
+	public string HoldPowerOffShort => Text.PsHoldPowerOffShort();
+	public string HoldPowerOffHint => Text.PsHoldPowerOffHint();
 
 	public IReadOnlyList<ShortcutLegendItem> Legend =>
 	[

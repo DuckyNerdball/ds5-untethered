@@ -279,6 +279,8 @@ public sealed class UpdatesAppTests
 	{
 		var h = new Harness(withServices: false);
 		Assert.Equal(Text.AboutVersion(AppInfo.Version), h.Updates.VersionText);
+		// All parts of the assembly's version, the fourth one too.
+		Assert.Equal(typeof(AppInfo).Assembly.GetName().Version, new Version(AppInfo.Version + (AppInfo.Version.Count(c => c == '.') == 2 ? ".0" : "")));
 		Assert.False(h.Updates.ActCommand.CanExecute(null));
 		return 0;
 	});

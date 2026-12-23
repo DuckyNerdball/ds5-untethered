@@ -178,6 +178,88 @@ public class ShortcutProcessorTests
 		Assert.Empty(fired);
 	}
 
+	// "PS: Hold To Turn Off": PS alone for PsPowerOffHold fires once, and the game never sees that press.
+	[Fact]
+	public void HoldingPsAlone_PowersOff_Once_OnlyAfterTheHold()
+	{
+		shortcuts.HoldPowersOff = true;
+		Step(Body(ps: true));
+		Step(Body(ps: true), 1990);
+		Assert.Empty(fired);
+		Assert.False(PsOf(Step(Body(ps: true), 20)));
+		Assert.Equal([ShortcutAction.PowerOff], fired);
+		Step(Body(ps: true), 3000);
+		Assert.False(PsOf(Step(Body())));
+		Assert.False(PsOf(Step(Body(), 50)));
+		Assert.Equal([ShortcutAction.PowerOff], fired);
+		// The next press counts from its own start.
+		Step(Body(ps: true), 500);
+		Step(Body(ps: true), 1000);
+		Assert.Single(fired);
+		Step(Body(ps: true), 1010);
+		Assert.Equal(2, fired.Count);
+	}
+
+	[Fact]
+	public void HoldPowersOff_LeavesShorterPressesAsBefore()
+	{
+		shortcuts.HoldPowersOff = true;
+		var routed = 0;
+		shortcuts.TapRoute = () => { routed++; return new(PsTapRoute.OpenApp, "test"); };
+		Step(Body(ps: true));
+		Assert.False(PsOf(Step(Body(), 100)));
+		Assert.Equal([ShortcutAction.OpenApp], fired);
+		// Over OpenAppMaxHold but short of the power-off hold: the game's, as a tap.
+		Step(Body(ps: true), 500);
+		Step(Body(ps: true), 1500);
+		Assert.True(PsOf(Step(Body())));
+		Assert.Equal(1, routed);
+		Assert.Equal([ShortcutAction.OpenApp], fired);
+	}
+
+	// PS still down from switching the controller on: the first report of the connection already has it.
+	[Fact]
+	public void HoldPowersOff_IgnoresThePressThatSwitchedTheControllerOn()
+	{
+		shortcuts.HoldPowersOff = true;
+		shortcuts.Reset();
+		Step(Body(ps: true));
+		Step(Body(ps: true), 5000);
+		Assert.Empty(fired);
+		Step(Body());
+		Step(Body(ps: true), 500);
+		Step(Body(ps: true), 2000);
+		Assert.Equal([ShortcutAction.PowerOff], fired);
+
+		// Pressed after the connection's first report: an ordinary hold.
+		fired.Clear();
+		Step(Body());
+		shortcuts.Reset();
+		Step(Body());
+		Step(Body(ps: true));
+		Step(Body(ps: true), 2000);
+		Assert.Equal([ShortcutAction.PowerOff], fired);
+	}
+
+	[Fact]
+	public void HoldPowersOff_IsNotFiredByACombo()
+	{
+		shortcuts.HoldPowersOff = true;
+		Step(Body(ps: true));
+		Step(Body(hat: 0, ps: true), 1000);
+		Step(Body(ps: true), 100);
+		Step(Body(ps: true), 5000);
+		Step(Body());
+		Assert.Equal([ShortcutAction.HapticsUp], fired);
+		fired.Clear();
+		Step(Body(ps: true), 500);
+		Step(Body(triangle: true, ps: true), 1500);
+		Step(Body(triangle: true, ps: true), 990);
+		Assert.Empty(fired);
+		Step(Body(triangle: true, ps: true), 20);
+		Assert.Equal([ShortcutAction.PowerOff], fired);
+	}
+
 	[Fact]
 	public void Disabled_PassesEverythingThrough()
 	{

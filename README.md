@@ -230,7 +230,7 @@ Done and tested in code, not yet verified on hardware:
   battery and link notices, Turn Sound Into Haptics, and an adapter test that measures them together. Two with full
   haptics is the recommended setup; three and four are experimental.
 - Sound on the Overview (volume, microphone level, pickers) and the Volume Mixer; Rumble Feel: Classic; a look-ahead limiter
-  on the controller speaker and headphones; Keyboard Shortcuts; Low Battery Alert level.
+  on the controller speaker and headphones; Keyboard Shortcuts; Low Battery Alert level; ø: Hold To Turn Off.
 
 Not done yet:
 - Installing the two drivers from the installer, code signing.
@@ -496,7 +496,7 @@ Otomatik testleri tamamlanan, donanım doğrulaması bekleyenler:
 - Mikrofon tuşunun ışığı ve bildirimleri, oyunlarda kumanda hoparlörü.
 - DualSense Edge.
 - Aynı anda en fazla dört kumanda kullanılabilir. Kumandalar kendi yuvalarında hatırlanır ve her birine ad verilebilir. Her kumandanın kendi profili, kısayolları, pil ve bağlantı bildirimleri ve Sesi Titreşime Çevir ayarı var. Adaptör testi kumandaları birlikte ölçer. Tam haptik titreşimle iki kumanda önerilir. Üç ve dört kumandayla kullanım deneyseldir.
-- Genel Bakış'ta ses ayarları (ses düzeyi, Mikrofon Seviyesi ve aygıt seçicileri), Ses Karıştırıcısı, Titreşim Hissi: Klasik, kumanda hoparlörü ve kulaklığı için sesi önceden analiz eden bir sınırlayıcı, Klavye Kısayolları ve Düşük Pil Uyarısı seviyesi.
+- Genel Bakış'ta ses ayarları (ses düzeyi, Mikrofon Seviyesi ve aygıt seçicileri), Ses Karıştırıcısı, Titreşim Hissi: Klasik, kumanda hoparlörü ve kulaklığı için sesi önceden analiz eden bir sınırlayıcı, Klavye Kısayolları, Düşük Pil Uyarısı seviyesi ve ø: Basılı Tutarak Kapat.
 
 Henüz yapılmadı:
 - İki sürücünün kurulum programından kurulması, kod imzalama.

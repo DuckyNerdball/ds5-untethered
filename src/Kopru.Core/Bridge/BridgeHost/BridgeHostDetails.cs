@@ -11,6 +11,12 @@ public sealed partial class BridgeHost
 {
 	private ControllerDetails? details;
 
+	// The firmware of the last details read knows the improved rumble emulation (read by the bridge without gate; false
+	// until it is known).
+	private volatile bool knowsImprovedRumble;
+
+	internal bool BridgeKnowsImprovedRumble => current?.Bridge.KnowsImprovedRumble() == true;
+
 	// The last details read (kept after the controller left; ForgetDetails makes the next probe read them again).
 	public ControllerDetails? Details
 	{
@@ -117,8 +123,10 @@ public sealed partial class BridgeHost
 		}
 		catch (Exception)
 		{
+			knowsImprovedRumble = false;
 			return;
 		}
+		knowsImprovedRumble = read.Firmware?.HasImprovedRumble == true;
 		lock (gate)
 		{
 			details = read;
