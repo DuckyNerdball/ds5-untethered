@@ -6,6 +6,12 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 
 ## English
 
+### 0.2.9 — 2026-12-23
+
+- **The app is now available in Brazilian Portuguese.** The translation was sent by a volunteer, @tmateus7, through the translation page. Thank you!
+- You can pick it in Settings > General > Language. With Follow System, the app uses it by itself when Windows is in Portuguese.
+- If a sentence sounds off, you can correct it on the [translation page](https://ds5untethered.com/translate/).
+
 ### 0.2.8.1 — 2026-12-23
 
 - **Rumble Feel: Classic is closer to the game's own rumble.** The controller now gets the rumble mode the game asks for, and the end of a rumble is no longer cut short, also with Turn Sound Into Haptics on (#36, thanks to @vakhazhldv for the testing).
@@ -177,6 +183,12 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 ## Türkçe
 
 Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/Midzer00/ds5-untethered/releases) sayfasında.
+
+### 0.2.9 — 23.12.2026
+
+- **Uygulama artık Brezilya Portekizcesiyle de kullanılabiliyor.** Gönüllü çevirmen @tmateus7, çeviriyi çeviri sayfası üzerinden gönderdi. Teşekkür ederiz!
+- Ayarlar > Genel > Dil bölümünden Brezilya Portekizcesini seçebilirsiniz. Sistemi İzle seçiliyse ve Windows'un dili Portekizceyse uygulama otomatik olarak bu dili kullanır.
+- Kulağa tuhaf gelen bir cümle varsa [çeviri sayfasında](https://ds5untethered.com/translate/) düzeltebilirsiniz.
 
 ### 0.2.8.1 — 23.12.2026
 

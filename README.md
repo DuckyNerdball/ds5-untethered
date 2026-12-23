@@ -34,7 +34,7 @@
 
 ## English
 
-**App languages:** English, Türkçe, Русский, 简体中文. Want to add yours? See the [translation guide](docs/TRANSLATING.md).
+**App languages:** English, Türkçe, Русский, 简体中文, Português (Brasil). Want to add yours? See the [translation guide](docs/TRANSLATING.md).
 
 ### Quick Start
 
@@ -286,7 +286,7 @@ DS5 Untethered ile PC'de DualSense'in haptik titreşimlerini ve adaptif tetikler
 Uygulama, destekleyen oyunların kendi efektlerini Bluetooth üzerinden kumandaya aktarır. Ücretsiz ve açık kaynaklıdır;
 bilgisayarınızın Bluetooth'u veya standart bir USB Bluetooth adaptörü yeterlidir.
 
-**Arayüz dilleri:** English, Türkçe, Русский, 简体中文. Kendi dilinizi eklemek isterseniz [çeviri rehberine](docs/TRANSLATING.md) göz atabilirsiniz.
+**Arayüz dilleri:** English, Türkçe, Русский, 简体中文, Português (Brasil). Kendi dilinizi eklemek isterseniz [çeviri rehberine](docs/TRANSLATING.md) göz atabilirsiniz.
 
 ### Hızlı Başlangıç
 
