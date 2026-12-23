@@ -1,8 +1,8 @@
 {
-  "version": "0.2.8",
-  "published": "2026-12-21",
-  "setup": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.8/DS5-Untethered-0.2.8-Update.exe", "sha256": "09F97F15DC810A5F4740B0EE7E23418EFB6DE14748BF9DB7BD637C6E78CED4BA", "size": 44160963 },
-  "zip": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.8/DS5-Untethered-0.2.8-win-x64-Portable.zip", "sha256": "003C79C90CE074F98B60DFDE8E035B15AF83EA169AAE76D2BA8CE843215F58CF", "size": 55558071 },
-  "page": "https://github.com/Midzer00/ds5-untethered/releases/tag/v0.2.8",
-  "notes": { "tr": "Bluetooth'ta daha kararlı haptik, her kumandaya ayrı kart ve profil, Genel Bakış'ta ses ayarları ve Ses Karıştırıcısı, Titreşim Hissi: Klasik ve kumanda hoparlöründen daha temiz, daha yüksek ses.", "en": "Steadier haptics over Bluetooth, a card and profile for each controller, sound controls and a Volume Mixer on the Overview, Rumble Feel: Classic, and a cleaner, louder controller speaker." }
+  "version": "0.2.8.1",
+  "published": "2026-12-23",
+  "setup": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.8.1/DS5-Untethered-0.2.8.1-Update.exe", "sha256": "295DA526868E8B0E2D240D35A7A867492ED4B1C24137035898C06E936F0C28E6", "size": 44161614 },
+  "zip": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.8.1/DS5-Untethered-0.2.8.1-win-x64-Portable.zip", "sha256": "3C91D10779240E0294259AA02230361E769D953E0737B975D1FFEFE2A577124C", "size": 55563038 },
+  "page": "https://github.com/Midzer00/ds5-untethered/releases/tag/v0.2.8.1",
+  "notes": { "tr": "Titreşim Hissi: Klasik artık oyunun kendi titreşimine daha yakın, Düşük Pil Uyarısı da %0 seviyesini içeriyor. Yeni ayarla ø tuşunu basılı tutarak kumandayı kapatabilirsiniz.", "en": "Rumble Feel: Classic is now closer to the game's own rumble, a new setting turns the controller off when you hold ø, and Low Battery Alert has a 0% step." }
 }
