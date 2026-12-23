@@ -1,8 +1,8 @@
 {
-  "version": "0.2.8.1",
+  "version": "0.2.9",
   "published": "2026-12-23",
-  "setup": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.8.1/DS5-Untethered-0.2.8.1-Update.exe", "sha256": "295DA526868E8B0E2D240D35A7A867492ED4B1C24137035898C06E936F0C28E6", "size": 44161614 },
-  "zip": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.8.1/DS5-Untethered-0.2.8.1-win-x64-Portable.zip", "sha256": "3C91D10779240E0294259AA02230361E769D953E0737B975D1FFEFE2A577124C", "size": 55563038 },
-  "page": "https://github.com/Midzer00/ds5-untethered/releases/tag/v0.2.8.1",
-  "notes": { "tr": "Titreşim Hissi: Klasik artık oyunun kendi titreşimine daha yakın, Düşük Pil Uyarısı da %0 seviyesini içeriyor. Yeni ayarla ø tuşunu basılı tutarak kumandayı kapatabilirsiniz.", "en": "Rumble Feel: Classic is now closer to the game's own rumble, a new setting turns the controller off when you hold ø, and Low Battery Alert has a 0% step." }
+  "setup": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.9/DS5-Untethered-0.2.9-Update.exe", "sha256": "E6B0ED35749EA75B72FD2AD3DC3444E0FB0AE271D9392A99FC02E5C827886B3A", "size": 44182814 },
+  "zip": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.9/DS5-Untethered-0.2.9-win-x64-Portable.zip", "sha256": "5E26986C3C27DB449EB486D42F0B67B26BFAF11A41B5E42BE84797655AC11AEF", "size": 55584954 },
+  "page": "https://github.com/Midzer00/ds5-untethered/releases/tag/v0.2.9",
+  "notes": { "tr": "Uygulama artık Brezilya Portekizcesiyle de kullanılabiliyor. Çeviriyi bir gönüllü yaptı.", "en": "The app is now available in Brazilian Portuguese, translated by a volunteer." }
 }
