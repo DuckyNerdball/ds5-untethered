@@ -26,7 +26,7 @@
   <a href="https://github.com/sponsors/Midzer00"><img src="https://img.shields.io/badge/Sponsor-on%20GitHub-db61a2?style=for-the-badge" alt="Sponsor on GitHub"></a>
 </p>
 
-<p align="center"><a href="#english">English</a> · <a href="#türkçe">Türkçe</a> · <a href="#quick-start">Quick Start</a> · <a href="#troubleshooting">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://ds5untethered.com/">Website</a> · <a href="https://drive.google.com/file/d/1dSZgX1E2ETb50e1AbPEG-hCaTthpGGVd/view">Media kit</a></p>
+<p align="center"><a href="#english">English</a> · <a href="#türkçe">Türkçe</a> · <a href="#quick-start">Quick Start</a> · <a href="#troubleshooting">Troubleshooting</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://ds5untethered.com/">Website</a> · <a href="https://drive.google.com/drive/folders/1bdif_rfS6GObtoaGZ8MBt6rJRFtMFBJ1">Media kit</a></p>
 
 <p align="center"><img src="docs/screens/v0.2.8/overview-2pads-en.jpg" alt="DS5 Untethered Overview with two connected DualSense controllers, each on its own card, Quick Settings and the Sound part" width="820"></p>
 
@@ -266,7 +266,7 @@ powershell -ExecutionPolicy Bypass -File tools\test.ps1
 | **Gyro aiming** | **Sound into haptics** |
 | ![Controller page, Gyro & Sticks tab: Gyro Aiming, Gyro Calibration and Stick Swap & Invert](docs/screens/v0.2.3/gyro-aiming-en.jpg) | ![A game's Vibration tab: Classic Rumble beside Sound To Haptics with Turn Sound Into Haptics on](docs/screens/v0.2.3/sound-into-haptics-en.jpg) |
 
-Find cover images, screenshots, short videos and a setup guide in the [media kit](https://drive.google.com/file/d/1dSZgX1E2ETb50e1AbPEG-hCaTthpGGVd/view).
+Find cover images, screenshots, short videos and a setup guide in the [media kit](https://drive.google.com/drive/folders/1bdif_rfS6GObtoaGZ8MBt6rJRFtMFBJ1).
 
 ### Disclaimer
 
@@ -534,7 +534,7 @@ powershell -ExecutionPolicy Bypass -File tools\test.ps1
 | **Gyro ile nişan alma** | **Sesi titreşime çevir** |
 | ![Gyro ile nişan alma](docs/screens/v0.2.3/gyro-aiming-tr.jpg) | ![Sesi titreşime çevir](docs/screens/v0.2.3/sound-into-haptics-tr.jpg) |
 
-Kapak görsellerini, ekran görüntülerini, kısa tanıtım videolarını ve Türkçe kurulum kılavuzunu [medya kitinde](https://drive.google.com/file/d/1dSZgX1E2ETb50e1AbPEG-hCaTthpGGVd/view) bulabilirsiniz.
+Kapak görsellerini, ekran görüntülerini, kısa tanıtım videolarını ve Türkçe kurulum kılavuzunu [medya kitinde](https://drive.google.com/drive/folders/1bdif_rfS6GObtoaGZ8MBt6rJRFtMFBJ1) bulabilirsiniz.
 
 ### Yasal uyarı
 
