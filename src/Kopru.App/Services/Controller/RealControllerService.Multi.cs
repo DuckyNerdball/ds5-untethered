@@ -433,6 +433,7 @@ public sealed partial class RealControllerService
 	{
 		target.IdleMinutes = value.IdlePowerOffMinutes;
 		target.PowerOffWhenIdle = value.PowerOffWhenIdle;
+		target.KeepOnWhileCharging = value.KeepOnWhileCharging;
 		target.SetPauseHapticsInSilence(value.PauseHapticsReason);
 		target.Shortcuts.Bindings = value.PsBindings;
 		target.Shortcuts.Enabled = value.ShortcutsEnabled;
