@@ -11,8 +11,8 @@ public interface IHidingService
 	// Undoes what an earlier run left behind (crash). Safe on every start.
 	Task RecoverAsync();
 
-	// Allows our own exe through HidHide (before the controller is opened).
-	Task BeginAsync();
+	// Allows our own exe through HidHide and hides known Bluetooth controllers (before any is opened).
+	Task BeginAsync(IEnumerable<string>? deviceInstanceIds = null);
 
 	// Hides one Bluetooth HID instance (HID\{00001124-...}).
 	Task HideAsync(string instanceId);
@@ -34,6 +34,12 @@ public interface IHidingService
 
 	// Undoes RegisterAppEarlyAsync (app exit, after RestoreAsync).
 	Task ReleaseAppEarlyAsync();
+
+	// Pre-hides known Bluetooth controllers while auto-start waits for one to connect (keeps our exe allowed first).
+	Task PreHideStandbyAsync(IEnumerable<string> deviceInstanceIds) => Task.CompletedTask;
+
+	// Undoes standby pre-hiding (keeps the early app registration; entries shared with a running session stay hidden).
+	Task ReleaseStandbyAsync() => Task.CompletedTask;
 }
 
 // The order the app runs the hiding steps in.
@@ -119,12 +125,13 @@ public sealed class HidHideHidingService(HidHideControl control, HidingStateStor
 		}
 	}
 
-	public async Task BeginAsync()
+	public async Task BeginAsync(IEnumerable<string>? deviceInstanceIds = null)
 	{
 		await gate.WaitAsync().ConfigureAwait(false);
 		try
 		{
-			session ??= await HidingSession.StartAsync(control, store, []).ConfigureAwait(false);
+			session ??= await HidingSession.StartAsync(control, store, deviceInstanceIds ?? []).ConfigureAwait(false);
+			await EarlyAppRegistration.ReleaseStandbyDevicesAsync(control, store).ConfigureAwait(false);
 		}
 		finally
 		{
@@ -219,6 +226,44 @@ public sealed class HidHideHidingService(HidHideControl control, HidingStateStor
 		}
 	}
 
+	public async Task PreHideStandbyAsync(IEnumerable<string> deviceInstanceIds)
+	{
+		if (!control.IsInstalled)
+		{
+			return;
+		}
+		await gate.WaitAsync().ConfigureAwait(false);
+		try
+		{
+			if (session != null)
+			{
+				return;
+			}
+			await EarlyAppRegistration.PreHideDevicesAsync(control, store, deviceInstanceIds).ConfigureAwait(false);
+		}
+		finally
+		{
+			gate.Release();
+		}
+	}
+
+	public async Task ReleaseStandbyAsync()
+	{
+		if (!control.IsInstalled)
+		{
+			return;
+		}
+		await gate.WaitAsync().ConfigureAwait(false);
+		try
+		{
+			await EarlyAppRegistration.ReleaseStandbyDevicesAsync(control, store).ConfigureAwait(false);
+		}
+		finally
+		{
+			gate.Release();
+		}
+	}
+
 	public async Task RestoreAsync()
 	{
 		await gate.WaitAsync().ConfigureAwait(false);
@@ -230,6 +275,7 @@ public sealed class HidHideHidingService(HidHideControl control, HidingStateStor
 			{
 				await s.DisposeAsync().ConfigureAwait(false);
 			}
+			await EarlyAppRegistration.ReleaseStandbyDevicesAsync(control, store).ConfigureAwait(false);
 		}
 		finally
 		{
