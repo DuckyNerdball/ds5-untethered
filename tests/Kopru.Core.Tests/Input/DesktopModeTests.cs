@@ -264,28 +264,54 @@ public class DesktopModeTests
 	public void Touchpad_TapClicks_TwoFingerTapRightClicks()
 	{
 		(DesktopMode mode, RecordingSink sink) = Active(TouchpadRightClick.TwoFingers);
-		byte[] down = Body();
-		Finger(down, 0, 1, 900, 500);
-		mode.Apply(down, Frame);
-		mode.Apply(down, Frame);
+		mode.Apply(Pad(900, 500, false), Frame);
+		mode.Apply(Pad(900, 500, false), Frame);
 		mode.Apply(Body(), Frame);
 		Assert.Equal(["Left down", "Left up"], sink.Events);
 		sink.Clear();
 
-		byte[] two = Body();
-		Finger(two, 0, 2, 800, 500);
-		Finger(two, 1, 3, 1100, 500);
-		mode.Apply(two, Frame);
-		mode.Apply(two, Frame);
+		mode.Apply(Two(800, 1100, false), Frame);
+		mode.Apply(Two(800, 1100, false), Frame);
 		mode.Apply(Body(), Frame);
 		Assert.Equal(["Right down", "Right up"], sink.Events);
 		sink.Clear();
 
-		// Held too long: no tap.
+		// Apply neutralizes each report in place. Keep the finger down for longer than a tap.
 		for (int i = 0; i < 100; i++)
-			mode.Apply(down, Frame);
+			mode.Apply(Pad(900, 500, false), Frame);
 		mode.Apply(Body(), Frame);
 		Assert.Empty(sink.Events);
+	}
+
+	[Theory]
+	[InlineData(0x28, false, "Left")] // Cross and a one-finger tap
+	[InlineData(0x48, true, "Right")] // Circle and a two-finger tap
+	public void Tap_DoesNotReleaseAMouseButtonHeldByAnotherButton(byte held, bool twoFingers, string button)
+	{
+		(DesktopMode mode, RecordingSink sink) = Active(TouchpadRightClick.TwoFingers);
+		mode.Apply(Body(held), Frame);
+		byte[] touch = twoFingers ? Two(800, 1100, false) : Pad(900, 500, false);
+		touch[DesktopMode.Buttons0] = held;
+		mode.Apply(touch, Frame);
+		mode.Apply(Body(held), Frame);
+		Assert.Equal([$"{button} down"], sink.Events);
+
+		mode.Apply(Body(), Frame);
+		Assert.Equal([$"{button} down", $"{button} up"], sink.Events);
+	}
+
+	[Fact]
+	public void Tap_CanRightClickWhileDraggingWithCross()
+	{
+		(DesktopMode mode, RecordingSink sink) = Active(TouchpadRightClick.TwoFingers);
+		const byte cross = 0x28;
+		mode.Apply(Body(cross), Frame);
+		byte[] touch = Two(800, 1100, false);
+		touch[DesktopMode.Buttons0] = cross;
+		mode.Apply(touch, Frame);
+		mode.Apply(Body(cross), Frame);
+		mode.Apply(Body(), Frame);
+		Assert.Equal(["Left down", "Right down", "Right up", "Left up"], sink.Events);
 	}
 
 	[Fact]

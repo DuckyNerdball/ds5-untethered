@@ -562,8 +562,9 @@ public sealed class DesktopMode
 				if (!touchClicked && clock - touchStart <= TapMaxLength.TotalSeconds && travel <= TapMaxTravel)
 				{
 					MouseButton tap = maxFingers >= 2 && s.RightClick == TouchpadRightClick.TwoFingers ? MouseButton.Right : MouseButton.Left;
-					output.MouseButton(tap, true);
-					output.MouseButton(tap, false);
+					// A tap must not release a mouse button still held by a mapped controller button.
+					PressMouse(output, tap);
+					ReleaseMouse(output, tap);
 				}
 			}
 			hasLast = hasLastPair = hasStart = hasPairStart = false;
