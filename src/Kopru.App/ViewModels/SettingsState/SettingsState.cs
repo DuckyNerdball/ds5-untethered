@@ -322,7 +322,8 @@ public sealed partial class SettingsState : ViewModelBase
 	public string BrightnessText => Text.PercentValue(Math.Round(Brightness));
 	public string IdlePowerOffText => IdlePowerOffMinutes < 0.5 ? Text.Never() : Text.Minutes(Math.Round(IdlePowerOffMinutes));
 	public bool IdleTimerActive => IdlePowerOffMinutes >= 0.5;
-	public bool KeepOnWhileChargingAvailable => IdleTimerActive && PowerOffWhenIdle;
+	// Low Power turns an idle controller off whatever these two say, so the switch counts then too.
+	public bool KeepOnWhileChargingAvailable => LowPowerOn || (IdleTimerActive && PowerOffWhenIdle);
 
 	protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
 	{

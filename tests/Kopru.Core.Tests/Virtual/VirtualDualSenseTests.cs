@@ -80,7 +80,7 @@ public class VirtualDualSenseTests
 	[Fact]
 	public void InterruptIn_WaitsForInput_AndCanBeUnlinked()
 	{
-		using VirtualDualSense pad = Create(TimeProvider.System);
+		using VirtualDualSense pad = Create(new ManualTime());
 		List<byte[]> answered = [];
 		pad.Submit(Command(10, UsbIpCodes.DirIn, VirtualDualSense.HidInEndpoint), r => answered.Add(r.Data));
 		pad.Submit(Command(11, UsbIpCodes.DirIn, VirtualDualSense.HidInEndpoint), r => answered.Add(r.Data));

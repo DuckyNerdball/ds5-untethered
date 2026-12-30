@@ -78,6 +78,15 @@ public sealed class IdlePowerOffAppTests
 				Assert.False(keepOnRow.IsEnabled);
 				Assert.False(keepOnToggle.IsEffectivelyEnabled);
 
+				// Low Power powers an idle controller off by itself: the switch is usable then too.
+				settings.LowPowerOn = true;
+				FitCheck.Settle(window);
+				Assert.True(keepOnRow.IsEnabled);
+				Assert.True(keepOnToggle.IsEffectivelyEnabled);
+				settings.LowPowerOn = false;
+				FitCheck.Settle(window);
+				Assert.False(keepOnRow.IsEnabled);
+
 				// Notifications → Controller label names the idle power-off notification clearly.
 				Assert.Equal(language == Language.English ? "Powered Off When Idle" : "Boşta Kapanınca", Text.NotifyPowerOffSetting(language));
 

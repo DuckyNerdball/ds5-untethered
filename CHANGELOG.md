@@ -13,6 +13,7 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 - **Steadier sound from the controller.** When the PC is busy, less of the game's sound gets lost on the way to the controller's speaker or headphones. This should reduce the crackling in #37. If you still hear it, please tell us there.
 - **Vibration tab fixes.** The preview pictures now follow Punchy and Full Sound, and a supported game set to an Xbox controller shows the options that really work with it (#45, fixed by @hakanasora, thank you!).
 - **Zenless Zone Zero is easier to find on your PC.** The app also looks one folder deeper inside the folders you add under Games (#48, also by @hakanasora).
+- **Keep On While Charging.** With this new setting on, the controller no longer turns off after the idle time while it is charging or plugged in. It is in the Power card on the Controller page, off by default (#54, built by @hakanasora, thank you!).
 - Brazilian Portuguese: "Report rate" keeps its English name, as the translator asked.
 
 ### 0.2.9 — 2026-12-23
@@ -200,6 +201,7 @@ Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/
 - **Kumandadan daha kesintisiz ses.** Bilgisayar yoğun çalışırken oyun sesi kumandanın hoparlörüne veya kulaklığa daha az kayıpla ulaşıyor. Bu değişikliğin #37'de bildirilen cızırtıyı azaltması gerekiyor. Cızırtıyı hâlâ duyuyorsanız lütfen oradan bize bildirin.
 - **Titreşim sekmesinde düzeltmeler.** Önizleme görselleri artık Sert ve Tüm Ses seçeneklerine göre değişiyor. Desteklenen bir oyunda Xbox kumandası seçiliyse yalnızca o kumandayla çalışan seçenekler gösteriliyor (#45, düzelten @hakanasora'ya teşekkürler!).
 - **Zenless Zone Zero'yu bulmak daha kolay.** Uygulama artık Oyunlar bölümüne eklediğiniz klasörlerin bir alt düzeyine de bakıyor (#48, bu değişikliği de @hakanasora yaptı).
+- **Şarjda Açık Kalsın.** Bu yeni ayar açıkken kumanda, şarj olurken veya kabloya takılıyken boşta kalma süresi dolsa bile kapanmaz. Kumanda sayfasındaki Güç kartında yer alır ve varsayılan olarak kapalıdır (#54, geliştiren @hakanasora'ya teşekkürler!).
 - Brezilya Portekizcesinde "Report rate", çevirmenin isteği üzerine İngilizce kaldı.
 
 ### 0.2.9 — 23.12.2026

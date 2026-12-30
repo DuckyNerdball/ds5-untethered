@@ -199,7 +199,8 @@ public partial class BridgeTests
 	{
 		FakeLink link = new();
 		using BluetoothSession session = new(link);
-		using VirtualDualSense pad = Pad();
+		// A clock that stands still: no repeat of the last report answers a transfer meant for the next one.
+		using VirtualDualSense pad = Pad(new ManualTime());
 		using ControllerBridge bridge = new(session, pad);
 		session.Start();
 		bridge.SetModOutput(new ModOutput { LeftThreshold = 100 });

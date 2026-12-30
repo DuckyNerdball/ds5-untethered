@@ -12,6 +12,7 @@ public sealed partial class SettingsState
 	private readonly LowPowerAutoSwitch _autoLowPowerSwitch = new();
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(KeepOnWhileChargingAvailable))]
 	private bool _lowPowerOn;
 
 	// Turn Low Power on when the battery drops below 20 % while not charging (once per discharge).

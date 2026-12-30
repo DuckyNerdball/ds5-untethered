@@ -124,9 +124,9 @@ public partial class BridgeTests
 		7, 5, 0x84, 3, 64, 0, 6,
 	];
 
-	private static VirtualDualSense Pad() => new(DeviceIdentity.Create(Device, Configuration, [0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0xC0, 0x00],
+	private static VirtualDualSense Pad(TimeProvider? inputTime = null) => new(DeviceIdentity.Create(Device, Configuration, [0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0xC0, 0x00],
 		new Dictionary<int, string> { [1] = "Sony Interactive Entertainment", [2] = "DualSense Wireless Controller" },
-		new Dictionary<byte, byte[]> { [0x05] = [0x05, 1, 2, 3] }));
+		new Dictionary<byte, byte[]> { [0x05] = [0x05, 1, 2, 3] }), VirtualDualSense.BusId, inputTime);
 
 	private static SubmitCommand Command(uint seq, uint direction, uint endpoint, byte[]? data = null, IsoPacket[]? packets = null) =>
 		new(seq, 0, direction, endpoint, 0, data?.Length ?? 64, 0, packets?.Length ?? -1, 1, new byte[8], data ?? [], packets ?? []);
