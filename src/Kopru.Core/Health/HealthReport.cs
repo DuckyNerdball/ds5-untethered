@@ -192,6 +192,11 @@ public sealed record HealthReport(
 
 	public bool CanStartBridge => BlockingIssue == null;
 
+	// The driver or HidHide is known to be missing: the virtual controller cannot start, whatever the controller does.
+	// False for Empty, which only looks like that because nothing was read yet.
+	public bool IsSetupMissing => !ReferenceEquals(this, Empty) &&
+		BlockingIssue?.Kind is BlockingKind.DriverMissing or BlockingKind.HidHideMissing;
+
 	public bool CanTest => CanTestReason.Length == 0;
 
 	public HealthChip Chip(HealthChipKind kind) => Chips.First(c => c.Kind == kind);

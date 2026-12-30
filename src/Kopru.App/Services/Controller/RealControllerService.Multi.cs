@@ -55,7 +55,12 @@ public sealed partial class RealControllerService
 				}
 			};
 		}
-		manager.ControllerIgnored += _ => RaiseNotice(new ServiceNotice(ServiceNoticeKind.ControllerIgnored));
+		manager.ControllerIgnored += id =>
+		{
+			// It gets no virtual pad, so games keep the real one; hidden again when it gets a slot and is opened.
+			_ = UnhideAsync(id);
+			RaiseNotice(new ServiceNotice(ServiceNoticeKind.ControllerIgnored));
+		};
 		manager.ControllersChanged += () =>
 		{
 			ApplyOthers();

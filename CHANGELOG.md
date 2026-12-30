@@ -14,6 +14,8 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 - **Vibration tab fixes.** The preview pictures now follow Punchy and Full Sound, and a supported game set to an Xbox controller shows the options that really work with it (#45, fixed by @hakanasora, thank you!).
 - **Zenless Zone Zero is easier to find on your PC.** The app also looks one folder deeper inside the folders you add under Games (#48, also by @hakanasora).
 - **Keep On While Charging.** With this new setting on, the controller no longer turns off after the idle time while it is charging or plugged in. It is in the Power card on the Controller page, off by default (#54, built by @hakanasora, thank you!).
+- **Fewer doubled controls when a game is already open.** An open game could pick up the real controller next to the virtual one, which could double the stick speed or make the gyro jump. The app now hides your controllers sooner. With Start With Windows on, it hides the ones it knows even before they connect. If it still happens, turn the controller off and on once (built by @hakanasora, thank you!).
+- **Old messages go away by themselves.** "Controller turned off." and the disconnect warning on the Overview disappear once the controller is connected again (also by @hakanasora).
 - Brazilian Portuguese: "Report rate" keeps its English name, as the translator asked.
 
 ### 0.2.9 — 2026-12-23
@@ -202,6 +204,8 @@ Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/
 - **Titreşim sekmesinde düzeltmeler.** Önizleme görselleri artık Sert ve Tüm Ses seçeneklerine göre değişiyor. Desteklenen bir oyunda Xbox kumandası seçiliyse yalnızca o kumandayla çalışan seçenekler gösteriliyor (#45, düzelten @hakanasora'ya teşekkürler!).
 - **Zenless Zone Zero'yu bulmak daha kolay.** Uygulama artık Oyunlar bölümüne eklediğiniz klasörlerin bir alt düzeyine de bakıyor (#48, bu değişikliği de @hakanasora yaptı).
 - **Şarjda Açık Kalsın.** Bu yeni ayar açıkken kumanda, şarj olurken veya kabloya takılıyken boşta kalma süresi dolsa bile kapanmaz. Kumanda sayfasındaki Güç kartında yer alır ve varsayılan olarak kapalıdır (#54, geliştiren @hakanasora'ya teşekkürler!).
+- **Oyun açıkken çift algılama sorunu azaldı.** Açık bir oyun gerçek kumandayı sanal kumandayla birlikte algılayabiliyordu. Bu durumda analog çubuklar iki kat hızlı tepki verebiliyor veya gyro kontrolü aniden sıçrayabiliyordu. Uygulama artık kumandalarınızı daha erken gizliyor. Windows ile Başlat ayarı açıksa daha önce tanıdığı kumandaları bağlanmadan önce bile gizliyor. Sorun devam ederse kumandayı bir kez kapatıp açın (geliştiren @hakanasora'ya teşekkürler!).
+- **Eski mesajlar kendiliğinden kayboluyor.** Kumanda yeniden bağlandığında “Kumanda kapatıldı.” mesajı ve Genel Bakış'taki bağlantı kesilme uyarısı kayboluyor (bu değişikliği de @hakanasora yaptı).
 - Brezilya Portekizcesinde "Report rate", çevirmenin isteği üzerine İngilizce kaldı.
 
 ### 0.2.9 — 23.12.2026

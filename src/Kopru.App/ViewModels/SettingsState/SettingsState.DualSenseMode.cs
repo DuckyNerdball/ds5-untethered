@@ -35,6 +35,15 @@ public sealed partial class SettingsState
 		}
 	}
 
+	// Standby hiding depends on it (CheckAutoStart).
+	partial void OnStartWithWindowsChanged(bool value)
+	{
+		if (!_loading)
+		{
+			CheckAutoStart();
+		}
+	}
+
 	// Turns the automatic start on for this app run (the app does; tests opt in). hold: true while it must wait (e.g. the
 	// setup page is open).
 	public void AttachAutoStart(Func<bool>? hold = null)
@@ -71,8 +80,14 @@ public sealed partial class SettingsState
 			return;
 		}
 		// Do not gate on CanStartBridge or IsConnected: standby protects known BT controllers while offline and
-		// before the first health refresh completes.
-		bool wantStandby = AutoStartBridge && !hold && !_service.IsBridgeRunning && _autoStart.IsArmed;
+		// before the first health refresh completes. Only a missing driver or HidHide ends it: no virtual controller can
+		// come then, so games must keep the real one. The other blockers (Bluetooth off, not paired, on a cable) mean no
+		// Bluetooth controller is there to hide, and can be some seconds old when one connects.
+		// StartWithWindows: HidHideCLI cannot run while Windows shuts down, so what is hidden then stays hidden until the
+		// app starts again. Not with only another slot's controller here: IsConnected is the selected slot, the automatic
+		// start does not come for the others, and hiding them would take them from the game.
+		bool wantStandby = AutoStartBridge && StartWithWindows && !hold && !_service.IsBridgeRunning && _autoStart.IsArmed &&
+			!_service.Health.IsSetupMissing && (_service.IsConnected || _service.Controllers.Count == 0);
 		_ = _service.SetStandbyHidingAsync(wantStandby);
 	}
 

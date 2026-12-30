@@ -152,6 +152,12 @@ public sealed class CableOnlyStartTests
 			Assert.True(overview.CanToggleBridge);
 			Assert.Equal(Kopru.Core.Localization.Text.ConnectionWired(), overview.ConnectionLabel);
 
+			// Looked up once (a bridge start asks again whether Windows still knows the controller).
+			lock (asked)
+			{
+				Assert.Equal([CablePads.BtId], asked);
+			}
+
 			// The automatic start runs the bridge, which takes the controller over under its Bluetooth id.
 			settings.AttachAutoStart();
 			await TickUntil(rig, () => service.IsGameConnected && rig.Manager.Primary.IsUsbOnly);
@@ -163,10 +169,6 @@ public sealed class CableOnlyStartTests
 			KnownController known = Assert.Single(settings.KnownControllers.Items);
 			Assert.Equal("Blue One", known.Name);
 			Assert.Equal(Address, known.Address);
-			lock (asked)
-			{
-				Assert.Equal([CablePads.BtId], asked);
-			}
 
 			List<string> seen = Copy(lines);
 			Assert.Single(seen, l => l.StartsWith("controllers: Bluetooth address of a controller remembered without one found in Windows", StringComparison.Ordinal));

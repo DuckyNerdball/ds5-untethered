@@ -169,6 +169,20 @@ public sealed class EarlyRegistrationTests : IDisposable
 	}
 
 	[Fact]
+	public async Task PreHide_does_nothing_while_the_cloak_is_off_and_others_devices_are_listed()
+	{
+		const string foreignPad = @"HID\VID_1234&PID_5678\1&2&3&0000";
+		_fake.Devices.Add(foreignPad);
+
+		await EarlyAppRegistration.PreHideDevicesAsync(_control, _store, [BtPad], OurExe);
+
+		Assert.False(_fake.CloakOn);
+		Assert.Equal([foreignPad], _fake.Devices);
+		Assert.Empty(_fake.Apps);
+		Assert.Empty(_store.Load().Claims);
+	}
+
+	[Fact]
 	public async Task PreHide_rolls_back_device_and_cloak_claims_on_failure_and_keeps_allowed_app()
 	{
 		_fake.FailOn = "--cloak-on";
@@ -244,6 +258,25 @@ public sealed class EarlyRegistrationTests : IDisposable
 		Assert.False(_fake.CloakOn);
 		Assert.Empty(_fake.Devices);
 		Assert.Equal([OurExe], _fake.Apps);
+		Assert.Equal([OurExe], EarlyClaims());
+	}
+
+	[Fact]
+	public async Task Forgetting_one_standby_device_keeps_the_others_and_the_cloak_until_the_last()
+	{
+		const string secondPad = @"HID\{00001124-0000-1000-8000-00805f9b34fb}_VID&0002054c_PID&0df2\c&1&0&0000";
+		await EarlyAppRegistration.PreHideDevicesAsync(_control, _store, [BtPad, secondPad], OurExe);
+
+		await EarlyAppRegistration.ReleaseStandbyDeviceAsync(_control, _store, BtPad.ToUpperInvariant());
+		Assert.Equal([secondPad], _fake.Devices);
+		Assert.True(_fake.CloakOn);
+
+		await EarlyAppRegistration.ReleaseStandbyDeviceAsync(_control, _store, BtPad); // not hidden any more: nothing to do
+		Assert.True(_fake.CloakOn);
+
+		await EarlyAppRegistration.ReleaseStandbyDeviceAsync(_control, _store, secondPad);
+		Assert.Empty(_fake.Devices);
+		Assert.False(_fake.CloakOn);
 		Assert.Equal([OurExe], EarlyClaims());
 	}
 

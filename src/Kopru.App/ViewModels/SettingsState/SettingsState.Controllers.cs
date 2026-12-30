@@ -53,6 +53,7 @@ public sealed partial class SettingsState
 		// them (a presence tick may already run). Before Changed is wired: the save follows once the constructor is done.
 		bool addressesFilled = FillKnownAddresses() > 0;
 		_knownControllers.Forgotten += id => RunOnUi(() => AssignControllerProfile(id, null));
+		_knownControllers.Forgotten += id => _ = _service.UnhideForgottenAsync(id);
 		_knownControllers.Changed += () =>
 		{
 			_batterySavedAt = Clock();

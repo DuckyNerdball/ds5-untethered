@@ -138,6 +138,112 @@ public class MultiControllerTests
 		return (service, manager);
 	}
 
+	private static string HidId(string name) => @"HID\{00001124-0000-1000-8000-00805F9B34FB}_VID&0002054C_PID&0CE6\" + name;
+
+	// Named by their whole instance id, so the manager and the hiding use the same one, as with real controllers.
+	private (RealControllerService Service, BridgeManager Manager) HidService(IHidingService hiding)
+	{
+		BridgeHost primary = Host();
+		BridgeManager manager = new(controllers, primary, _ => Host());
+		GameModeController games = new(FakeControllerService.SampleCatalog, new FakeGameWatcher(null), manager);
+		RealControllerService service = new(primary, hiding, controllers, a => a(), d => d.Path[d.Path.IndexOf("HID", StringComparison.Ordinal)..],
+			timers: false, games: games) { AddressOfId = _ => 0xA0AB51123456 };
+		service.UseManager(manager, watch: false);
+		return (service, manager);
+	}
+
+	[AvaloniaFact]
+	public async Task Standby_DoesNotHideAControllerInUseInAnotherSlot()
+	{
+		string a = HidId("a"), b = HidId("b");
+		TestHiding hiding = new();
+		(RealControllerService service, BridgeManager manager) = HidService(hiding);
+		using RealControllerService _ = service;
+		var settings = new SettingsState(service, new MemorySettingsStore(new AppSettings { AutoStartBridge = true, StartWithWindows = true }));
+		service.UseKnownControllers(() => [a, b]);
+		controllers.Add(a);
+		controllers.Add(b);
+		await manager.RefreshAsync();
+		await service.RefreshHealthAsync();
+		settings.AttachAutoStart();
+		WaitUntil(() => manager.Host(1).State == BridgeState.Running && manager.Host(2).State == BridgeState.Running);
+		Dispatcher.UIThread.RunJobs();
+		await service.StopBridgeAsync();
+		Dispatcher.UIThread.RunJobs();
+
+		// Slot 1's controller leaves; the one in slot 2 is used by a game without the bridge.
+		controllers.Remove(a);
+		await manager.RefreshAsync();
+		service.RefreshPresence();
+		Dispatcher.UIThread.RunJobs();
+		Assert.False(service.IsConnected);
+		Assert.Equal(b, Assert.Single(service.Controllers).Id);
+		Assert.DoesNotContain("prehide", hiding.Calls);
+
+		// Everyone gone: standby waits for the next one.
+		controllers.Remove(b);
+		service.RefreshPresence();
+		await manager.RefreshAsync();
+		Dispatcher.UIThread.RunJobs();
+		WaitUntil(() => hiding.Calls[^1] == "prehide");
+	}
+
+	[Fact]
+	public async Task AFifthController_StaysVisible_UntilItGetsASlot()
+	{
+		string dir = Path.Combine(Path.GetTempPath(), "kopru-fifth-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			var runner = new FakeHidHideRunner();
+			(RealControllerService service, BridgeManager manager) = HidService(new HidHideHidingService(
+				new Kopru.Core.Hiding.HidHideControl(runner, @"C:\HidHide\x64\HidHideCLI.exe"),
+				new Kopru.Core.Hiding.HidingStateStore(Path.Combine(dir, "ledger.json"))));
+			using RealControllerService _ = service;
+			string[] ids = [.. "abcde".Select(c => HidId(c.ToString()))];
+			foreach (string id in ids)
+			{
+				controllers.Add(id);
+			}
+			bool Hidden(string id)
+			{
+				lock (runner.Calls)
+				{
+					return runner.Devices.Contains(id);
+				}
+			}
+
+			// Left out only once the bridge starts: hidden up front with the others, then unhidden.
+			await service.StartBridgeAsync();
+			WaitUntil(() => manager.Hosts.All(h => h.State == BridgeState.Running) && !Hidden(ids[4]));
+			Assert.Equal([ids[4]], manager.Ignored);
+			Assert.All(ids[..4], id => Assert.True(Hidden(id)));
+			await service.StopBridgeAsync();
+			controllers.Open.Clear();
+
+			// Known to be left out: never hidden.
+			int before = runner.Calls.Count;
+			await service.StartBridgeAsync();
+			WaitUntil(() => manager.Hosts.All(h => h.State == BridgeState.Running));
+			Assert.DoesNotContain(runner.Calls.Skip(before), c => c.StartsWith("--dev-hide", StringComparison.Ordinal) && c.Contains(ids[4], StringComparison.Ordinal));
+
+			// A slot gets free: it is bridged and hidden.
+			controllers.Remove(ids[1]);
+			await manager.RefreshAsync();
+			await manager.RefreshAsync();
+			WaitUntil(() => manager.Host(2).State == BridgeState.Running && Hidden(ids[4]));
+			Assert.Empty(manager.Ignored);
+			await service.StopBridgeAsync();
+			Assert.Empty(runner.Devices);
+		}
+		finally
+		{
+			if (Directory.Exists(dir))
+			{
+				Directory.Delete(dir, true);
+			}
+		}
+	}
+
 	[Fact]
 	public async Task TwoControllers_BothBridgedAndHidden_SelectionRoutesTheSingleMembers()
 	{

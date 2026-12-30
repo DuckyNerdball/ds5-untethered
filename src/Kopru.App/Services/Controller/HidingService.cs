@@ -40,6 +40,9 @@ public interface IHidingService
 
 	// Undoes standby pre-hiding (keeps the early app registration; entries shared with a running session stay hidden).
 	Task ReleaseStandbyAsync() => Task.CompletedTask;
+
+	// Unhides one Bluetooth controller again, in standby and in the running session; everything else stays hidden.
+	Task UnhideAsync(string instanceId) => Task.CompletedTask;
 }
 
 // The order the app runs the hiding steps in.
@@ -257,6 +260,27 @@ public sealed class HidHideHidingService(HidHideControl control, HidingStateStor
 		try
 		{
 			await EarlyAppRegistration.ReleaseStandbyDevicesAsync(control, store).ConfigureAwait(false);
+		}
+		finally
+		{
+			gate.Release();
+		}
+	}
+
+	public async Task UnhideAsync(string instanceId)
+	{
+		if (!control.IsInstalled)
+		{
+			return;
+		}
+		await gate.WaitAsync().ConfigureAwait(false);
+		try
+		{
+			if (session is { } s)
+			{
+				await s.RemoveDevicesAsync([instanceId], "not ours to hide").ConfigureAwait(false);
+			}
+			await EarlyAppRegistration.ReleaseStandbyDeviceAsync(control, store, instanceId).ConfigureAwait(false);
 		}
 		finally
 		{

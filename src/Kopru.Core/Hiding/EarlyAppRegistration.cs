@@ -66,6 +66,12 @@ public static class EarlyAppRegistration
 		using IDisposable _ = await store.LockAsync(cancellationToken).ConfigureAwait(false);
 		HidingLedger ledger = store.Load();
 		HidHideState state = await control.GetStateAsync(cancellationToken).ConfigureAwait(false);
+		if (!state.CloakOn && state.HiddenDevices.Any(d => !ledger.IsClaimed(HidingClaimKind.Device, d)))
+		{
+			// The cloak would also hide the devices the user (or another tool) listed, while our app only waits.
+			AppLog.Write("hiding: early pre-hide skipped: the cloak is off and HidHide lists devices that are not ours");
+			return;
+		}
 		var plan = new HidingSession.Plan(store, ledger, state, HidingClaimScope.Early);
 		plan.Want(HidingClaimKind.App, appPath);
 		foreach (string id in btIds)
@@ -146,6 +152,28 @@ public static class EarlyAppRegistration
 		await HidingSession.ReleaseAsync(control, store, ledger,
 			c => c.Owner == store.Owner && c.Scope == HidingClaimScope.Early && c.Kind != HidingClaimKind.App,
 			"standby pre-hide ended", cancellationToken).ConfigureAwait(false);
+	}
+
+	// Undoes standby pre-hiding of one controller; the cloak goes with the last one.
+	public static async Task ReleaseStandbyDeviceAsync(HidHideControl control, HidingStateStore store, string deviceInstanceId,
+		CancellationToken cancellationToken = default)
+	{
+		if (!control.IsInstalled)
+		{
+			return;
+		}
+		using IDisposable _ = await store.LockAsync(cancellationToken).ConfigureAwait(false);
+		HidingLedger ledger = store.Load();
+		List<HidingClaim> standby = ledger.Claims
+			.Where(c => c.Owner == store.Owner && c.Scope == HidingClaimScope.Early && c.Kind != HidingClaimKind.App).ToList();
+		if (!standby.Any(c => c.SameEntry(HidingClaimKind.Device, deviceInstanceId)))
+		{
+			return;
+		}
+		bool last = standby.All(c => c.Kind == HidingClaimKind.Cloak || c.SameEntry(HidingClaimKind.Device, deviceInstanceId));
+		await HidingSession.ReleaseAsync(control, store, ledger,
+			c => standby.Contains(c) && (last || c.SameEntry(HidingClaimKind.Device, deviceInstanceId)),
+			"standby pre-hide of one controller ended", cancellationToken).ConfigureAwait(false);
 	}
 
 	// Undoes the early registration (app exit). Other claims in the ledger stay.

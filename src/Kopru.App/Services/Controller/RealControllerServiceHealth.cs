@@ -130,7 +130,8 @@ public sealed partial class RealControllerService
 			HealthRuntime run = new(controllers, started, status.State, status.LastError, steamInput, hidHideAppAllowed, controllerHidden,
 				cableOnly);
 			HealthReport next = HealthReport.Build(env, run, time.GetUtcNow());
-			if (!SameReport(next, health))
+			// The first report replaces Empty even when it says the same: "not read yet" and "missing" differ (IsSetupMissing).
+			if (ReferenceEquals(health, HealthReport.Empty) || !SameReport(next, health))
 			{
 				health = next;
 				Raise();

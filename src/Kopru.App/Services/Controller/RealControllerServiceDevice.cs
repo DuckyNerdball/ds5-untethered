@@ -75,6 +75,9 @@ public sealed partial class RealControllerService
 	private Func<IEnumerable<string>>? knownControllerIds;
 	private readonly SemaphoreSlim standbyGate = new(1, 1);
 	private bool standbyHidingRequested;
+	// When a failed standby release is tried again (gate); null: none failed.
+	private DateTimeOffset? standbyReleaseRetryAt;
+	public static readonly TimeSpan StandbyReleaseRetryInterval = TimeSpan.FromSeconds(30);
 	private IReadOnlyDictionary<ulong, string> wantedCableOnly = new Dictionary<ulong, string>();
 	private readonly HashSet<string> cableOnlyLogged = new(StringComparer.OrdinalIgnoreCase);
 
@@ -86,7 +89,7 @@ public sealed partial class RealControllerService
 		bool retry;
 		lock (gate)
 		{
-			retry = Volatile.Read(ref disposed) == 0 && standbyHidingRequested && !started && hiding.IsInstalled;
+			retry = Volatile.Read(ref disposed) == 0 && standbyHidingRequested && !started;
 		}
 		if (retry)
 		{
@@ -102,11 +105,9 @@ public sealed partial class RealControllerService
 			{
 				return Task.CompletedTask;
 			}
-			if (active && (!hiding.IsInstalled || started))
-			{
-				return Task.CompletedTask;
-			}
-			if (standbyHidingRequested == active)
+			// Called on every state change: whether HidHide is there (a registry search while it is not) is only asked
+			// once per change, in ApplyStandbyHidingAsync.
+			if (standbyHidingRequested == active || (active && started))
 			{
 				return Task.CompletedTask;
 			}
@@ -150,6 +151,51 @@ public sealed partial class RealControllerService
 		catch (HidHideException)
 		{
 			AppLog.Write("hiding: standby " + (active ? "pre-hide" : "release") + " failed");
+			if (!active)
+			{
+				lock (gate)
+				{
+					standbyReleaseRetryAt = time.GetUtcNow() + StandbyReleaseRetryInterval;
+				}
+			}
+		}
+		finally
+		{
+			standbyGate.Release();
+		}
+	}
+
+	// On every device tick.
+	private void RetryStandbyRelease(DateTimeOffset now)
+	{
+		lock (gate)
+		{
+			if (standbyReleaseRetryAt is not { } at || now < at || standbyHidingRequested || started)
+			{
+				return;
+			}
+			standbyReleaseRetryAt = null;
+		}
+		_ = ApplyStandbyHidingAsync(false);
+	}
+
+	public Task UnhideForgottenAsync(string id) => UnhideAsync(id);
+
+	// One controller that is not (or no longer) ours to hide: forgotten, or left without a slot. Behind the same gate as
+	// the pre-hide, so one that still read the old list is undone too.
+	private async Task UnhideAsync(string id)
+	{
+		await standbyGate.WaitAsync().ConfigureAwait(false);
+		try
+		{
+			if (Volatile.Read(ref disposed) == 0 && hiding.IsInstalled)
+			{
+				await hiding.UnhideAsync(id).ConfigureAwait(false);
+			}
+		}
+		catch (HidHideException)
+		{
+			AppLog.Write("hiding: unhiding one controller failed");
 		}
 		finally
 		{
@@ -158,14 +204,18 @@ public sealed partial class RealControllerService
 	}
 
 	// Bluetooth HID instance IDs to hide when the hiding session starts: remembered controllers plus any Bluetooth
-	// controller already listed by Windows, so HidHide blocks games before the bridge opens the controller.
+	// controller already listed by Windows, so HidHide blocks games before the bridge opens the controller. Not one left
+	// without a slot (it gets no virtual pad), nor a remembered one Windows no longer knows (not paired any more: one id
+	// HidHide refuses would undo the hiding of all).
 	private IReadOnlyList<string> InitialHiddenIds()
 	{
 		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		var ids = new List<string>();
+		IReadOnlyList<string> ignored = multi?.Ignored ?? [];
 		void AddIfBluetooth(string? id)
 		{
-			if (id != null && DeviceInstance.IsBluetoothHid(id) && !DeviceInstance.IsUsbDevice(id) && seen.Add(id))
+			if (id != null && DeviceInstance.IsBluetoothHid(id) && !DeviceInstance.IsUsbDevice(id) &&
+				!ignored.Contains(id, StringComparer.OrdinalIgnoreCase) && seen.Add(id))
 			{
 				ids.Add(id);
 			}
@@ -174,7 +224,10 @@ public sealed partial class RealControllerService
 		{
 			foreach (string id in known)
 			{
-				AddIfBluetooth(id);
+				if (AddressOfId(id) != null)
+				{
+					AddIfBluetooth(id);
+				}
 			}
 		}
 		foreach (HidDevice device in ListControllers())
@@ -341,6 +394,7 @@ public sealed partial class RealControllerService
 			return;
 		}
 		DateTimeOffset now = time.GetUtcNow();
+		RetryStandbyRelease(now);
 		HidDevice? bt = all.FirstOrDefault(d => d.Transport == Transport.Bluetooth) ?? (host.Device is { Transport: Transport.Bluetooth } h ? h : null);
 		bool changed = false;
 		List<(HidDevice Device, ulong Address)> usbPads = [];
