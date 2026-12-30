@@ -21,7 +21,7 @@ public sealed class PsShortcutRow(ShortcutsViewModel owner, ShortcutAction actio
 		ShortcutAction.NextProfile => Text.PsBindingNext(),
 		ShortcutAction.HapticsUp => Text.PsBindingUp(),
 		ShortcutAction.HapticsDown => Text.PsBindingDown(),
-		ShortcutAction.ToggleDesktopMode => Text.ShortcutDoesDesktop(),
+		ShortcutAction.ToggleDesktopMode => Text.PsBindingDesktop(),
 		ShortcutAction.PowerOff => Text.PsBindingPower(),
 		_ => throw new InvalidOperationException()
 	};

@@ -85,9 +85,9 @@ public sealed partial class SettingsState : ViewModelBase
 			LoadLight(saved);
 			PsBindings = saved.PsBindings?.Validated() ?? ShortcutBindings.Default;
 			ShortcutsEnabled = saved.ShortcutsEnabled;
-			PsOpensApp = saved.PsOpensApp;
+			PsOpensApp = saved.PsOpensApp && saved.PsAloneAllowed;
 			PsOpensAppInGames = saved.PsOpensAppInGames;
-			PsHoldPowersOff = saved.PsHoldPowersOff;
+			PsHoldPowersOff = saved.PsHoldPowersOff && saved.PsAloneAllowed;
 			SpeakerEnabled = saved.SpeakerEnabled;
 			SpeakerVolume = Math.Clamp(saved.SpeakerVolume, 0, 100);
 			HeadphoneVolume = Math.Clamp(saved.HeadphoneVolume, 0, 100);

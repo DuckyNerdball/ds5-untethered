@@ -198,6 +198,8 @@ public sealed class AppSettings
 	public List<Kopru.Core.Profiles.ControllerProfile>? Profiles { get; set; }
 	public string? ActiveProfile { get; set; }
 	public Dictionary<string, string>? GameProfiles { get; set; }
+	// The buttons of the controller shortcuts. Always written; missing: the file is from a version where "PS: Open The App" and
+	// "PS: Hold To Turn Off" worked only with ShortcutsEnabled on (see PsAloneAllowed).
 	public Kopru.Core.Input.ShortcutBindings? PsBindings { get; set; }
 	public bool ShortcutsEnabled { get; set; } = true;
 	// "PS: Open The App" (missing in older files: on).
@@ -206,6 +208,10 @@ public sealed class AppSettings
 	public bool PsOpensAppInGames { get; set; } = true;
 	// "PS: Hold To Turn Off" (missing in older files: off).
 	public bool PsHoldPowersOff { get; set; }
+	// False for an older file with the shortcuts off: PsOpensApp and PsHoldPowersOff did nothing there, whatever they say, so
+	// they load as off and an update does not start opening the app or turning the controller off.
+	[JsonIgnore]
+	public bool PsAloneAllowed => PsBindings != null || ShortcutsEnabled;
 	// Controller id (device instance id) to the profile id it runs instead of the global settings.
 	public Dictionary<string, string>? ControllerProfiles { get; set; }
 	// The controllers the app has seen, by the same id, with the user's names (missing in older files: none yet).

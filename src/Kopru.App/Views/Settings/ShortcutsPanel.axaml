@@ -1,18 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Kopru.App.ViewModels" xmlns:v="using:Kopru.App.Views" x:Class="Kopru.App.Views.ShortcutsPanel" x:DataType="vm:ShortcutsViewModel">
-  <!-- The controller shortcuts switch "PS: Open The App" and "PS: Hold To Turn Off" (the button combinations are their own card beside it) -->
+  <!-- What the PS button does alone: "PS: Open The App", "Also In Games" and "PS: Hold To Turn Off" (the combinations and their switch are the card beside it) -->
   <DockPanel Classes="card">
-    <TextBlock Classes="section" Text="{Binding Title}" />
-    <Border Classes="panel" Padding="20,0" Name="ShortcutsGroup">
+    <!-- As tall as the title line beside it (Reset To Default), so the two cards start level -->
+    <Grid DockPanel.Dock="Top" MinHeight="26" Margin="0,0,0,8">
+      <TextBlock Classes="section" Text="{Binding ButtonLabel}" VerticalAlignment="Center" />
+    </Grid>
+    <Border Classes="panel" Padding="20,0" Name="PsButtonGroup">
       <StackPanel>
-        <Grid Classes="settingRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Hint}">
-          <StackPanel Classes="text" Margin="0,6">
-            <TextBlock Classes="label" Text="{Binding Title}" />
-            <TextBlock Classes="body" Text="{Binding Short, Converter={x:Static v:KeepLastWords.Instance}}" />
-          </StackPanel>
-          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Settings.ShortcutsEnabled}" OnContent="{x:Null}" OffContent="{x:Null}"
-                        AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Hint}" />
-        </Grid>
-        <Border Classes="divider" />
         <!-- PS alone: open the app (no game in front); independent of the shortcuts switch -->
         <Grid Classes="settingRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding OpenAppHint}">
           <StackPanel Classes="text" Margin="0,6">

@@ -85,6 +85,8 @@ public sealed class ShortcutProcessor
 	private volatile bool openOnTap;
 
 	private bool psHeld, comboUsed;
+	// A button without an action went down during this PS press: it is no longer "PS alone" (HoldPowersOff).
+	private bool otherPressed;
 	// No report since Reset yet, and whether PS was already down in the first one (it switched the controller on).
 	private bool noReportYet, psFromStart;
 	private long tapUntil;
@@ -151,7 +153,7 @@ public sealed class ShortcutProcessor
 	{
 		noReportYet = true;
 		psFromStart = false;
-		psHeld = comboUsed = tapPending = false;
+		psHeld = comboUsed = otherPressed = tapPending = false;
 		previous = masked = powerButton = PadButtons.None;
 		psDownWhileOff = false;
 		doublePress.Reset();
@@ -191,9 +193,11 @@ public sealed class ShortcutProcessor
 		psDownWhileOff = false;
 		const PadButtons dpad = PadButtons.DpadUp | PadButtons.DpadDown | PadButtons.DpadLeft | PadButtons.DpadRight;
 		PadButtons down = InputSnapshot.DecodeButtons(body[Buttons0], body[Buttons1], body[Buttons2]) & ButtonCombo.ChoosableBits;
+		// A consumed hat stays hidden until neutral, also when it jumps to another direction between two reports.
+		bool hatMasked = (masked & dpad) != 0;
 		masked &= down;
-		// Diagonals are not shortcuts. Keep a consumed hat hidden until neutral.
-		if ((masked & dpad) != 0) masked |= down & dpad;
+		if (hatMasked) masked |= down & dpad;
+		// Diagonals are not shortcuts.
 		if (((body[Buttons0] & HatMask) & 1) != 0) down &= ~dpad;
 		PadButtons pressed = down & ~previous;
 		previous = down;
@@ -204,7 +208,7 @@ public sealed class ShortcutProcessor
 			psHeld = true;
 			psFromStart = noReportYet;
 			psSince = now;
-			comboUsed = false;
+			comboUsed = otherPressed = false;
 			tapPending = false;
 			active = bindings;
 			combosActive = shortcuts;
@@ -248,12 +252,12 @@ public sealed class ShortcutProcessor
 				powerButton = PadButtons.None;
 				Triggered?.Invoke(ShortcutAction.PowerOff);
 			}
-			// Even an unassigned button cancels PS-alone power off without swallowing the button.
-			if ((hold || !shortcuts) && pressed != PadButtons.None)
+			// Even an unassigned button cancels PS-alone power off; neither it nor the PS tap is swallowed.
+			if (pressed != PadButtons.None)
 			{
-				comboUsed = true;
+				otherPressed = true;
 			}
-			if (ps && hold && !comboUsed && !psFromStart && time.GetElapsedTime(psSince, now) >= PsPowerOffHold)
+			if (ps && hold && !comboUsed && !otherPressed && !psFromStart && time.GetElapsedTime(psSince, now) >= PsPowerOffHold)
 			{
 				// Counts as a combo: once per press, and the release is not passed on.
 				comboUsed = true;
@@ -269,6 +273,7 @@ public sealed class ShortcutProcessor
 				else
 				{
 					PsTapDecision decision = !routeTap ? new(PsTapRoute.Game, "shortcuts off")
+						: !shortcuts && otherPressed ? new(PsTapRoute.Game, "pressed with another button")
 						: time.GetElapsedTime(psSince, now) <= OpenAppMaxHold
 						? RouteTap()
 						: new(PsTapRoute.Game, $"held too long (over {OpenAppMaxHold.TotalMilliseconds:F0} ms)");

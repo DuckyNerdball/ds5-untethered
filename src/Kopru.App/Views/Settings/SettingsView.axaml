@@ -507,38 +507,53 @@
           </DockPanel>
         </c:SettingsLayout>
 
-        <!-- Shortcuts: the switches; beside them the button combinations and under the switches the user's keyboard shortcut combos
-             (the list scrolls in its card) -->
+        <!-- Shortcuts: what the ø button does alone and under it the user's keyboard shortcut combos (the list scrolls in its card);
+             beside them the ø combinations with their switch -->
         <c:SettingsLayout IsVisible="{Binding IsShortcutsTab}">
           <v:ShortcutsPanel DataContext="{Binding Settings.ShortcutsPanel}" />
-          <DockPanel Classes="card" c:SettingsLayout.Column="1">
-            <TextBlock Classes="section" Text="{Binding ShortcutCombosLabel}" />
-            <Border Classes="panel" Padding="20,6">
-              <StackPanel DataContext="{Binding Settings.ShortcutsPanel}" x:DataType="vm:ShortcutsViewModel" Spacing="4">
+          <DockPanel Classes="card" c:SettingsLayout.Column="1" DataContext="{Binding Settings.ShortcutsPanel}" x:DataType="vm:ShortcutsViewModel">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Gap}" MinHeight="26" Margin="0,0,0,8">
+              <TextBlock Classes="section" Text="{Binding CombosLabel}" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Theme="{StaticResource QuietButton}" Classes="titleAction" Name="ResetBindingsButton" Content="{Binding ResetLabel}"
+                      Command="{Binding ResetBindingsCommand}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ResetLabel}" />
+            </Grid>
+            <Border Classes="panel" Padding="20,0" Name="ShortcutsGroup">
+              <StackPanel>
+                <!-- The switch of the combinations: only the rows under it are greyed out while it is off -->
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Hint}">
+                  <StackPanel Classes="text" Margin="0,6">
+                    <TextBlock Classes="label" Text="{Binding Title}" />
+                    <TextBlock Classes="body" Text="{Binding Short, Converter={x:Static v:KeepLastWords.Instance}}" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" Name="ShortcutsSwitch" IsChecked="{Binding Settings.ShortcutsEnabled}" OnContent="{x:Null}" OffContent="{x:Null}"
+                                AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Hint}" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding Rows}" IsEnabled="{Binding Settings.ShortcutsEnabled}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PsShortcutRow">
-                      <Grid ColumnDefinitions="*,Auto" Margin="0,4">
-                        <TextBlock Classes="body" VerticalAlignment="Center" Text="{Binding Label}" TextWrapping="Wrap" />
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, Mode=TwoWay}"
-                                  AutomationProperties.Name="{Binding Label}" Width="166">
-                          <ComboBox.Styles>
-                            <Style Selector="ComboBoxItem" x:DataType="vm:PsShortcutChoice">
-                              <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
-                            </Style>
-                          </ComboBox.Styles>
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PsShortcutChoice">
-                              <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                      </Grid>
+                      <StackPanel>
+                        <Border Classes="divider" />
+                        <Grid Classes="settingRowCompact44" ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="label" Text="{Binding Label}" TextWrapping="Wrap" />
+                          <ComboBox Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                                    AutomationProperties.Name="{Binding Label}" Width="{StaticResource ControlWidthPicker}" MaxDropDownHeight="320">
+                            <ComboBox.Styles>
+                              <Style Selector="ComboBoxItem" x:DataType="vm:PsShortcutChoice">
+                                <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+                              </Style>
+                            </ComboBox.Styles>
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="vm:PsShortcutChoice">
+                                <TextBlock Text="{Binding Label}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </Grid>
+                      </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Classes="body" Text="{Binding BindingHint}" TextWrapping="Wrap" />
-                <Button HorizontalAlignment="Right" Content="{Binding ResetLabel}" Command="{Binding ResetBindingsCommand}" />
+                <TextBlock Classes="body" Margin="0,10" Text="{Binding BindingHint, Converter={x:Static v:KeepLastWords.Instance}}" />
               </StackPanel>
             </Border>
           </DockPanel>

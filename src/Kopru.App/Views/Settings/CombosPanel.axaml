@@ -13,8 +13,9 @@
           <TextBlock Classes="body" Text="{Binding Short, Converter={x:Static v:KeepLastWords.Instance}}" />
           <TextBlock Classes="caption" Text="{Binding EmptyText, Converter={x:Static v:KeepLastWords.Instance}}" IsVisible="{Binding IsEmpty}" />
         </StackPanel>
-        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,0,4" IsVisible="{Binding HasItems}">
-          <ItemsControl ItemsSource="{Binding Items}" Name="ComboRows">
+        <!-- The scroll bar lies in the card's right padding, beside the rows' buttons -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,-14,4" IsVisible="{Binding HasItems}">
+          <ItemsControl ItemsSource="{Binding Items}" Name="ComboRows" Margin="0,0,14,0">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ComboItemViewModel">
                 <StackPanel>

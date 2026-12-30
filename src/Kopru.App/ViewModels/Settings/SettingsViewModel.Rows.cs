@@ -10,7 +10,6 @@ public sealed partial class SettingsViewModel
 	public string AppGroupLabel => Text.SettingsAppGroup();
 	public string NotifyControllerGroupLabel => Text.NotifyControllerGroup();
 	public string NotifyGamesGroupLabel => Text.NotifyGamesGroup();
-	public string ShortcutCombosLabel => Text.ShortcutCombosGroup();
 
 	public string StartWithWindowsShort => Text.StartWithWindowsShort();
 	public string KeepInTrayShort => Text.KeepInTrayShort();

@@ -387,7 +387,7 @@ public sealed class GameProfilePicker : ObservableObject
 // One line of the shortcuts legend.
 public sealed record ShortcutLegendItem(string Keys, string Does);
 
-// The controller shortcuts group (Settings): the switch and the legend.
+// The Shortcuts tab's PS button cards (Settings): what the button does alone, and the combinations with their switch.
 public sealed partial class ShortcutsViewModel : ViewModelBase
 {
 	public ShortcutsViewModel(SettingsState settings)
@@ -400,10 +400,16 @@ public sealed partial class ShortcutsViewModel : ViewModelBase
 			{
 				foreach (var row in Rows) row.Refresh();
 			}
+			if (e.PropertyName is nameof(SettingsState.PsBindings) or nameof(SettingsState.ShortcutsEnabled))
+			{
+				ResetBindingsCommand.NotifyCanExecuteChanged();
+			}
 		};
 	}
 
 	public SettingsState Settings { get; }
+	public string ButtonLabel => Text.PsButtonGroup();
+	public string CombosLabel => Text.ShortcutCombosGroup();
 	public string Title => Text.ShortcutsSection();
 	public string Hint => Text.ShortcutsHint();
 	public string Short => Text.ShortcutsShort();
@@ -417,7 +423,9 @@ public sealed partial class ShortcutsViewModel : ViewModelBase
 	public string ResetLabel => Text.ResetToDefault();
 	public string BindingHint => Text.PsBindingHint();
 
-	[RelayCommand]
+	private bool CanResetBindings => Settings.ShortcutsEnabled && Settings.PsBindings != ShortcutBindings.Default;
+
+	[RelayCommand(CanExecute = nameof(CanResetBindings))]
 	private void ResetBindings() => Settings.PsBindings = ShortcutBindings.Default;
 
 	public string HoldPowerOffLabel => Text.PsHoldPowerOff();

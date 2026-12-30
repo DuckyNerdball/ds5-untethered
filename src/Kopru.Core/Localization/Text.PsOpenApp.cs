@@ -4,6 +4,9 @@ namespace Kopru.Core.Localization;
 // "PS: Open The App", "Also In Games" and "PS: Hold To Turn Off" (Settings, Controller Shortcuts group).
 public static partial class Text
 {
+	// Settings, Shortcuts: the card with what the button does alone.
+	public static string PsButtonGroup(Language? l = null) => T(l, "Ps.ButtonGroup");
+
 	public static string PsOpenApp(Language? l = null) => T(l, "Ps.OpenApp");
 
 	public static string PsOpenAppHint(Language? l = null) => T(l, "Ps.OpenAppHint");

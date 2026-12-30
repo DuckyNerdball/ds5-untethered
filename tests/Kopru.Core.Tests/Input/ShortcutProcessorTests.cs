@@ -382,4 +382,54 @@ public class ShortcutProcessorTests
 		Assert.Equal(DsButton.None, bindings.PowerOff);
 		Assert.Equal(DsButton.None, bindings.HapticsDown);
 	}
+
+	// The D-pad rolled to another direction between two reports, without a neutral one, after PS was let go.
+	[Fact]
+	public void DpadUsedInACombo_StaysHiddenUntilNeutral_WhenItJumpsToAnotherDirection()
+	{
+		Step(Body(ps: true));
+		Step(Body(hat: 2, ps: true));
+		Assert.Equal(8, HatOf(Step(Body(hat: 2))));
+		Assert.Equal(8, HatOf(Step(Body(hat: 4))));
+		Assert.Equal(8, HatOf(Step(Body(hat: 7))));
+		Step(Body());
+		Assert.Equal(4, HatOf(Step(Body(hat: 4))));
+		Assert.Equal([ShortcutAction.NextProfile], fired);
+	}
+
+	// With "Hold To Turn Off" on, a button without an action stops the hold, but the PS tap is not lost.
+	[Fact]
+	public void HoldPowersOff_AnotherButtonStopsTheHold_ButThePsTapIsKept()
+	{
+		shortcuts.HoldPowersOff = true;
+		Step(Body(ps: true));
+		byte[] l1 = Body(ps: true);
+		l1[8] = 1;
+		Assert.Equal(1, Step(l1)[8]);
+		Step(Body(ps: true), 3000);
+		Assert.Empty(fired);
+		Assert.True(PsOf(Step(Body())));
+
+		// A short one is still a tap for TapRoute.
+		shortcuts.TapRoute = () => new(PsTapRoute.OpenApp, "test");
+		Step(Body(), 200);
+		Step(Body(ps: true));
+		Step(l1);
+		Assert.False(PsOf(Step(Body())));
+		Assert.Equal([ShortcutAction.OpenApp], fired);
+	}
+
+	// With the shortcuts off, PS pressed together with another button does not open the app; the game gets the tap.
+	[Fact]
+	public void StandaloneTap_WithAnotherButton_GoesToTheGame()
+	{
+		shortcuts.Enabled = false;
+		shortcuts.OpenOnTap = true;
+		shortcuts.TapRoute = () => new(PsTapRoute.OpenApp, "test");
+		Step(Body(ps: true));
+		Assert.Equal(2, HatOf(Step(Body(2, ps: true))));
+		Assert.True(PsOf(Step(Body())));
+		Assert.False(PsOf(Step(Body(), 110)));
+		Assert.Empty(fired);
+	}
 }

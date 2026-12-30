@@ -77,6 +77,8 @@ public static partial class Text
 
 	public static string PsBindingDown(Language? l = null) => T(l, "Shortcut.BindingDown");
 
+	public static string PsBindingDesktop(Language? l = null) => T(l, "Shortcut.BindingDesktop");
+
 	public static string PsBindingPower(Language? l = null) => T(l, "Shortcut.BindingPower");
 
 	public static string PsBindingHint(Language? l = null) => T(l, "Shortcut.BindingHint");

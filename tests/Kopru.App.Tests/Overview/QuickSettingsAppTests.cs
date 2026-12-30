@@ -364,6 +364,8 @@ public class QuickSettingsAppTests
 		Avalonia.Controls.Border group = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Border>()
 			.Single(b => b.Name == "ShortcutsGroup");
 		Assert.True(group.IsEffectivelyVisible);
+		Assert.Contains(Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(group).OfType<Avalonia.Controls.ToggleSwitch>(),
+			t => t.Name == "ShortcutsSwitch" && t.IsEffectivelyVisible);
 		window.Close();
 	}
 
