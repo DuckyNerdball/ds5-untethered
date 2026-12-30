@@ -1,8 +1,8 @@
 {
-  "version": "0.2.9",
-  "published": "2026-12-23",
-  "setup": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.9/DS5-Untethered-0.2.9-Update.exe", "sha256": "E6B0ED35749EA75B72FD2AD3DC3444E0FB0AE271D9392A99FC02E5C827886B3A", "size": 44182814 },
-  "zip": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.9/DS5-Untethered-0.2.9-win-x64-Portable.zip", "sha256": "5E26986C3C27DB449EB486D42F0B67B26BFAF11A41B5E42BE84797655AC11AEF", "size": 55584954 },
-  "page": "https://github.com/Midzer00/ds5-untethered/releases/tag/v0.2.9",
-  "notes": { "tr": "Uygulama artık Brezilya Portekizcesiyle de kullanılabiliyor. Çeviriyi bir gönüllü yaptı.", "en": "The app is now available in Brazilian Portuguese, translated by a volunteer." }
+  "version": "0.2.10",
+  "published": "2026-12-30",
+  "setup": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.10/DS5-Untethered-0.2.10-Update.exe", "sha256": "D5199695AA6FFDA59BFC4C22C9FB606EE057CA3DAD6EA5A95C0B6D67384BA67E", "size": 44192543 },
+  "zip": { "url": "https://github.com/Midzer00/ds5-untethered/releases/download/v0.2.10/DS5-Untethered-0.2.10-win-x64-Portable.zip", "sha256": "849E96A8F56AE987893CA8CAAA90C4E6B12873FF8F1EF3295DAF3F0F767736A1", "size": 55602534 },
+  "page": "https://github.com/Midzer00/ds5-untethered/releases/tag/v0.2.10",
+  "notes": { "tr": "Özelleştirilebilir ø kısayolları, God of War gibi oyunlarda tek basışın iki kez sayılmasını azaltan bir düzeltme ve bilgisayar yoğunken daha kesintisiz kumanda sesi.", "en": "Pick your own ø shortcuts, fewer double presses in games like God of War, steadier controller sound on a busy PC." }
 }
