@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Kopru.Core.Bluetooth;
 using Kopru.Core.Bridge;
+using Kopru.Core.Hid;
 using Kopru.Core.Protocol;
 using Kopru.Core.UsbIp;
 using Kopru.Core.Virtual;
@@ -232,6 +233,54 @@ public class InputRepeatTests(ITestOutputHelper output)
 		Assert.Equal(how == "disposed" ? 3 : how == "lost" ? 5 : 4, rig.Got.Count);
 	}
 
+	// On the cable a report comes every 4 ms: none is repeated in between, only when one is really late. Back on
+	// Bluetooth it is as before.
+	[Theory]
+	[InlineData(VirtualPadType.DualSense)]
+	[InlineData(VirtualPadType.DualShock4)]
+	public void OnTheCable_AReportEvery4Ms_IsNotRepeated_ALateOneIs(VirtualPadType type)
+	{
+		using Rig rig = new(type);
+		Assert.InRange(Play(false), 700, 1000);
+		Assert.Equal(0, Play(true));
+
+		// 20 ms without a report, on the cable and then on Bluetooth.
+		Assert.Equal([6.0, 12.0, 18.0], Gap(true));
+		Assert.Equal([3.5, 7.0, 10.5, 14.0, 17.5], Gap(false));
+		Assert.Equal(0, Play(true));
+
+		// Repeats among 1000 reports 4 ms apart, up to 0.75 ms early or late.
+		int Play(bool cable)
+		{
+			Random random = new(4);
+			((IInputRepeater)rig.Pad).InputOverCable(cable);
+			int before = rig.Got.Count;
+			double start = rig.Clock.Ms;
+			for (int i = 0; i < 1000; i++)
+			{
+				rig.Poll();
+				rig.Poll();
+				rig.Push(Cross, (byte)i);
+				rig.Run(start + (i + 1) * 4 + (i == 999 ? 0 : 0.25 * random.Next(-3, 4)));
+			}
+			return rig.Got.Count - before - 1000;
+		}
+
+		double[] Gap(bool cable)
+		{
+			((IInputRepeater)rig.Pad).InputOverCable(cable);
+			for (int i = 0; i < 10; i++)
+			{
+				rig.Poll();
+			}
+			int before = rig.Got.Count;
+			double start = rig.Clock.Ms;
+			rig.Push(Cross, 1);
+			rig.Run(start + 20);
+			return [.. rig.Got.Skip(before + 1).Select(g => Math.Round(g.Ms - start, 3))];
+		}
+	}
+
 	// Between two polls: the state as it is now, at once; a press and its release are both seen, in order.
 	[Theory]
 	[InlineData(VirtualPadType.DualSense)]
@@ -263,6 +312,51 @@ public class InputRepeatTests(ITestOutputHelper output)
 		rig.Poll();
 		rig.Poll();
 		Assert.Equal((4, Released), (rig.Got.Count, rig.Buttons(3)));
+	}
+
+	// A transfer that waited long for its report: the host was there all the time, so a press right after is not dropped.
+	[Theory]
+	[InlineData(VirtualPadType.DualSense)]
+	[InlineData(VirtualPadType.DualShock4)]
+	public void AHostWhoseTransferWaitedLong_WasNotAway(VirtualPadType type)
+	{
+		using Rig rig = new(type);
+		rig.Poll();
+		rig.Clock.Ms = 1000;
+		rig.Push(Released, 1);
+		Press();
+		Assert.Equal([Released, Cross, Released], Enumerable.Range(0, rig.Got.Count).Select(rig.Buttons));
+
+		// The same when the transfer that waited was answered by a repeat.
+		for (int i = 0; i < 3; i++)
+		{
+			rig.Poll();
+		}
+		rig.Clock.Ms = 2000;
+		rig.Push(Released, 4);
+		rig.Clock.Ms = 2150;
+		rig.Polls.Step();
+		rig.Clock.Ms = 2160;
+		rig.Polls.Step();
+		Assert.Equal(6, rig.Got.Count);
+		rig.Clock.Ms = 2300;
+		Press();
+		Assert.Equal([Cross, Released], Enumerable.Range(6, rig.Got.Count - 6).Select(rig.Buttons));
+
+		// Away for real since the last answer: the state now only.
+		rig.Clock.Ms += InputPolls.RepeatLimitMs + 1;
+		Press();
+		Assert.Equal((9, Released), (rig.Got.Count, rig.Buttons(8)));
+
+		// A press between two polls.
+		void Press()
+		{
+			rig.Push(Cross, 2);
+			rig.Push(Released, 3);
+			rig.Clock.Ms += 1;
+			rig.Poll();
+			rig.Poll();
+		}
 	}
 
 	[Fact]
@@ -309,6 +403,38 @@ public class InputRepeatTests(ITestOutputHelper output)
 		}
 		rig.Run(100);
 		Assert.Equal(3, rig.Got.Count);
+	}
+
+	// The bridge tells the pad which link each report came over, also when it changes during a session.
+	[Fact]
+	public void Bridge_FollowsTheLinkBetweenCableAndBluetooth()
+	{
+		using Rig rig = new(VirtualPadType.DualSense);
+		FakeLink bluetooth = new(), usb = new(Transport.Usb, UsbReports.OutputSize);
+		using BluetoothSession session = new(bluetooth);
+		using ControllerBridge bridge = new(session, rig.Pad);
+		session.Start();
+		for (int i = 0; i < 100; i++)
+		{
+			rig.Poll();
+		}
+		Assert.Equal(InputPolls.RepeatMs, FirstRepeat(bluetooth, FakeLink.Input(0, 1)));
+		session.AttachWired(usb);
+		Assert.Equal(InputPolls.CableRepeatMs, FirstRepeat(usb, Input(Released, 2)));
+		Assert.True(session.DetachWired("test"));
+		Assert.Equal(InputPolls.RepeatMs, FirstRepeat(bluetooth, FakeLink.Input(0, 3)));
+
+		// How long after a report from that link it is repeated.
+		double FirstRepeat(FakeLink link, byte[] report)
+		{
+			long inputs = bridge.Inputs;
+			int before = rig.Got.Count;
+			double start = rig.Clock.Ms;
+			link.Feed(report);
+			Assert.True(SpinWait.SpinUntil(() => bridge.Inputs == inputs + 1, 5000));
+			rig.Run(start + 10);
+			return rig.Got[before + 1].Ms - start;
+		}
 	}
 
 	// Games integrate the gyro over the sensor timestamp: the turn is the same with and without repeats.

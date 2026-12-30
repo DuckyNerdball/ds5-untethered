@@ -573,6 +573,7 @@ public sealed partial class ControllerBridge : IDisposable
 			GyroMouse?.Apply(transform.Gyro, input);
 		}
 		ApplyModThresholds(input);
+		(pad as IInputRepeater)?.InputOverCable(session.LastInputOverUsb);
 		pad.PushInput(report);
 		Interlocked.Increment(ref inputs);
 	}
@@ -1056,18 +1057,19 @@ public sealed partial class ControllerBridge : IDisposable
 		feedLogged = now;
 		(long count, long silentMs) = s.Cuts;
 		// A sender made since the sound began counts from 0.
-		(long Count, long SilentMs) cuts = count >= feedCuts.Count ? (count - feedCuts.Count, silentMs - feedCuts.SilentMs) : (count, silentMs);
-		Diagnostics.AppLog.Write($"bridge: speaker feed{LogSlot}: " + SpeakerFeedText(Time.GetElapsedTime(feedStarted, now).TotalMilliseconds,
+		(long Count, long SilentMs)? cuts = session.IsWiredAudio ? null : count >= feedCuts.Count ? (count - feedCuts.Count, silentMs - feedCuts.SilentMs) : (count, silentMs);
+		PadRequestLog.Write($"bridge: speaker feed{LogSlot}: " + SpeakerFeedText(Time.GetElapsedTime(feedStarted, now).TotalMilliseconds,
 			feedFrames * 1000.0 / Audio.SpeakerAudioSender.InputRate, feedLongestGapMs, cuts, Audio.SpeakerAudioSender.Milliseconds(s.Cushion), dualSense.ReadAudioTiming()));
 	}
 
 	// Whether the game's audio came complete and in time, and who was late if not (issue #37). Missing: the clock ran on but
 	// no audio came for it. The game's PC side is late when its transfers are (game audio transfers) while our completions
-	// and commands are not: ours late make the host's next transfer late too.
-	internal static string SpeakerFeedText(double wallMs, double audioMs, double longestGapMs, (long Count, long SilentMs) cuts, int cushionMs,
+	// and commands are not: ours late make the host's next transfer late too. cuts, cushionMs: the Bluetooth sender's; cuts
+	// is null while the sound goes to the controller's USB audio instead.
+	internal static string SpeakerFeedText(double wallMs, double audioMs, double longestGapMs, (long Count, long SilentMs)? cuts, int cushionMs,
 		(IsoTiming Iso, long SlowCommands, double SlowCommandWorstMs) timing) =>
 		string.Create(System.Globalization.CultureInfo.InvariantCulture,
-			$"{audioMs:0} ms of audio in {wallMs:0} ms ({Math.Max(0, wallMs - audioMs):0} ms missing, longest gap {longestGapMs:0} ms), {cuts.Count} cuts ({cuts.SilentMs} ms), cushion {cushionMs} ms; {timing.Iso.Completions} game audio transfers, host late {timing.Iso.HostLate} times (worst {timing.Iso.HostWorstMs} ms, {timing.Iso.CaughtUpMs} ms caught up, {timing.Iso.LostMs} ms lost); ours over {IsoFrameClock.SlowCompletionMs:0} ms: {timing.Iso.SlowCompletions} completions (worst {timing.Iso.CompletionWorstMs:0.0} ms), {timing.SlowCommands} commands (worst {timing.SlowCommandWorstMs:0.0} ms)");
+			$"{audioMs:0} ms of audio in {wallMs:0} ms ({Math.Max(0, wallMs - audioMs):0} ms missing, longest gap {longestGapMs:0} ms), {(cuts is { } c ? $"{c.Count} cuts ({c.SilentMs} ms), cushion {cushionMs} ms" : "played over USB audio")}; {timing.Iso.Completions} game audio transfers, host late {timing.Iso.HostLate} times (worst {timing.Iso.HostWorstMs} ms, {timing.Iso.CaughtUpMs} ms caught up, {timing.Iso.LostMs} ms lost); ours over {IsoFrameClock.SlowCompletionMs:0} ms: {timing.Iso.SlowCompletions} completions (worst {timing.Iso.CompletionWorstMs:0.0} ms), {timing.SlowCommands} commands (worst {timing.SlowCommandWorstMs:0.0} ms)");
 
 	// "buffer 38/43/51 ms min/target/max, rate trim +0.12 %": how full the speaker buffer stayed while the sound was sent
 	// (before each frame) and the clock correction at the end.
@@ -1089,15 +1091,16 @@ public sealed partial class ControllerBridge : IDisposable
 		return Audio.SpeakerAudioSender.LimitingText(ms, db);
 	}
 
+	// Called on the thread that relays the host's USB/IP commands: the file is written on another one.
 	private void LogSpeakerActivity(string line)
 	{
 		if (speakerActivityLines < SpeakerActivityLogLimit)
 		{
-			Diagnostics.AppLog.Write(line);
+			PadRequestLog.Write(line);
 		}
 		else if (speakerActivityLines == SpeakerActivityLogLimit)
 		{
-			Diagnostics.AppLog.Write($"bridge: speaker channel lines stop here ({SpeakerActivityLogLimit} written)");
+			PadRequestLog.Write($"bridge: speaker channel lines stop here ({SpeakerActivityLogLimit} written)");
 		}
 		speakerActivityLines++;
 	}

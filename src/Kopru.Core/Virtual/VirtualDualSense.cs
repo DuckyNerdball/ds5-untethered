@@ -110,6 +110,8 @@ public sealed class VirtualDualSense : IVirtualPad, IInputRepeater
 		polls.Push(report);
 	}
 
+	public void InputOverCable(bool cable) => polls.InputOverCable(cable);
+
 	public void InputLost() => polls.InputLost();
 
 	internal InputPolls Polls => polls;

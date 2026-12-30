@@ -1059,7 +1059,7 @@
   "Shortcut.KeysProfile": "ø + 方向键左 / 右",
   "Shortcut.ProfileBody": "配置方案 {index} · {name}",
   "Shortcut.ProfileTitle": "已切换配置方案",
-  "Shortcuts.Hint": "按住 ø 键，再按下方任意一个按键。游戏不会收到这组按键输入。在游戏中单独短按 ø 键，仍可触发游戏内的功能。",
+  "Shortcuts.Hint": "按住 ø 键，再按列表中的任意一个按键。游戏不会收到这两个按键。只有关闭“用 ø 键打开应用”或“游戏中也启用”时，单独短按 ø 键才会传给游戏。",
   "Shortcuts.Section": "手柄快捷键",
   "Shortcuts.Short": "按住 ø 键，再按列表中的一个按键。",
   "Show.GameAgain": "显示",

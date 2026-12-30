@@ -6,6 +6,15 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 
 ## English
 
+### 0.2.10 — 2026-12-28
+
+- **Your own ø shortcuts.** In Settings > Shortcuts you can now pick the button for each ø shortcut, or choose None to turn one off. Open The App and Hold To Turn Off work on their own, even with Controller Shortcuts off. If you had Controller Shortcuts off before, both start as off after the update, so nothing changes until you turn them on (#38, built by @Gagnofish, thank you!).
+- **One press stays one press.** In some games, such as God of War, one press could count as two when the Bluetooth signal came a little late. The app now repeats the last button state for a moment (discussion #44, thanks to @53omersait for the testing).
+- **Steadier sound from the controller.** When the PC is busy, less of the game's sound gets lost on the way to the controller's speaker or headphones. This should reduce the crackling in #37. If you still hear it, please tell us there.
+- **Vibration tab fixes.** The preview pictures now follow Punchy and Full Sound, and a supported game set to an Xbox controller shows the options that really work with it (#45, fixed by @hakanasora, thank you!).
+- **Zenless Zone Zero is easier to find on your PC.** The app also looks one folder deeper inside the folders you add under Games (#48, also by @hakanasora).
+- Brazilian Portuguese: "Report rate" keeps its English name, as the translator asked.
+
 ### 0.2.9 — 2026-12-23
 
 - **The app is now available in Brazilian Portuguese.** The translation was sent by a volunteer, @tmateus7, through the translation page. Thank you!
@@ -183,6 +192,15 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 ## Türkçe
 
 Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/Midzer00/ds5-untethered/releases) sayfasında.
+
+### 0.2.10 — 28.12.2026
+
+- **ø tuşu için kendi kısayollarınız.** Artık Ayarlar > Kısayollar bölümünde her ø kısayolu için bir tuş seçebilirsiniz. Bir kısayolu kapatmak için Yok'u seçin. Uygulamayı Aç ve Basılı Tutarak Kapat, Kumanda Kısayolları kapalıyken de çalışır. Kumanda Kısayolları'nı daha önce kapattıysanız bu iki ayar güncellemeden sonra kapalı gelir, siz açana kadar hiçbir şey değişmez (#38, geliştiren @Gagnofish'e teşekkürler!).
+- **Tek basış, tek komut.** God of War gibi bazı oyunlarda Bluetooth sinyali biraz gecikince tek basış iki kez sayılabiliyordu. Uygulama artık tuşun son durumunu kısa bir süre tekrar gönderiyor (#44 numaralı tartışma, testler için @53omersait'e teşekkürler).
+- **Kumandadan daha kesintisiz ses.** Bilgisayar yoğun çalışırken oyun sesi kumandanın hoparlörüne veya kulaklığa daha az kayıpla ulaşıyor. Bu değişikliğin #37'de bildirilen cızırtıyı azaltması gerekiyor. Cızırtıyı hâlâ duyuyorsanız lütfen oradan bize bildirin.
+- **Titreşim sekmesinde düzeltmeler.** Önizleme görselleri artık Sert ve Tüm Ses seçeneklerine göre değişiyor. Desteklenen bir oyunda Xbox kumandası seçiliyse yalnızca o kumandayla çalışan seçenekler gösteriliyor (#45, düzelten @hakanasora'ya teşekkürler!).
+- **Zenless Zone Zero'yu bulmak daha kolay.** Uygulama artık Oyunlar bölümüne eklediğiniz klasörlerin bir alt düzeyine de bakıyor (#48, bu değişikliği de @hakanasora yaptı).
+- Brezilya Portekizcesinde "Report rate", çevirmenin isteği üzerine İngilizce kaldı.
 
 ### 0.2.9 — 23.12.2026
 

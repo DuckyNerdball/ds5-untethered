@@ -1059,7 +1059,7 @@
   "Shortcut.KeysProfile": "ø + direcional esq. / dir.",
   "Shortcut.ProfileBody": "Perfil {index}: {name}",
   "Shortcut.ProfileTitle": "Perfil alterado",
-  "Shortcuts.Hint": "Segure o botão ø e aperte um dos botões abaixo. Durante um atalho, o jogo não vê o botão ø nem o botão usado; em um jogo, um toque curto simples no botão ø ainda chega ao jogo.",
+  "Shortcuts.Hint": "Segure o botão ø e aperte um dos botões da lista. O jogo não vê nenhum dos dois. Um toque curto só no botão ø chega ao jogo apenas quando \"ø: abrir o app\" ou \"Também nos jogos\" está desativado.",
   "Shortcuts.Section": "Atalhos do controle",
   "Shortcuts.Short": "Segure o botão ø e aperte um dos botões listados.",
   "Show.GameAgain": "Mostrar",

@@ -164,6 +164,77 @@ public class WiredAudioFramesTests
 		Assert.Equal(1000 / 32768f, output[0]);
 	}
 
+	// The game's 10 ms packets against 10.67 ms blocks, with a sound that is a tone of `hz`. The packets due from lateFromMs on
+	// come lateMs late, all at once. Returns what was played and the buffer level before each block.
+	private static (float[] Played, int[] Levels) PlayTone(double hz, int seconds, double lateFromMs = 0, double lateMs = 0)
+	{
+		WiredAudioFrames frames = new();
+		float[] output = new float[32 * WiredAudioFrames.Upsample * 4];
+		List<float> played = [];
+		List<int> levels = [];
+		long pushed = 0;
+		for (int block = 0; block * 512 < seconds * WiredAudioFrames.Rate; block++)
+		{
+			double now = block * 512 * 1000.0 / WiredAudioFrames.Rate;
+			for (double due = pushed / 48.0; due <= now && (due < lateFromMs || due >= lateFromMs + lateMs || now >= lateFromMs + lateMs); due = pushed / 48.0)
+			{
+				byte[] packet = new byte[480 * 8];
+				for (int i = 0; i < 480; i++, pushed++)
+				{
+					BinaryPrimitives.WriteInt16LittleEndian(packet.AsSpan(i * 8), Tone(hz, pushed));
+					BinaryPrimitives.WriteInt16LittleEndian(packet.AsSpan(i * 8 + 2), Tone(hz, pushed));
+				}
+				frames.PushSpeaker(packet);
+			}
+			levels.Add(frames.SpeakerBuffered);
+			frames.Build(new sbyte[32], new sbyte[32], output, 4);
+			for (int i = 0; i < 512; i++)
+			{
+				Assert.Equal(output[i * 4], output[i * 4 + 1]);
+				played.Add(output[i * 4]);
+			}
+		}
+		return ([.. played], [.. levels]);
+	}
+
+	private static short Tone(double hz, long frame) => (short)Math.Round(8000 * Math.Cos(2 * Math.PI * hz * frame / WiredAudioFrames.Rate));
+
+	[Fact]
+	public void Speaker_InTime_IsPlayedAsItCame()
+	{
+		(float[] played, int[] levels) = PlayTone(440, 30);
+
+		int start = Array.FindIndex(played, v => v != 0);
+		for (int i = start; i < played.Length; i++)
+		{
+			Assert.Equal(Tone(440, i - start) / 32768f, played[i]);
+		}
+		Assert.InRange(levels.Skip(10).Min(), WiredAudioFrames.SpeakerStartFrames - 512, WiredAudioFrames.SpeakerStartFrames);
+	}
+
+	// After a gap whose audio came late in one burst, the delay goes back to normal while the sound goes on without a jump
+	// in it, in volume or in pitch.
+	[Theory]
+	[InlineData(2000)]
+	[InlineData(8000)]
+	public void Speaker_ALateBurst_IsPlayedOffWithoutAJump(double hz)
+	{
+		(float[] played, int[] levels) = PlayTone(hz, 20, 3000, 100);
+
+		int normal = levels.Take(280).Skip(10).Min();
+		int late = levels.Skip(300).Take(150).Min(); // 3.2-4.8 s
+		Assert.InRange(late - normal, 40 * 48, 100 * 48);
+		Assert.InRange(levels.TakeLast(400).Min(), normal, WiredAudioFrames.SpeakerStartFrames + WiredAudioFrames.SpeakerTrimSlackFrames);
+
+		// y(n)^2 - y(n-1) y(n+1) = (A sin w)^2 for a steady tone: a click, a jump in phase or a dip would show at once.
+		double w = 2 * Math.PI * hz / WiredAudioFrames.Rate, steady = Math.Pow(8000 / 32768.0 * Math.Sin(w), 2);
+		int resumed = 3300 * 48;
+		for (int i = resumed; i < played.Length - 1; i++)
+		{
+			Assert.InRange((played[i] * (double)played[i] - played[i - 1] * (double)played[i + 1]) / steady, 0.95, 1.05);
+		}
+	}
+
 	[Fact]
 	public void Reset_ClearsSpeakerAudio_AndTheHapticsRamp()
 	{

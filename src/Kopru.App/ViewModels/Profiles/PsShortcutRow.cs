@@ -10,6 +10,9 @@ public sealed class PsShortcutChoice(PsShortcutRow row, DsButton button) : ViewM
 	public bool IsAvailable => row.Available(Button);
 	internal void Refresh() => OnPropertyChanged(nameof(IsAvailable));
 	public string Label => (Button == DsButton.None ? "" : "ø + ") + Text.ButtonName(Button);
+
+	// What screen readers say for the item.
+	public override string ToString() => Label;
 }
 
 public sealed class PsShortcutRow(ShortcutsViewModel owner, ShortcutAction action) : ViewModelBase

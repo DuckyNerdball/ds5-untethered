@@ -48,9 +48,12 @@ public interface IVirtualPad : IUsbIpDevice, IDisposable
 }
 
 // A pad that repeats the last input report to the host while the controller's next one is late (DualSense, DualShock 4;
-// see InputPolls). The bridge says when the controller is gone: no repeats then until its next real report.
+// see InputPolls). The bridge says when the controller is gone: no repeats then until its next real report; and whether
+// its reports come over the cable, where they are further apart.
 public interface IInputRepeater
 {
+	void InputOverCable(bool cable);
+
 	void InputLost();
 }
 

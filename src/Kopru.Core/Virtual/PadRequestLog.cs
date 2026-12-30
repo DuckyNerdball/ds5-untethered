@@ -76,6 +76,10 @@ public sealed class PadRequestLog
 		return done.Wait(timeout);
 	}
 
+	// A line of the bridge's for the app log from the pad's submit path (game audio), which must not wait for the file
+	// either; written in order with the pads' lines.
+	internal static void Write(string message) => Writer.Value.Add(() => Diagnostics.AppLog.Write(message));
+
 	// A control transfer on endpoint 0 and what the pad answered.
 	public void Control(byte[] setup, SubmitResult result)
 	{

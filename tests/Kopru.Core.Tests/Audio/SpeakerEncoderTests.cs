@@ -257,6 +257,7 @@ public partial class BridgeTests
 			{
 				SendAudio(pad, quiet);
 			}
+			Assert.True(PadRequestLog.Flush(TimeSpan.FromSeconds(5)));
 			string[] got;
 			lock (lines)
 			{
@@ -280,11 +281,14 @@ public partial class BridgeTests
 	[Fact]
 	public void SpeakerFeed_MissingAudioAndGapsAreLogged()
 	{
+		int relay = Environment.CurrentManagedThreadId;
 		ConcurrentQueue<string> lines = new();
 		void Watch(string line)
 		{
 			if (line.Contains("bridge: speaker feed (test feed): ", StringComparison.Ordinal))
 			{
+				// Not on the thread that relays the game's audio (this one here).
+				Assert.NotEqual(relay, Environment.CurrentManagedThreadId);
 				lines.Enqueue(line);
 			}
 		}
@@ -311,6 +315,7 @@ public partial class BridgeTests
 			Play(sound, 2, 85); // 150 ms missing
 			Play(new byte[sound.Length], ControllerBridge.SpeakerTailFrames / 480 + 1); // quiet again
 
+			Assert.True(PadRequestLog.Flush(TimeSpan.FromSeconds(5)));
 			string first = Assert.Single(lines);
 			Assert.Contains(": 2130 ms of audio in 2280 ms (150 ms missing, longest gap 85 ms), ", first, StringComparison.Ordinal);
 			Assert.Contains(" game audio transfers, host late ", first, StringComparison.Ordinal);
@@ -318,13 +323,60 @@ public partial class BridgeTests
 			// A sound that does not end is reported all the same, once per interval.
 			Play(sound, 2);
 			Play(sound, 1, (int)ControllerBridge.SpeakerFeedLogInterval.TotalMilliseconds);
+			Assert.True(PadRequestLog.Flush(TimeSpan.FromSeconds(5)));
 			Assert.Equal(2, lines.Count);
 			Play(sound, 5);
+			Assert.True(PadRequestLog.Flush(TimeSpan.FromSeconds(5)));
 			Assert.Equal(2, lines.Count);
 		}
 		finally
 		{
 			Diagnostics.AppLog.Written -= Watch;
+		}
+	}
+
+	// On the cable the controller's USB audio plays the sound: the Bluetooth sender's cuts and cushion say nothing then.
+	[Fact]
+	public void SpeakerFeed_OnTheCable_LeavesTheBluetoothSenderOut()
+	{
+		ConcurrentQueue<string> lines = new();
+		void Watch(string line)
+		{
+			if (line.Contains("bridge: speaker feed (cable test): ", StringComparison.Ordinal))
+			{
+				lines.Enqueue(line);
+			}
+		}
+		using BluetoothSession session = new(new FakeLink());
+		using VirtualDualSense pad = Pad();
+		using ControllerBridge bridge = new(session, pad) { SpeakerEnabled = true, LogSlot = " (cable test)" };
+		session.Speaker = new SpeakerAudioSender(new FakeOpusEncoder());
+		Diagnostics.AppLog.Written += Watch;
+		try
+		{
+			PlayOnce();
+			session.AttachWired(new FakeLink(Hid.Transport.Usb, UsbReports.OutputSize), new FakeWiredAudioSink());
+			PlayOnce();
+			Assert.True(session.DetachWired("test"));
+			PlayOnce();
+
+			Assert.True(PadRequestLog.Flush(TimeSpan.FromSeconds(5)));
+			Assert.Equal(3, lines.Count);
+			Assert.Equal([true, false, true], lines.Select(l => l.Contains(" cuts (", StringComparison.Ordinal) && l.Contains(", cushion ", StringComparison.Ordinal)));
+			Assert.Contains(" ms), played over USB audio; ", lines.ElementAt(1), StringComparison.Ordinal);
+		}
+		finally
+		{
+			Diagnostics.AppLog.Written -= Watch;
+		}
+
+		void PlayOnce()
+		{
+			SendAudio(pad, HapticsConverterTests.Audio(480, ch1: HapticsConverterTests.Tone(440, 0.5)));
+			for (int i = 0; i <= ControllerBridge.SpeakerTailFrames / 480; i++)
+			{
+				SendAudio(pad, new byte[480 * 8]);
+			}
 		}
 	}
 

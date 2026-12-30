@@ -796,8 +796,9 @@ public class MicHostTests
 	{
 		FakeLink link = new();
 		using BluetoothSession session = new(link);
+		// A clock that stands still: no repeat of the last report answers a transfer meant for the next one.
 		using VirtualDualSense pad = new(DeviceIdentity.Create(BridgeTests.Device, BridgeTests.Configuration, [0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0xC0, 0x00],
-			new Dictionary<int, string> { [1] = "S", [2] = "D" }, new Dictionary<byte, byte[]> { [0x05] = [0x05, 1, 2, 3] }));
+			new Dictionary<int, string> { [1] = "S", [2] = "D" }, new Dictionary<byte, byte[]> { [0x05] = [0x05, 1, 2, 3] }), VirtualDualSense.BusId, new ManualTime());
 		MicButton button = new();
 		int presses = 0;
 		button.Pressed += () => presses++;

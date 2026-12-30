@@ -23,6 +23,10 @@ internal sealed class InputPolls : IDisposable
 	// 1.3-1.8 ms, so nothing is repeated on a good link.
 	public const double RepeatMs = 3.5;
 
+	// The same while the controller is on the cable: its reports come every 4 ms, so RepeatMs would put a repeat between
+	// any two of them. Only one that is really late is worth a repeat there.
+	public const double CableRepeatMs = 6;
+
 	// Longer silence is no late report any more: a held button or stick must not run on. From then on the game sees none.
 	public const double RepeatLimitMs = 200;
 
@@ -62,10 +66,13 @@ internal sealed class InputPolls : IDisposable
 	private readonly bool threaded;
 
 	// The last answer (null: no real report yet), the counter's shift by the repeats so far, and when (NowMs) the last
-	// answer, the last real report and the last poll came.
+	// answer and the last real report came and when the host last polled or had a transfer waiting.
 	private byte[]? last;
 	private int shift;
 	private double answeredMs, realMs, polledMs = double.NegativeInfinity;
+
+	// RepeatMs, or CableRepeatMs while the controller is on the cable.
+	private double repeatMs = RepeatMs;
 
 	// The thread waits without a timer: nothing to repeat.
 	private bool idle = true;
@@ -109,6 +116,15 @@ internal sealed class InputPolls : IDisposable
 			}
 			waiting.Enqueue(new Poll(sequence, complete));
 			WakeForRepeats();
+		}
+	}
+
+	// Whether the controller's reports come over the cable from now on. A wait under way is not cut short.
+	public void InputOverCable(bool cable)
+	{
+		lock (gate)
+		{
+			repeatMs = cable ? CableRepeatMs : RepeatMs;
 		}
 	}
 
@@ -204,7 +220,7 @@ internal sealed class InputPolls : IDisposable
 	private void Answer(Poll poll, byte[] report, double now)
 	{
 		last = report;
-		answeredMs = now;
+		answeredMs = polledMs = now;
 		requests.InputDelivered();
 		poll.Complete(SubmitResult.In(report));
 	}
@@ -234,7 +250,7 @@ internal sealed class InputPolls : IDisposable
 	{
 		lock (gate)
 		{
-			double now = NowMs, due = answeredMs + RepeatMs;
+			double now = NowMs, due = answeredMs + repeatMs;
 			if (last == null || Math.Max(now, due) - realMs > RepeatLimitMs || (now >= due && waiting.Count == 0))
 			{
 				idle = true;
@@ -249,10 +265,11 @@ internal sealed class InputPolls : IDisposable
 			shift++;
 			last = repeat;
 			// On the grid while the thread is on time; after a stall from now, not a burst.
-			answeredMs = now - due < RepeatMs ? due : now;
+			answeredMs = now - due < repeatMs ? due : now;
+			polledMs = now;
 			requests.InputRepeated();
 			waiting.Dequeue().Complete(SubmitResult.In(repeat));
-			return answeredMs + RepeatMs;
+			return answeredMs + repeatMs;
 		}
 	}
 

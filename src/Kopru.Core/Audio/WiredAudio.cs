@@ -68,11 +68,28 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 	// Built frames without speaker sound after which the speaker counts as quiet (500 ms).
 	public const int SpeakerQuietAfterFrames = Rate / 2;
 
+	// A late burst (the game's audio caught up after a gap) or a clock that runs fast leaves more buffered than the start
+	// cushion, and all of it is latency. When even the lowest level of the last 2 s (SpeakerTrimWatchFrames) was more than
+	// 10 ms (SpeakerTrimSlackFrames) above the cushion, the surplus is played off: 1 % faster on average (1.5 % at most;
+	// the Bluetooth sender may use 2 %), one frame in SpeakerTrimSlowness, so 60 ms take 6 s.
+	public const int SpeakerTrimSlackFrames = Rate / 100;
+	public const int SpeakerTrimWatchFrames = Rate * 2;
+	public const int SpeakerTrimSlowness = 100;
+
+	// Frames on each side of a position between two frames that its value is interpolated from.
+	private const int TrimHalf = 16;
+
 	private const int Quiet = int.MaxValue / 2;
 
 	private readonly WiredAudioTuning tuning = tuning ?? WiredAudioTuning.Default;
 	private readonly object gate = new();
-	private readonly Queue<(short Left, short Right)> speaker = new();
+	// Speaker audio: a ring with room for the frames just played, which the interpolation still needs.
+	private readonly (short Left, short Right)[] speaker = new (short, short)[SpeakerMaxFrames + TrimHalf];
+	private int head, count;
+	// The lowest level seen before a block over the frames watched so far; the surplus being played off (0: none), the
+	// frames skipped of it, and the output frames done.
+	private int lowestLevel = int.MaxValue, watchedFrames;
+	private int trimFrames, trimSkipped, trimPos;
 	private float prevLeft, prevRight;
 	private bool speakerPlaying;
 	// Output frames built since the last PushSpeaker: the flush timer for a stale tail.
@@ -96,7 +113,7 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 		{
 			lock (gate)
 			{
-				return speaker.Count;
+				return count;
 			}
 		}
 	}
@@ -109,7 +126,7 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 		{
 			lock (gate)
 			{
-				return speakerPlaying || speaker.Count >= SpeakerStartFrames;
+				return speakerPlaying || count >= SpeakerStartFrames;
 			}
 		}
 	}
@@ -143,12 +160,12 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 			{
 				short left = BinaryPrimitives.ReadInt16LittleEndian(fourChannel16[i..]);
 				short right = BinaryPrimitives.ReadInt16LittleEndian(fourChannel16[(i + 2)..]);
-				if (speaker.Count >= SpeakerMaxFrames)
+				if (count >= SpeakerMaxFrames)
 				{
-					speaker.Dequeue();
+					SkipSpeaker();
 					droppedSpeakerFrames++;
 				}
-				speaker.Enqueue((left, right));
+				speaker[(head + count++) % speaker.Length] = (left, right);
 				if (Loud(left) || Loud(right))
 				{
 					speakerQuietFrames = 0;
@@ -217,6 +234,7 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 				releasing = false;
 			}
 			float lastL = prevL, lastR = prevR;
+			WatchSpeakerLevel(frames);
 			for (int j = 0; j < frames; j++)
 			{
 				int at = j * channels;
@@ -249,12 +267,13 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 				}
 				lastL = hl;
 				lastR = hr;
-				if (speakerPlaying && speaker.Count == 0)
+				if (speakerPlaying && count == 0)
 				{
 					speakerPlaying = false;
+					EndSpeakerTrim();
 					speakerUnderruns++;
 				}
-				if (!speakerPlaying && speaker.Count >= SpeakerStartFrames)
+				if (!speakerPlaying && count >= SpeakerStartFrames)
 				{
 					speakerPlaying = true;
 				}
@@ -262,7 +281,7 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 				bool sound = false;
 				if (speakerPlaying)
 				{
-					(short l16, short r16) = speaker.Dequeue();
+					(float l16, float r16) = NextSpeaker();
 					sl = l16 / 32768f;
 					sr = r16 / 32768f;
 					sound = Loud(l16) || Loud(r16);
@@ -299,11 +318,11 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 				prevRight = shapedRight[n - 1];
 			}
 			framesSincePush += frames;
-			if (!speakerPlaying && speaker.Count > 0 && framesSincePush > SpeakerFlushFrames)
+			if (!speakerPlaying && count > 0 && framesSincePush > SpeakerFlushFrames)
 			{
 				// A stale tail (left by an underrun, never enough to start again) is dropped, not played late.
-				droppedSpeakerFrames += speaker.Count;
-				speaker.Clear();
+				droppedSpeakerFrames += count;
+				count = 0;
 			}
 			return frames;
 		}
@@ -314,8 +333,9 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 	{
 		lock (gate)
 		{
-			speaker.Clear();
+			count = 0;
 			speakerPlaying = false;
+			EndSpeakerTrim();
 			framesSincePush = 0;
 			prevLeft = prevRight = 0;
 			fadeLength = fadePos = 0;
@@ -324,13 +344,90 @@ public sealed class WiredAudioFrames(WiredAudioTuning? tuning = null)
 		}
 	}
 
+	private void SkipSpeaker()
+	{
+		head = (head + 1) % speaker.Length;
+		count--;
+	}
+
+	// Before each block: a surplus that stayed for the whole watch is played off from here on.
+	private void WatchSpeakerLevel(int frames)
+	{
+		if (!speakerPlaying || trimFrames > 0)
+		{
+			return;
+		}
+		lowestLevel = Math.Min(lowestLevel, count);
+		watchedFrames += frames;
+		if (watchedFrames < SpeakerTrimWatchFrames)
+		{
+			return;
+		}
+		int surplus = lowestLevel - SpeakerStartFrames;
+		EndSpeakerTrim();
+		trimFrames = surplus > SpeakerTrimSlackFrames ? surplus : 0;
+	}
+
+	private void EndSpeakerTrim()
+	{
+		lowestLevel = int.MaxValue;
+		watchedFrames = trimFrames = trimSkipped = trimPos = 0;
+	}
+
+	// The next frame to play (16-bit scale). As buffered, except while a surplus is played off: then the position moves
+	// ahead of the frame count along a smooth curve by trimFrames in all, so the speed changes gradually, and it starts and
+	// ends on a whole frame.
+	private (float Left, float Right) NextSpeaker()
+	{
+		(float Left, float Right) next = speaker[head];
+		if (trimFrames > 0)
+		{
+			double x = ++trimPos / ((double)trimFrames * SpeakerTrimSlowness);
+			double ahead = trimFrames * (x * x * (3 - 2 * x)) - trimSkipped;
+			if (ahead >= 1 && count > 1)
+			{
+				SkipSpeaker();
+				trimSkipped++;
+				ahead--;
+			}
+			next = ahead > 0 && ahead < 1 ? SpeakerBetween(ahead) : speaker[head];
+			if (x >= 1)
+			{
+				EndSpeakerTrim();
+			}
+		}
+		SkipSpeaker();
+		return next;
+	}
+
+	// The sound at a position (0..1, both excluded) between the next buffered frame and the one after it: a windowed sinc,
+	// since a straight line between the two would dull and roughen high tones.
+	private (float Left, float Right) SpeakerBetween(double position)
+	{
+		double left = 0, right = 0, sum = 0;
+		for (int k = 1 - TrimHalf; k <= TrimHalf; k++)
+		{
+			double x = position - k, u = x / TrimHalf;
+			// sin(pi x) is the same for every k but for its sign, so it drops out of the division by the sum.
+			double weight = (k % 2 == 0 ? 1 : -1) * (1 - u * u) * (1 - u * u) / x;
+			sum += weight;
+			if (k < count)
+			{
+				(short l, short r) = speaker[(head + k + speaker.Length) % speaker.Length];
+				left += l * weight;
+				right += r * weight;
+			}
+		}
+		return ((float)(left / sum), (float)(right / sum));
+	}
+
 	private float Shape(sbyte sample)
 	{
 		float v = Math.Clamp(sample / 127f * tuning.HapticsGain, -1f, 1f);
 		return tuning.Limit is { } ceiling ? WiredHapticsLimiter.Apply(v, ceiling) : v;
 	}
 
-	private static bool Loud(short sample) => sample >= SpeakerSoundLevel || sample <= -SpeakerSoundLevel;
+	private static bool Loud(float sample) => sample >= SpeakerSoundLevel || sample <= -SpeakerSoundLevel;
 }
 
 // Keeps the endpoint's queued audio near a target without whole-block jumps: every written block is nudged a few
