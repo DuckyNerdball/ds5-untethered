@@ -276,6 +276,76 @@ public partial class BridgeTests
 		}
 	}
 
+	// The line that tells a lossy or late game feed from our own delays (issue #37), at a sound's end and while one goes on.
+	[Fact]
+	public void SpeakerFeed_MissingAudioAndGapsAreLogged()
+	{
+		ConcurrentQueue<string> lines = new();
+		void Watch(string line)
+		{
+			if (line.Contains("bridge: speaker feed (test feed): ", StringComparison.Ordinal))
+			{
+				lines.Enqueue(line);
+			}
+		}
+		FakeLink link = new();
+		SimulatedClock time = new();
+		long at = time.GetTimestamp(), ms = time.TimestampFrequency / 1000;
+		using BluetoothSession session = new(link);
+		using VirtualDualSense pad = Pad();
+		using ControllerBridge bridge = new(session, pad) { SpeakerEnabled = true, Time = time, LogSlot = " (test feed)" };
+		session.Speaker = new SpeakerAudioSender(new FakeOpusEncoder());
+		byte[] sound = HapticsConverterTests.Audio(480, ch1: HapticsConverterTests.Tone(440, 0.5));
+		void Play(byte[] audio, int packets, int everyMs = 10)
+		{
+			for (int i = 0; i < packets; i++)
+			{
+				time.Set(at += everyMs * ms);
+				SendAudio(pad, audio);
+			}
+		}
+		Diagnostics.AppLog.Written += Watch;
+		try
+		{
+			Play(sound, 11); // 100 ms after the first packet
+			Play(sound, 2, 85); // 150 ms missing
+			Play(new byte[sound.Length], ControllerBridge.SpeakerTailFrames / 480 + 1); // quiet again
+
+			string first = Assert.Single(lines);
+			Assert.Contains(": 2130 ms of audio in 2280 ms (150 ms missing, longest gap 85 ms), ", first, StringComparison.Ordinal);
+			Assert.Contains(" game audio transfers, host late ", first, StringComparison.Ordinal);
+
+			// A sound that does not end is reported all the same, once per interval.
+			Play(sound, 2);
+			Play(sound, 1, (int)ControllerBridge.SpeakerFeedLogInterval.TotalMilliseconds);
+			Assert.Equal(2, lines.Count);
+			Play(sound, 5);
+			Assert.Equal(2, lines.Count);
+		}
+		finally
+		{
+			Diagnostics.AppLog.Written -= Watch;
+		}
+	}
+
+	[Fact]
+	public void SpeakerFeedText_IsTheSameInEveryLanguage()
+	{
+		System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+		System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+		try
+		{
+			Assert.Equal("39980 ms of audio in 48123 ms (8143 ms missing, longest gap 186 ms), 68 cuts (3200 ms), cushion 107 ms; "
+				+ "4000 game audio transfers, host late 320 times (worst 184 ms, 5200 ms caught up, 410 ms lost); "
+				+ "ours over 5 ms: 2 completions (worst 7.1 ms), 1 commands (worst 9.5 ms)",
+				ControllerBridge.SpeakerFeedText(48123.4, 39980, 186.2, (68, 3200), 107, (new IsoTiming(4000, 320, 184, 5200, 410, 2, 7.1), 1, 9.5)));
+		}
+		finally
+		{
+			System.Globalization.CultureInfo.CurrentCulture = before;
+		}
+	}
+
 	[Fact]
 	public void Speaker_OnlyHapticsChannels_SendNothingToTheSpeaker()
 	{

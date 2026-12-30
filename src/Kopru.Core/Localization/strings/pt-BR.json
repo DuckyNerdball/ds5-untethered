@@ -1132,7 +1132,7 @@
   "Tester.Options": "Opções",
   "Tester.Outputs": "Testes de saída",
   "Tester.OutputsHint": "A leitura ao vivo pode pausar brevemente enquanto um teste é executado.",
-  "Tester.ReportRate": "Taxa de pacotes",
+  "Tester.ReportRate": "Report rate",
   "Tester.Right": "Direita",
   "Tester.RightFn": "Fn direito",
   "Tester.RightPaddle": "Paddle direito",

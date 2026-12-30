@@ -124,7 +124,6 @@ public sealed class UsbIpServer : IAsyncDisposable
 		using TcpClient owned = client;
 		client.NoDelay = true;
 		NetworkStream stream = client.GetStream();
-		SemaphoreSlim writeGate = new(1, 1);
 		bool imported = false;
 		try
 		{
@@ -150,29 +149,7 @@ public sealed class UsbIpServer : IAsyncDisposable
 			await stream.WriteAsync((byte[])[.. UsbIpWire.OpHeader(UsbIpCodes.OpRepImport, 0), .. device.Info.Encode(withInterfaces: false)], stop.Token);
 			imported = true;
 			Imported?.Invoke();
-
-			ConcurrentDictionary<uint, SubmitCommand> pending = new();
-			while (!stop.IsCancellationRequested)
-			{
-				object command = await UsbIpWire.ReadCommandAsync(stream, stop.Token);
-				if (command is SubmitCommand submit)
-				{
-					pending[submit.Sequence] = submit;
-					Watch(submit);
-					device.Submit(submit, result =>
-					{
-						if (pending.TryRemove(submit.Sequence, out _))
-						{
-							_ = SendAsync(stream, writeGate, UsbIpWire.RetSubmit(submit, result));
-						}
-					});
-				}
-				else if (command is UnlinkCommand unlink)
-				{
-					bool cancelled = pending.TryRemove(unlink.TargetSequence, out _) && device.Unlink(unlink.TargetSequence);
-					await SendAsync(stream, writeGate, UsbIpWire.RetUnlink(unlink, cancelled ? UsbIpCodes.ConnectionReset : 0));
-				}
-			}
+			await RelayAsync(client, stream);
 		}
 		catch (Exception)
 		{
@@ -188,20 +165,74 @@ public sealed class UsbIpServer : IAsyncDisposable
 		}
 	}
 
-	private static async Task SendAsync(NetworkStream stream, SemaphoreSlim gate, byte[] message)
+	// Relays an imported connection on a high priority thread of its own until it ends. On the thread pool (normal
+	// priority) a game with busier threads on every core held each command back for tens of ms, and the game's audio with
+	// it (issue #37).
+	private async Task RelayAsync(TcpClient client, NetworkStream stream)
 	{
-		await gate.WaitAsync();
+		// Disposing the server closes the connection: that ends a read waiting for the host (a mere shutdown does not).
+		using CancellationTokenRegistration ending = stop.Token.Register(client.Close);
+		// What follows the relay (the device's release) stays off the relay's thread.
+		TaskCompletionSource ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		Thread thread = new(() =>
+		{
+			try
+			{
+				Relay(stream);
+			}
+			catch (Exception)
+			{
+				// The connection ends (see ServeAsync).
+			}
+			ended.SetResult();
+		}) { Name = "USB/IP commands", IsBackground = true, Priority = ThreadPriority.Highest };
+		thread.Start();
+		await ended.Task;
+	}
+
+	private void Relay(NetworkStream stream)
+	{
+		object writeGate = new();
+		ConcurrentDictionary<uint, SubmitCommand> pending = new();
+		while (!stop.IsCancellationRequested)
+		{
+			object command = UsbIpWire.ReadCommand(stream);
+			if (command is SubmitCommand submit)
+			{
+				pending[submit.Sequence] = submit;
+				Watch(submit);
+				device.Submit(submit, result =>
+				{
+					if (pending.TryRemove(submit.Sequence, out _))
+					{
+						_ = SendAsync(stream, writeGate, UsbIpWire.RetSubmit(submit, result));
+					}
+				});
+			}
+			else if (command is UnlinkCommand unlink)
+			{
+				bool cancelled = pending.TryRemove(unlink.TargetSequence, out _) && device.Unlink(unlink.TargetSequence);
+				_ = SendAsync(stream, writeGate, UsbIpWire.RetUnlink(unlink, cancelled ? UsbIpCodes.ConnectionReset : 0));
+			}
+		}
+	}
+
+	// Hands the message to the socket on the calling thread, without waiting for the host to take it: a send still under
+	// way does not hold back the next one (the socket keeps their order), and no pool thread has to run in between.
+	private static async Task SendAsync(NetworkStream stream, object gate, byte[] message)
+	{
 		try
 		{
-			await stream.WriteAsync(message);
+			ValueTask sending;
+			lock (gate)
+			{
+				sending = stream.WriteAsync(message);
+			}
+			await sending;
 		}
 		catch (Exception)
 		{
 			// The read loop notices the closed connection.
-		}
-		finally
-		{
-			gate.Release();
 		}
 	}
 }

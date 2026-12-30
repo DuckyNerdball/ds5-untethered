@@ -21,9 +21,10 @@ public class VirtualDualSenseTests
 		7, 5, 0x84, 3, 64, 0, 6,
 	];
 
-	private static VirtualDualSense Create() => new(DeviceIdentity.Create(Device, Configuration, [0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0xC0, 0x00],
+	// inputTime: with a clock given, the pad repeats no input by itself.
+	private static VirtualDualSense Create(TimeProvider? inputTime = null) => new(DeviceIdentity.Create(Device, Configuration, [0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0xC0, 0x00],
 		new Dictionary<int, string> { [1] = "Sony Interactive Entertainment", [2] = "DualSense Wireless Controller" },
-		new Dictionary<byte, byte[]> { [0x05] = [0x05, 1, 2, 3], [0x09] = [0x09, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 7] }));
+		new Dictionary<byte, byte[]> { [0x05] = [0x05, 1, 2, 3], [0x09] = [0x09, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 7] }), VirtualDualSense.BusId, inputTime);
 
 	private static SubmitCommand Command(uint seq, uint direction, uint endpoint, byte[]? setup = null, byte[]? data = null, IsoPacket[]? packets = null, int startFrame = 0) =>
 		new(seq, 0, direction, endpoint, 0, data?.Length ?? 64, startFrame, packets?.Length ?? -1, 1, setup ?? new byte[8], data ?? [], packets ?? []);
@@ -79,7 +80,7 @@ public class VirtualDualSenseTests
 	[Fact]
 	public void InterruptIn_WaitsForInput_AndCanBeUnlinked()
 	{
-		using VirtualDualSense pad = Create();
+		using VirtualDualSense pad = Create(TimeProvider.System);
 		List<byte[]> answered = [];
 		pad.Submit(Command(10, UsbIpCodes.DirIn, VirtualDualSense.HidInEndpoint), r => answered.Add(r.Data));
 		pad.Submit(Command(11, UsbIpCodes.DirIn, VirtualDualSense.HidInEndpoint), r => answered.Add(r.Data));
@@ -147,6 +148,45 @@ public class VirtualDualSenseTests
 		using VirtualDualSense pad = Create();
 		Run(pad, [0x01, 11, 1, 0, 1, 0, 0, 0]);
 		Assert.Equal(1, pad.AlternateSetting(1));
+	}
+
+	// The game's audio stream closed and opened again (SET_INTERFACE on interface 1): it starts from now, not from where
+	// the old one ended.
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void AudioStreamOpenedAgain_StartsFromNow(bool dualShock4)
+	{
+		using IVirtualPad pad = dualShock4 ? new VirtualDualShock4() : Create();
+		IsoPacket[] packets = Enumerable.Range(0, 10).Select(i => new IsoPacket(i * 128, 128, 0, 0)).ToArray();
+		int Play(uint seq)
+		{
+			int? start = null;
+			pad.Submit(Command(seq, UsbIpCodes.DirOut, VirtualDualSense.AudioOutEndpoint, data: new byte[1280], packets: packets), r => start = r.StartFrame);
+			Assert.True(SpinWait.SpinUntil(() => start != null, 2000));
+			return start!.Value;
+		}
+		int first = Play(1);
+		Thread.Sleep(30);
+		pad.Submit(Command(2, UsbIpCodes.DirOut, 0, setup: [0x01, 11, 0, 0, 1, 0, 0, 0]), _ => { });
+		pad.Submit(Command(3, UsbIpCodes.DirOut, 0, setup: [0x01, 11, 1, 0, 1, 0, 0, 0]), _ => { });
+
+		Assert.True(Play(4) >= first + 10 + 25);
+	}
+
+	[Fact]
+	public void AudioTiming_CountsCommandsThatHeldUpTheNextOne()
+	{
+		using VirtualDualSense pad = Create();
+		pad.Submit(Command(1, UsbIpCodes.DirOut, VirtualDualSense.HidOutEndpoint, data: [0x02, 0x04]), _ => { });
+		pad.OutputReceived += _ => Thread.Sleep(20); // a slow write to the controller
+		pad.ReadAudioTiming();
+		pad.Submit(Command(2, UsbIpCodes.DirOut, VirtualDualSense.HidOutEndpoint, data: [0x02, 0x04]), _ => { });
+
+		(_, long slow, double worst) = pad.ReadAudioTiming();
+		Assert.Equal(1, slow);
+		Assert.True(worst > 10);
+		Assert.Equal(0, pad.ReadAudioTiming().SlowCommands);
 	}
 
 	[Fact]

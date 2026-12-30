@@ -47,6 +47,13 @@ public interface IVirtualPad : IUsbIpDevice, IDisposable
 	event Action? HostReleased;
 }
 
+// A pad that repeats the last input report to the host while the controller's next one is late (DualSense, DualShock 4;
+// see InputPolls). The bridge says when the controller is gone: no repeats then until its next real report.
+public interface IInputRepeater
+{
+	void InputLost();
+}
+
 // A pad that has something to tell the host before it is unplugged (the experimental Xbox One pad's "powering off"
 // status). The bridge awaits it just before detaching; pads without it are unplugged as before.
 public interface IUnplugNotice

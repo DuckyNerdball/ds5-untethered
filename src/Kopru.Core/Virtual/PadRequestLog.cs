@@ -19,7 +19,7 @@ namespace Kopru.Core.Virtual;
 //   virtual DS4 1-1: GET_REPORT feature 0x05 [A1 01 0305 0003 len 41] -> stalled
 //   virtual DS4 1-1: first IN poll on endpoint 4
 //   virtual DS4 1-1: first output report 0x05, 32 bytes (interrupt OUT)
-//   virtual DS4 1-1: summary after 10 s: 10.0 s, IN polls 2500 (250/s), input reports 2499, output reports 120
+//   virtual DS4 1-1: summary after 10 s: 10.0 s, IN polls 2500 (250/s), input reports 2499 (+31 repeated), output reports 120
 //     (interrupt 120, SET_REPORT 0), control requests 85 (stalled 0, distinct 31)
 public sealed class PadRequestLog
 {
@@ -50,11 +50,11 @@ public sealed class PadRequestLog
 
 	private long startMs = Unset;
 
-	private long inPolls, inputs, outInterrupt, outSetReport, controls, stalls;
+	private long inPolls, inputs, repeats, outInterrupt, outSetReport, controls, stalls;
 
 	private int firstPollLogged, firstOutputLogged, earlyLogged;
 
-	private readonly record struct Counts(long StartMs, long NowMs, long InPolls, long Inputs, long OutInterrupt, long OutSetReport, long Controls,
+	private readonly record struct Counts(long StartMs, long NowMs, long InPolls, long Inputs, long Repeats, long OutInterrupt, long OutSetReport, long Controls,
 		long Stalls, int Distinct);
 
 	// pad: "DS4", "DualSense"; hidInterface: the HID interface number (class requests to it are HID, others audio); sink:
@@ -134,6 +134,9 @@ public sealed class PadRequestLog
 	// An input report handed to a waiting IN transfer. No lock.
 	public void InputDelivered() => Interlocked.Increment(ref inputs);
 
+	// The last input report handed out once more because no new one had come (InputPolls); not among the input reports.
+	public void InputRepeated() => Interlocked.Increment(ref repeats);
+
 	// An output report from the host, by interrupt OUT or SET_REPORT.
 	public void Output(byte[] data, bool interrupt)
 	{
@@ -163,6 +166,7 @@ public sealed class PadRequestLog
 			Interlocked.Exchange(ref startMs, Unset);
 			Interlocked.Exchange(ref inPolls, 0);
 			Interlocked.Exchange(ref inputs, 0);
+			Interlocked.Exchange(ref repeats, 0);
 			Interlocked.Exchange(ref outInterrupt, 0);
 			Interlocked.Exchange(ref outSetReport, 0);
 			Interlocked.Exchange(ref controls, 0);
@@ -199,7 +203,7 @@ public sealed class PadRequestLog
 		{
 			distinct = seen.Count;
 		}
-		return new Counts(Interlocked.Read(ref startMs), now, Interlocked.Read(ref inPolls), Interlocked.Read(ref inputs),
+		return new Counts(Interlocked.Read(ref startMs), now, Interlocked.Read(ref inPolls), Interlocked.Read(ref inputs), Interlocked.Read(ref repeats),
 			Interlocked.Read(ref outInterrupt), Interlocked.Read(ref outSetReport), Interlocked.Read(ref controls), Interlocked.Read(ref stalls), distinct);
 	}
 
@@ -207,8 +211,9 @@ public sealed class PadRequestLog
 	{
 		double seconds = c.StartMs == Unset ? 0 : Math.Max(0, c.NowMs - c.StartMs) / 1000.0;
 		double rate = seconds > 0 ? c.InPolls / seconds : 0;
+		string repeated = c.Repeats > 0 ? string.Create(CultureInfo.InvariantCulture, $" (+{c.Repeats} repeated)") : "";
 		return string.Create(CultureInfo.InvariantCulture,
-			$"{label}: {seconds:0.0} s, IN polls {c.InPolls} ({rate:0}/s), input reports {c.Inputs}, output reports {c.OutInterrupt + c.OutSetReport} " +
+			$"{label}: {seconds:0.0} s, IN polls {c.InPolls} ({rate:0}/s), input reports {c.Inputs}{repeated}, output reports {c.OutInterrupt + c.OutSetReport} " +
 			$"(interrupt {c.OutInterrupt}, SET_REPORT {c.OutSetReport}), control requests {c.Controls} (stalled {c.Stalls}, distinct {c.Distinct})");
 	}
 

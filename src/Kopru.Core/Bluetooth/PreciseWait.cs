@@ -52,6 +52,19 @@ public static class PreciseWait
 	// The method used before: 1 ms timer resolution while active, sleep, then spin.
 	public static IPreciseWait CreateFallback() => new FallbackWait();
 
+	// The wait a pad's timing thread uses: what its factory setting gives (null: Create), the fallback when that fails.
+	internal static IPreciseWait CreateOrFallback(Func<Func<IPreciseWait>?> factory)
+	{
+		try
+		{
+			return (factory() ?? Create)();
+		}
+		catch (Exception)
+		{
+			return CreateFallback();
+		}
+	}
+
 	public static string Name(IPreciseWait wait) => wait.HighResolution ? "high-resolution" : "fallback";
 
 	internal static void Spin(long timestamp, long maxTicks)

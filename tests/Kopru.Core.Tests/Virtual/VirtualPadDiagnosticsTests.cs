@@ -81,7 +81,8 @@ public class VirtualPadDiagnosticsTests
 	public void Ds4_SessionSummary_CountsPollsInputsOutputsAndStalls_OnRelease()
 	{
 		List<string> lines = [];
-		using VirtualDualShock4 pad = new() { Log = lines.Add };
+		// A clock of its own: no input repeats that would be counted too.
+		using VirtualDualShock4 pad = new(VirtualDualShock4.BusId, null, TimeProvider.System) { Log = lines.Add };
 		pad.Submit(Command(1, UsbIpCodes.DirIn, VirtualDualShock4.InEndpoint), _ => { });
 		pad.Submit(Command(2, UsbIpCodes.DirIn, VirtualDualShock4.InEndpoint), _ => { });
 		pad.PushInput(new byte[64]);

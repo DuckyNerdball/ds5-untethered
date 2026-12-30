@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Diagnostics;
 using System.Text;
 using Kopru.Core.UsbIp;
 
@@ -7,7 +8,7 @@ namespace Kopru.Core.Virtual;
 // A wired DualSense made of software, served over USB/IP: answers the host's control requests from the captured
 // identity, hands games' output (triggers, lights, rumble) and audio (speaker + haptics, 4 channels) to the app, and
 // gives games the input the app pushes. Isochronous audio is paced on a 1 ms frame clock, as a real bus would.
-public sealed class VirtualDualSense : IVirtualPad
+public sealed class VirtualDualSense : IVirtualPad, IInputRepeater
 {
 	public const string BusId = "1-1";
 
@@ -32,7 +33,7 @@ public sealed class VirtualDualSense : IVirtualPad
 
 	private readonly object gate = new();
 
-	private readonly Queue<(uint Sequence, Action<SubmitResult> Complete)> inputWaiting = new();
+	private readonly InputPolls polls;
 
 	private readonly IsoFrameClock iso;
 
@@ -47,7 +48,17 @@ public sealed class VirtualDualSense : IVirtualPad
 
 	private byte[] latestInput;
 
-	public VirtualDualSense(DeviceIdentity identity, string busId = BusId)
+	// Commands whose handling here held the host's next one back longer than IsoFrameClock.SlowCompletionMs, and the
+	// longest (ms), since ReadAudioTiming.
+	private long slowCommands;
+	private double slowCommandWorst;
+
+	public VirtualDualSense(DeviceIdentity identity, string busId = BusId) : this(identity, busId, null)
+	{
+	}
+
+	// inputTime: a clock the test moves; it then calls Polls.Step itself (null: the real one, on a thread).
+	internal VirtualDualSense(DeviceIdentity identity, string busId, TimeProvider? inputTime)
 	{
 		this.identity = identity;
 		latestInput = new byte[64];
@@ -59,6 +70,7 @@ public sealed class VirtualDualSense : IVirtualPad
 			(ushort)(d[12] | (d[13] << 8)), d[4], d[5], d[6], identity.ConfigurationDescriptor[5], d[17], identity.Interfaces());
 		iso = new IsoFrameClock("Virtual DualSense frames", () => PreciseWaitFactory);
 		requests = new PadRequestLog("DualSense", busId, HidInterface, () => Log);
+		polls = new InputPolls("Virtual DualSense input", AdvanceCounter, Buttons, requests, () => PreciseWaitFactory, inputTime, inputTime == null);
 		fillMic = data => Mic?.Fill(data, MicChannels);
 	}
 
@@ -91,23 +103,59 @@ public sealed class VirtualDualSense : IVirtualPad
 	public void PushInput(ReadOnlySpan<byte> usbInputReport)
 	{
 		byte[] report = usbInputReport.ToArray();
-		(uint, Action<SubmitResult>)? waiting = null;
 		lock (gate)
 		{
 			latestInput = report;
-			if (inputWaiting.Count > 0)
-			{
-				waiting = inputWaiting.Dequeue();
-			}
 		}
-		if (waiting is { } w)
+		polls.Push(report);
+	}
+
+	public void InputLost() => polls.InputLost();
+
+	internal InputPolls Polls => polls;
+
+	// Byte 7 of report 0x01 counts the reports.
+	private static void AdvanceCounter(byte[] report, int by)
+	{
+		if (report.Length > 7)
 		{
-			requests.InputDelivered();
-			w.Item2(SubmitResult.In(report));
+			report[7] = (byte)(report[7] + by);
 		}
 	}
 
+	// Bytes 8-10: D-pad and buttons.
+	private static int Buttons(byte[] report) => report.Length > 10 ? report[8] | (report[9] << 8) | (report[10] << 16) : 0;
+
 	public void Submit(SubmitCommand command, Action<SubmitResult> complete)
+	{
+		long started = Stopwatch.GetTimestamp();
+		Handle(command, complete);
+		double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+		if (ms > IsoFrameClock.SlowCompletionMs)
+		{
+			lock (gate)
+			{
+				slowCommands++;
+				slowCommandWorst = Math.Max(slowCommandWorst, ms);
+			}
+		}
+	}
+
+	// How the game audio's transfers kept up since the last call, and the commands that took long here (such as an output
+	// report written to the controller on the way). Diagnostics.
+	public (IsoTiming Iso, long SlowCommands, double SlowCommandWorstMs) ReadAudioTiming()
+	{
+		IsoTiming timing = iso.ReadTiming();
+		lock (gate)
+		{
+			(IsoTiming, long, double) result = (timing, slowCommands, slowCommandWorst);
+			slowCommands = 0;
+			slowCommandWorst = 0;
+			return result;
+		}
+	}
+
+	private void Handle(SubmitCommand command, Action<SubmitResult> complete)
 	{
 		switch (command.Endpoint)
 		{
@@ -117,10 +165,7 @@ public sealed class VirtualDualSense : IVirtualPad
 				requests.Control(command.Setup, result);
 				break;
 			case HidInEndpoint when command.IsIn:
-				lock (gate)
-				{
-					inputWaiting.Enqueue((command.Sequence, complete));
-				}
+				polls.Submit(command.Sequence, complete);
 				requests.InPoll(HidInEndpoint);
 				break;
 			case HidOutEndpoint when !command.IsIn:
@@ -141,30 +186,13 @@ public sealed class VirtualDualSense : IVirtualPad
 		}
 	}
 
-	public bool Unlink(uint sequence)
-	{
-		lock (gate)
-		{
-			int waiting = inputWaiting.Count;
-			Queue<(uint, Action<SubmitResult>)> kept = new(inputWaiting.Where(w => w.Sequence != sequence));
-			inputWaiting.Clear();
-			foreach ((uint, Action<SubmitResult>) w in kept)
-			{
-				inputWaiting.Enqueue(w);
-			}
-			if (inputWaiting.Count < waiting)
-			{
-				return true;
-			}
-		}
-		return iso.Unlink(sequence);
-	}
+	public bool Unlink(uint sequence) => polls.Unlink(sequence) || iso.Unlink(sequence);
 
 	public void Released()
 	{
+		polls.Reset();
 		lock (gate)
 		{
-			inputWaiting.Clear();
 			alternateSettings.Clear();
 		}
 		iso.Reset();
@@ -174,6 +202,7 @@ public sealed class VirtualDualSense : IVirtualPad
 
 	public void Dispose()
 	{
+		polls.Dispose();
 		requests.End("disposed");
 		iso.Dispose();
 	}
@@ -221,6 +250,11 @@ public sealed class VirtualDualSense : IVirtualPad
 					{
 						alternateSettings[index] = (byte)value;
 					}
+					if (index == SpeakerInterface)
+					{
+						// The game's audio stream opens or closes: nothing to catch up on.
+						iso.Pause(AudioOutEndpoint, UsbIpCodes.DirOut);
+					}
 					return SubmitResult.Ok();
 				case 10:
 					return Answer([(byte)AlternateSetting(index)], length);
@@ -239,6 +273,7 @@ public sealed class VirtualDualSense : IVirtualPad
 		return SubmitResult.Stall();
 	}
 
+	private const int SpeakerInterface = 1;
 	private const int HidInterface = 3;
 
 	private SubmitResult Descriptor(byte type, byte index, int length) => type switch

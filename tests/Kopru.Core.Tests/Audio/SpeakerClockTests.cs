@@ -151,6 +151,79 @@ public class SpeakerClockTests
 		Assert.True(peak <= PeakLimiter.Ceiling + 1, $"peak {peak}");
 	}
 
+	// Steady sound on a busy PC (issue #37): the game's 10 ms chunks come on time but for stalls spread like the feed gaps
+	// of a user's 69 min session (20-50 ms 8883, 50-100 ms 1184, 100-186 ms 39). What a stall held back arrives in one burst
+	// afterwards (heldLimitMs: up to this long), or is gone. Returns the cuts and the silence they made (reports without
+	// speaker audio), and the sender.
+	private static (int Cuts, int SilentReports, SpeakerAudioSender Sender) PlayWithStalls(double stallsPerSecond, double heldLimitMs, int seconds = 120)
+	{
+		SpeakerAudioSender sender = new(new CountingOpusEncoder());
+		Random random = new(37);
+		byte[] chunk = new byte[ChunkFrames * 8];
+		for (int i = 0; i < chunk.Length; i += 2)
+		{
+			BinaryPrimitives.WriteInt16LittleEndian(chunk.AsSpan(i), 9000);
+		}
+		byte[] opus = new byte[SpeakerReports.OpusFrameBytes];
+		double Between() => stallsPerSecond == 0 ? double.PositiveInfinity : -Math.Log(1 - random.NextDouble()) * 1000 / stallsPerSecond;
+		double GapMs()
+		{
+			double which = random.NextDouble() * (8883 + 1184 + 39), within = random.NextDouble();
+			return which < 8883 ? 20 + 30 * within : which < 8883 + 1184 ? 50 + 50 * within : 100 + 86 * within;
+		}
+		double chunkAt = 0, stallAt = Between(), stallEnd = 0;
+		bool gone = false, playing = false;
+		int cuts = 0, silent = 0;
+		for (long report = 0; report * ReportMs < seconds * 1000; report++)
+		{
+			double now = report * ReportMs;
+			while (Math.Max(chunkAt, stallEnd) <= now || (gone && chunkAt < stallEnd))
+			{
+				if (!(gone && chunkAt < stallEnd))
+				{
+					sender.Push(chunk);
+				}
+				chunkAt += ChunkMs;
+				if (chunkAt >= stallAt)
+				{
+					double gap = GapMs() - ChunkMs; // a gap of 20 ms between two chunks is one 10 ms late
+					gone = gap > heldLimitMs;
+					stallEnd = chunkAt + gap;
+					stallAt = stallEnd + Between();
+				}
+			}
+			bool frame = sender.TakeFrame(opus);
+			cuts += playing && !frame ? 1 : 0;
+			silent += cuts > 0 && !frame ? 1 : 0;
+			playing = frame;
+		}
+		return (cuts, silent, sender);
+	}
+
+	private sealed class CountingOpusEncoder : IOpusEncoder
+	{
+		public int Encode(ReadOnlySpan<short> pcm, Span<byte> output) => output.Length;
+
+		public void Dispose()
+		{
+		}
+	}
+
+	// oldCuts, oldSilent: the same simulation with the sender before the growing cushion (0.2.9, a fixed 53 ms).
+	[Theory]
+	[InlineData(2.4, double.PositiveInfinity, 27, 57)] // everything held arrives late
+	[InlineData(6, double.PositiveInfinity, 45, 91)]
+	[InlineData(6, 100, 47, 98)] // as the virtual pad's frame clock lets the host catch up now
+	[InlineData(1.2, 0, 54, 296)] // everything held is lost, as before
+	[InlineData(6, 0, 332, 1709)]
+	public void BusyPc_FewerCutsAndLessSilence(double stallsPerSecond, double heldLimitMs, int oldCuts, int oldSilent)
+	{
+		(int cuts, int silent, SpeakerAudioSender sender) = PlayWithStalls(stallsPerSecond, heldLimitMs);
+		string result = $"{cuts} cuts (was {oldCuts}), {silent} silent reports (was {oldSilent}), {sender.DroppedSamples} dropped";
+		Assert.True(heldLimitMs > 0 ? cuts <= oldCuts / 4 && silent <= oldSilent / 4 : cuts < oldCuts && silent < oldSilent, result);
+		Assert.Equal(0, sender.DroppedSamples);
+	}
+
 	[Fact]
 	public void ForcedUnderrun_FadesOutAndBackIn()
 	{

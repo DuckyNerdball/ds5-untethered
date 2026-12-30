@@ -15,6 +15,9 @@ internal sealed class FakeUsbIpDevice : IUsbIpDevice
 
 	public List<SubmitCommand> Submitted { get; } = [];
 
+	// The thread the last command came in on.
+	public Thread? SubmitThread { get; private set; }
+
 	public bool WasReleased { get; private set; }
 
 	public void Submit(SubmitCommand command, Action<SubmitResult> complete)
@@ -22,6 +25,7 @@ internal sealed class FakeUsbIpDevice : IUsbIpDevice
 		lock (Submitted)
 		{
 			Submitted.Add(command);
+			SubmitThread = Thread.CurrentThread;
 		}
 		if (command.Endpoint == 0 && command.IsIn)
 		{
@@ -157,6 +161,82 @@ public class UsbIpServerTests
 			(UsbIpWire.U32(unlinked, 0), UsbIpWire.U32(unlinked, 4), UsbIpWire.U32(unlinked, 20)));
 	}
 
+	// A game that keeps every core busy must not hold the commands (its audio among them) back: issue #37.
+	[Fact]
+	public async Task Commands_AreReadOnAHighPriorityThread_NotOnThePool()
+	{
+		FakeUsbIpDevice device = new();
+		await using UsbIpServer server = new(device);
+		server.Start();
+		NetworkStream stream = await ImportAsync(server);
+		await UsbIpWire.ReadExactlyAsync(stream, 8 + 312, default);
+
+		await stream.WriteAsync(Submit(1, UsbIpCodes.DirIn, 4, 64));
+
+		Assert.True(SpinWait.SpinUntil(() => device.SubmitThread != null, 2000));
+		Assert.False(device.SubmitThread!.IsThreadPoolThread);
+		Assert.Equal(ThreadPriority.Highest, device.SubmitThread.Priority);
+	}
+
+	// The host takes nothing for a while (far more waits than the socket buffers): completing goes on without blocking,
+	// commands are still read, and the host then gets everything whole and in order.
+	[Fact]
+	public async Task HostThatDoesNotRead_HoldsUpNeitherCompletionsNorCommands()
+	{
+		const int Count = 400, Size = 32 * 1024;
+		FakeUsbIpDevice device = new();
+		await using UsbIpServer server = new(device);
+		server.Start();
+		NetworkStream stream = await ImportAsync(server);
+		await UsbIpWire.ReadExactlyAsync(stream, 8 + 312, default);
+		for (uint i = 0; i < Count; i++)
+		{
+			await stream.WriteAsync(Submit(i, UsbIpCodes.DirIn, 4, Size));
+		}
+		Assert.True(SpinWait.SpinUntil(() => { lock (device.Submitted) { return device.Submitted.Count == Count; } }, 5000));
+
+		Task completing = Task.Run(() =>
+		{
+			for (uint i = 0; i < Count; i++)
+			{
+				byte[] data = new byte[Size];
+				data.AsSpan().Fill((byte)i);
+				device.CompleteWaiting(i, data);
+			}
+		});
+		await completing.WaitAsync(TimeSpan.FromSeconds(10));
+		await stream.WriteAsync(Submit(Count, UsbIpCodes.DirOut, 0, 0));
+		Assert.True(SpinWait.SpinUntil(() => { lock (device.Submitted) { return device.Submitted.Count == Count + 1; } }, 5000));
+
+		for (uint i = 0; i < Count; i++)
+		{
+			byte[] ret = await UsbIpWire.ReadExactlyAsync(stream, 48 + Size, default);
+			Assert.Equal((i, (uint)Size), (UsbIpWire.U32(ret, 4), UsbIpWire.U32(ret, 24)));
+			Assert.True(ret.AsSpan(48).IndexOfAnyExcept((byte)i) < 0);
+		}
+		Assert.Equal((uint)Count, UsbIpWire.U32(await UsbIpWire.ReadExactlyAsync(stream, 48, default), 4));
+	}
+
+	[Fact]
+	public async Task Dispose_WithPendingTransfers_EndsTheConnection_AndDoesNotHang()
+	{
+		FakeUsbIpDevice device = new();
+		UsbIpServer server = new(device);
+		server.Start();
+		NetworkStream stream = await ImportAsync(server);
+		await UsbIpWire.ReadExactlyAsync(stream, 8 + 312, default);
+		await stream.WriteAsync(Submit(1, UsbIpCodes.DirIn, 4, 64));
+		await stream.WriteAsync(Submit(2, UsbIpCodes.DirIn, 4, 64));
+		Assert.True(SpinWait.SpinUntil(() => { lock (device.Submitted) { return device.Submitted.Count == 2; } }, 2000));
+
+		await server.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+
+		Assert.True(SpinWait.SpinUntil(() => device.WasReleased, 2000));
+		Assert.True(SpinWait.SpinUntil(() => !device.SubmitThread!.IsAlive, 2000));
+		Assert.Equal(0, await stream.ReadAsync(new byte[1]).AsTask().WaitAsync(TimeSpan.FromSeconds(2)));
+		device.CompleteWaiting(1, [1]); // the device completing afterwards is harmless
+	}
+
 	[Fact]
 	public async Task WrongBusId_IsRefused_AndClosingReleasesTheDevice()
 	{
@@ -175,7 +255,7 @@ public class UsbIpServerTests
 	}
 
 	[Fact]
-	public async Task IsochronousOut_IsParsedWithItsPackets()
+	public void IsochronousOut_IsParsedWithItsPackets()
 	{
 		byte[] data = new byte[20];
 		byte[] iso = new byte[2 * 16];
@@ -184,7 +264,7 @@ public class UsbIpServerTests
 		UsbIpWire.W32(iso, 20, 10);
 		byte[] message = [.. Submit(5, UsbIpCodes.DirOut, 1, 20, data: data, packets: 2), .. iso];
 
-		SubmitCommand command = (SubmitCommand)await UsbIpWire.ReadCommandAsync(new MemoryStream(message), default);
+		SubmitCommand command = (SubmitCommand)UsbIpWire.ReadCommand(new MemoryStream(message));
 
 		Assert.True(command.IsIsochronous);
 		Assert.Equal([new IsoPacket(0, 10, 0, 0), new IsoPacket(10, 10, 0, 0)], command.Packets);

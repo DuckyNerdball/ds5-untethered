@@ -203,6 +203,9 @@ public sealed class NativeOpusEncoder : IOpusEncoder
 // buffer level, averaged over a few reports, trims the resampling ratio by up to MaxTrim (a slow PI control, inaudible
 // for game effects) so a source that runs slightly fast or slow neither drains the buffer nor fills it up. Should the
 // buffer run dry anyway, the sound fades out over FadeSamples instead of stopping dead, and fades in again when it resumes.
+// Each such cut makes the cushion grow, up to MaxCushionSamples (a busy PC delivers the audio 20-100 ms late now and then,
+// issue #37); without cuts it shrinks back to TargetSamples. The trim takes the buffer to the new level, so a PC without
+// gaps keeps the latency of TargetSamples.
 // The only gain is SpeakerGain on the built-in speaker's mono mix: (L + R) / 2 alone was measured 0.2-4 dB quieter than
 // the right channel the speaker plays over USB (most for wide stereo), and users found it clearly quieter than USB
 // (discussion #32). The resampler's kernels sum to 1 and fades only attenuate (the volume is a setting sent to the
@@ -232,8 +235,21 @@ public sealed class SpeakerAudioSender : IDisposable
 	// ~21 ms cushion was not enough, and in the simulation (SpeakerClockTests) ~43 ms still ran dry at a sound's start.
 	public const int TargetSamples = FrameSamples * 5;
 
-	// A sound starts (and starts again after running dry) only once the cushion is there.
+	// A sound starts (and starts again after running dry) only once this much is there. After a cut too, whatever the
+	// cushion has grown to: simulated with the gaps of issue #37, going on sooner made less silence but more cuts (2 frames:
+	// 10 % less, 80 % more cuts), and waiting for a grown cushion fewer cuts but more silence. Audio that was only late
+	// comes in one burst, and then the wait makes no difference.
 	public const int PrefillSamples = TargetSamples;
+
+	// The cushion grows by this much (~21 ms) with each cut, up to MaxCushionSamples (~107 ms), and shrinks by one frame
+	// after CushionRelaxTakes reports (~32 s) of audio without a cut, down to TargetSamples again.
+	public const int CushionStepSamples = FrameSamples * 2;
+	public const int MaxCushionSamples = FrameSamples * 10;
+	public const int CushionRelaxTakes = 3000;
+
+	// Sound that goes on within this many reports (~300 ms) after the buffer ran dry was cut, even when nothing at all came
+	// for so long that the game counted as stopped (StoppedAfterTakes).
+	public const int CutTakes = 28;
 
 	// Fade length (~2.8 ms) when the buffer runs dry and when the sound resumes after that.
 	public const int FadeSamples = 128;
@@ -241,6 +257,9 @@ public sealed class SpeakerAudioSender : IDisposable
 	// Reports in a row without new audio after which the game counts as having stopped sending (~32 ms); before that a
 	// gap is just a late USB burst.
 	public const int StoppedAfterTakes = 3;
+
+	// Samples quieter than this count as silence (as the bridge's SpeakerSilenceThreshold).
+	private const int SilenceThreshold = 32;
 
 	// Largest resampling-ratio correction (2 %, a third of a semitone at the very most; ~0.5 % holds a 0.5 % clock
 	// difference).
@@ -286,6 +305,19 @@ public sealed class SpeakerAudioSender : IDisposable
 	// Ran dry with the game seemingly still sending: an underrun if more audio follows before the game counts as stopped
 	// (otherwise it was just the end of the sound arriving in a late burst).
 	private bool ranDry;
+
+	// Reports without a frame since the buffer ran dry; whether audio is still awaited since then (dry), and whether the
+	// last two frames before had sound (the end of a sound, or a gap in silence, is no cut).
+	private int silentTakes;
+	private bool dry, drySound, frameSound;
+
+	// The sound was cut and has not gone on yet.
+	private bool cut;
+
+	// The level the buffer is held at now, and the reports since it changed or the sound was cut.
+	private int cushion = TargetSamples, cleanTakes;
+
+	private long cuts, cutTakes;
 
 	// The last sample handed to the encoder (a fade-out starts from it when nothing is left).
 	private short lastLeft, lastRight;
@@ -361,6 +393,31 @@ public sealed class SpeakerAudioSender : IDisposable
 	// next audio arrives within StoppedAfterTakes reports, so the end of a sound is never one. Diagnostics.
 	public long Underruns => Interlocked.Read(ref underruns);
 
+	// Times the sound was cut: the underruns, and the times nothing came for so long that the game counted as stopped but
+	// its sound went on within CutTakes reports; and how long those cuts lasted together (ms). Diagnostics.
+	public (long Count, long SilentMs) Cuts
+	{
+		get
+		{
+			lock (gate)
+			{
+				return (cuts, cutTakes * FrameSamples * 1000 / ReportRate);
+			}
+		}
+	}
+
+	// The level the buffer is held at now (samples): TargetSamples, more after cuts.
+	public int Cushion
+	{
+		get
+		{
+			lock (gate)
+			{
+				return cushion;
+			}
+		}
+	}
+
 	// Samples dropped because the buffer was full (the game ran ahead of the reports). Diagnostics.
 	public long DroppedSamples => Interlocked.Read(ref droppedSamples);
 
@@ -423,11 +480,9 @@ public sealed class SpeakerAudioSender : IDisposable
 	{
 		lock (gate)
 		{
-			if (ranDry && !audio.IsEmpty)
+			if (dry && !audio.IsEmpty)
 			{
-				Interlocked.Increment(ref underruns);
-				fadeIn = FadeSamples;
-				ranDry = false;
+				AfterRunningDry();
 			}
 			pushedSinceTake = true;
 			if (partialLength > 0)
@@ -453,6 +508,24 @@ public sealed class SpeakerAudioSender : IDisposable
 		}
 	}
 
+	// The first audio since the buffer ran dry: either it was only late and the sound was cut, or it is another sound.
+	private void AfterRunningDry()
+	{
+		if (ranDry)
+		{
+			Interlocked.Increment(ref underruns);
+			fadeIn = FadeSamples;
+		}
+		if (ranDry || (drySound && silentTakes <= CutTakes))
+		{
+			cuts++;
+			cut = true;
+			cleanTakes = 0;
+			cushion = Math.Min(cushion + CushionStepSamples, MaxCushionSamples);
+		}
+		ranDry = dry = false;
+	}
+
 	// Encodes the next 480 samples into opus (200 bytes); false when there is nothing to send yet, so the caller can fall
 	// back to the haptics-only report. A sound waits for PrefillSamples, unless the game stopped sending (no Push for
 	// StoppedAfterTakes calls): then what is left goes out, faded and padded with silence at the end.
@@ -473,7 +546,13 @@ public sealed class SpeakerAudioSender : IDisposable
 			{
 				if (count == 0 || (count < PrefillSamples && sending))
 				{
+					silentTakes++;
 					return false;
+				}
+				if (cut)
+				{
+					cutTakes += silentTakes;
+					cut = false;
 				}
 				playing = true;
 				fadeIn = FadeSamples;
@@ -483,6 +562,11 @@ public sealed class SpeakerAudioSender : IDisposable
 			{
 				minLevel = Math.Min(minLevel, count);
 				maxLevel = Math.Max(maxLevel, count);
+				if (++cleanTakes >= CushionRelaxTakes)
+				{
+					cleanTakes = 0;
+					cushion = Math.Max(cushion - FrameSamples, TargetSamples);
+				}
 				Steer();
 			}
 			FillFrame(sending);
@@ -494,11 +578,11 @@ public sealed class SpeakerAudioSender : IDisposable
 
 	public void Dispose() => encoder.Dispose();
 
-	// Moves the resampling ratio so the averaged level heads for TargetSamples (PI control, called once per report).
+	// Moves the resampling ratio so the averaged level heads for the cushion (PI control, called once per report).
 	private void Steer()
 	{
 		level += (count - level) * LevelSmoothing;
-		double error = (level - TargetSamples) / TargetSamples;
+		double error = (level - cushion) / cushion;
 		integral = Math.Clamp(integral + error * IntegralGain, -MaxIntegral, MaxIntegral);
 		resampler.Trim = Math.Clamp(error * ProportionalGain + integral, -MaxTrim, MaxTrim);
 	}
@@ -506,6 +590,8 @@ public sealed class SpeakerAudioSender : IDisposable
 	private void FillFrame(bool sending)
 	{
 		int available = Math.Min(count, FrameSamples);
+		bool soundBefore = frameSound;
+		frameSound = false;
 		for (int i = 0; i < available; i++)
 		{
 			short left = ring[2 * head], right = ring[2 * head + 1];
@@ -518,6 +604,7 @@ public sealed class SpeakerAudioSender : IDisposable
 			}
 			frame[2 * i] = left;
 			frame[2 * i + 1] = right;
+			frameSound |= Math.Abs((int)left) > SilenceThreshold || Math.Abs((int)right) > SilenceThreshold;
 			head = (head + 1) % MaxBufferedSamples;
 		}
 		count -= available;
@@ -527,6 +614,9 @@ public sealed class SpeakerAudioSender : IDisposable
 			// pad with silence, and let the next sound build its cushion again.
 			playing = false;
 			ranDry = sending;
+			dry = true;
+			drySound = frameSound || soundBefore;
+			silentTakes = 0;
 			int end = available;
 			if (available >= FadeSamples)
 			{

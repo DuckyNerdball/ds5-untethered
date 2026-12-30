@@ -110,6 +110,12 @@ public static class DualShock4Reports
 		return r;
 	}
 
+	// Moves a DS4 input report's 6-bit counter on (InputPolls).
+	internal static void AdvanceCounter(byte[] r, int by) => r[Buttons2] = (byte)((r[Buttons2] & 0x03) | ((((r[Buttons2] >> 2) + by) & 0x3F) << 2));
+
+	// A DS4 input report's buttons, D-pad included, to compare two reports by.
+	internal static int Buttons(byte[] r) => r[Buttons0] | (r[Buttons1] << 8) | ((r[Buttons2] & 0x03) << 16);
+
 	// DualSense status byte (low nibble level 0..10, high nibble 0 discharging / 1 charging / 2 full) -> DS4 byte 30.
 	// The cable bit is set only while the controller is really on its cable (charging or full), so games show the
 	// Bluetooth pad's real battery rather than a wired pad's.

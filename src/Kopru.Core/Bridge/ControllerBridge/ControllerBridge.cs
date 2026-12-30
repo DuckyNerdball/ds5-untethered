@@ -224,6 +224,7 @@ public sealed partial class ControllerBridge : IDisposable
 		this.session = session;
 		this.pad = pad;
 		session.InputBodyReceived += OnInput;
+		session.Lost += OnLost;
 		pad.OutputReceived += OnOutput;
 		pad.AudioReceived += OnAudio;
 		if (pad is ITriggerRumbleSource triggerRumble)
@@ -534,6 +535,8 @@ public sealed partial class ControllerBridge : IDisposable
 		LogRumbleSummary("bridge stopped");
 		disposed = true;
 		session.InputBodyReceived -= OnInput;
+		session.Lost -= OnLost;
+		OnLost();
 		pad.OutputReceived -= OnOutput;
 		pad.AudioReceived -= OnAudio;
 		if (pad is ITriggerRumbleSource triggerRumble)
@@ -550,6 +553,9 @@ public sealed partial class ControllerBridge : IDisposable
 
 	// The host let go of the virtual pad (USB/IP detach, the host driver unplugged it): nobody is left to stop the rumble.
 	private void OnHostReleased() => StopAllRumble("the host released the virtual pad");
+
+	// The controller is gone, or this bridge is: the pad must not go on repeating its last report.
+	private void OnLost() => (pad as IInputRepeater)?.InputLost();
 
 	private void OnInput(ReadOnlySpan<byte> body)
 	{
@@ -976,10 +982,33 @@ public sealed partial class ControllerBridge : IDisposable
 	private long speakerChannelsQuietFrames, speakerChannelsSoundFrames;
 	private int speakerActivityLines;
 
+	// The speaker feed line (SpeakerFeedText) is written when a sound ends, and this often while one goes on: a report may
+	// be exported in the middle of an hour of music. After SpeakerActivityLogLimit lines, never more often than this.
+	public static readonly TimeSpan SpeakerFeedLogInterval = TimeSpan.FromMinutes(5);
+
+	// The sound since the last feed line: when it and its last packet came, the frames after its first packet, the longest
+	// time between two packets, and the sender's cuts when it began. Only touched on the audio thread, as above.
+	private long feedStarted, feedLast, feedFrames, feedLogged;
+	private double feedLongestGapMs;
+	private (long Count, long SilentMs) feedCuts;
+	private int speakerFeedLines;
+
 	// Logs when the game's speaker channels start and stop carrying sound, whether or not the speaker is on, so a test can
 	// tell whether a sound reached the virtual controller's speaker channels at all (and how the controller speaker coped).
 	private void TrackSpeakerChannels(bool sound, int frames)
 	{
+		long now = Time.GetTimestamp();
+		if (speakerChannelsActive)
+		{
+			feedFrames += frames;
+			feedLongestGapMs = Math.Max(feedLongestGapMs, Time.GetElapsedTime(feedLast, now).TotalMilliseconds);
+			feedLast = now;
+			if (Time.GetElapsedTime(feedStarted, now) >= SpeakerFeedLogInterval)
+			{
+				LogSpeakerFeed(now);
+				StartSpeakerFeed(now);
+			}
+		}
 		if (sound)
 		{
 			speakerChannelsQuietFrames = 0;
@@ -987,6 +1016,7 @@ public sealed partial class ControllerBridge : IDisposable
 			{
 				speakerChannelsActive = true;
 				speakerChannelsSoundFrames = 0;
+				StartSpeakerFeed(now);
 				LogSpeakerActivity($"bridge: game sound on the speaker channels (1-2), controller speaker {(speakerEnabled ? "on" : "off")}");
 			}
 		}
@@ -998,6 +1028,7 @@ public sealed partial class ControllerBridge : IDisposable
 			LogSpeakerActivity(s != null
 				? $"bridge: speaker channels quiet again after {Math.Max(0, ms)} ms ({s.Underruns} underruns, {s.DroppedSamples} samples dropped so far, {SpeakerBufferText(s)}, {SpeakerLimitText(s)})"
 				: $"bridge: speaker channels quiet again after {Math.Max(0, ms)} ms (controller speaker off, not played)");
+			LogSpeakerFeed(now);
 		}
 		if (speakerChannelsActive)
 		{
@@ -1005,14 +1036,48 @@ public sealed partial class ControllerBridge : IDisposable
 		}
 	}
 
+	private void StartSpeakerFeed(long now)
+	{
+		feedStarted = feedLast = now;
+		feedFrames = 0;
+		feedLongestGapMs = 0;
+		feedCuts = session.Speaker?.Cuts ?? default;
+		(pad as VirtualDualSense)?.ReadAudioTiming();
+	}
+
+	private void LogSpeakerFeed(long now)
+	{
+		if (session.Speaker is not { } s || pad is not VirtualDualSense dualSense
+			|| (speakerFeedLines >= SpeakerActivityLogLimit && Time.GetElapsedTime(feedLogged, now) < SpeakerFeedLogInterval))
+		{
+			return;
+		}
+		speakerFeedLines++;
+		feedLogged = now;
+		(long count, long silentMs) = s.Cuts;
+		// A sender made since the sound began counts from 0.
+		(long Count, long SilentMs) cuts = count >= feedCuts.Count ? (count - feedCuts.Count, silentMs - feedCuts.SilentMs) : (count, silentMs);
+		Diagnostics.AppLog.Write($"bridge: speaker feed{LogSlot}: " + SpeakerFeedText(Time.GetElapsedTime(feedStarted, now).TotalMilliseconds,
+			feedFrames * 1000.0 / Audio.SpeakerAudioSender.InputRate, feedLongestGapMs, cuts, Audio.SpeakerAudioSender.Milliseconds(s.Cushion), dualSense.ReadAudioTiming()));
+	}
+
+	// Whether the game's audio came complete and in time, and who was late if not (issue #37). Missing: the clock ran on but
+	// no audio came for it. The game's PC side is late when its transfers are (game audio transfers) while our completions
+	// and commands are not: ours late make the host's next transfer late too.
+	internal static string SpeakerFeedText(double wallMs, double audioMs, double longestGapMs, (long Count, long SilentMs) cuts, int cushionMs,
+		(IsoTiming Iso, long SlowCommands, double SlowCommandWorstMs) timing) =>
+		string.Create(System.Globalization.CultureInfo.InvariantCulture,
+			$"{audioMs:0} ms of audio in {wallMs:0} ms ({Math.Max(0, wallMs - audioMs):0} ms missing, longest gap {longestGapMs:0} ms), {cuts.Count} cuts ({cuts.SilentMs} ms), cushion {cushionMs} ms; {timing.Iso.Completions} game audio transfers, host late {timing.Iso.HostLate} times (worst {timing.Iso.HostWorstMs} ms, {timing.Iso.CaughtUpMs} ms caught up, {timing.Iso.LostMs} ms lost); ours over {IsoFrameClock.SlowCompletionMs:0} ms: {timing.Iso.SlowCompletions} completions (worst {timing.Iso.CompletionWorstMs:0.0} ms), {timing.SlowCommands} commands (worst {timing.SlowCommandWorstMs:0.0} ms)");
+
 	// "buffer 38/43/51 ms min/target/max, rate trim +0.12 %": how full the speaker buffer stayed while the sound was sent
 	// (before each frame) and the clock correction at the end.
 	internal static string SpeakerBufferText(Audio.SpeakerAudioSender s)
 	{
 		(int Min, int Max)? levels = s.ReadLevels();
+		int target = Audio.SpeakerAudioSender.Milliseconds(s.Cushion);
 		string fill = levels is { } l
-			? $"{Audio.SpeakerAudioSender.Milliseconds(l.Min)}/{Audio.SpeakerAudioSender.Milliseconds(Audio.SpeakerAudioSender.TargetSamples)}/{Audio.SpeakerAudioSender.Milliseconds(l.Max)} ms min/target/max"
-			: $"-/{Audio.SpeakerAudioSender.Milliseconds(Audio.SpeakerAudioSender.TargetSamples)}/- ms min/target/max";
+			? $"{Audio.SpeakerAudioSender.Milliseconds(l.Min)}/{target}/{Audio.SpeakerAudioSender.Milliseconds(l.Max)} ms min/target/max"
+			: $"-/{target}/- ms min/target/max";
 		return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"buffer {fill}, rate trim {s.Trim * 100:+0.00;-0.00;0.00} %");
 	}
 

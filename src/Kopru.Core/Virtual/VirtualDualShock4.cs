@@ -13,7 +13,7 @@ namespace Kopru.Core.Virtual;
 // on a real pad. The HID report descriptor declares every report the real one does, with the same ids, usages and sizes
 // (507 bytes); it is built here from that public report list (DualShock4Reports.Features). Speaker audio is accepted
 // and dropped; the microphone sends silence.
-public sealed class VirtualDualShock4 : IVirtualPad
+public sealed class VirtualDualShock4 : IVirtualPad, IInputRepeater
 {
 	public const string BusId = VirtualDualSense.BusId;
 	public const ushort VendorId = 0x054C;
@@ -23,6 +23,7 @@ public sealed class VirtualDualShock4 : IVirtualPad
 	public const uint OutEndpoint = 3;
 	public const uint AudioOutEndpoint = 1;
 	public const uint MicInEndpoint = 2;
+	public const int SpeakerInterface = 1;
 	public const int HidInterface = 3;
 
 	public const int SpeakerRate = 32000;
@@ -88,7 +89,7 @@ public sealed class VirtualDualShock4 : IVirtualPad
 
 	private readonly object gate = new();
 
-	private readonly Queue<(uint Sequence, Action<SubmitResult> Complete)> inputWaiting = new();
+	private readonly InputPolls polls;
 
 	private readonly Dictionary<byte, byte[]> features;
 
@@ -111,7 +112,12 @@ public sealed class VirtualDualShock4 : IVirtualPad
 	private byte configuration;
 
 	// dualSenseCalibration: the USB form of the controller's DualSense feature 0x05 (null: neutral values).
-	public VirtualDualShock4(string busId = BusId, byte[]? dualSenseCalibration = null)
+	public VirtualDualShock4(string busId = BusId, byte[]? dualSenseCalibration = null) : this(busId, dualSenseCalibration, null)
+	{
+	}
+
+	// inputTime: a clock the test moves; it then calls Polls.Step itself (null: the real one, on a thread).
+	internal VirtualDualShock4(string busId, byte[]? dualSenseCalibration, TimeProvider? inputTime)
 	{
 		Info = new UsbIpDeviceInfo("/kopru/dualshock4", busId, 1, 1, UsbIpCodes.SpeedFull, VendorId, ProductId, BcdDevice, 0, 0, 0, 1, 1,
 			[(0x01, 0x01, 0x00), (0x01, 0x02, 0x00), (0x01, 0x02, 0x00), (0x03, 0x00, 0x00)]);
@@ -119,6 +125,8 @@ public sealed class VirtualDualShock4 : IVirtualPad
 		features = DualShock4Reports.FeatureAnswers(Address, dualSenseCalibration);
 		iso = new IsoFrameClock("Virtual DualShock 4 frames", () => PreciseWaitFactory);
 		requests = new PadRequestLog("DS4", busId, HidInterface, () => Log);
+		polls = new InputPolls("Virtual DualShock 4 input", DualShock4Reports.AdvanceCounter, DualShock4Reports.Buttons, requests,
+			() => PreciseWaitFactory, inputTime, inputTime == null);
 	}
 
 	public VirtualPadType Type => VirtualPadType.DualShock4;
@@ -219,7 +227,6 @@ public sealed class VirtualDualShock4 : IVirtualPad
 	public void PushInput(ReadOnlySpan<byte> usbInputReport)
 	{
 		byte[] report;
-		(uint, Action<SubmitResult>)? waiting = null;
 		lock (gate)
 		{
 			if (usbInputReport.Length >= 41 && !usbInputReport.Slice(33, 8).SequenceEqual(lastTouch))
@@ -230,17 +237,13 @@ public sealed class VirtualDualShock4 : IVirtualPad
 			report = DualShock4Reports.FromDualSense(usbInputReport, counter, touchCounter);
 			counter = (counter + 1) & 0x3F;
 			latestInput = report;
-			if (inputWaiting.Count > 0)
-			{
-				waiting = inputWaiting.Dequeue();
-			}
 		}
-		if (waiting is { } w)
-		{
-			requests.InputDelivered();
-			w.Item2(SubmitResult.In(report));
-		}
+		polls.Push(report);
 	}
+
+	public void InputLost() => polls.InputLost();
+
+	internal InputPolls Polls => polls;
 
 	public void Submit(SubmitCommand command, Action<SubmitResult> complete)
 	{
@@ -252,10 +255,7 @@ public sealed class VirtualDualShock4 : IVirtualPad
 				requests.Control(command.Setup, result);
 				break;
 			case InEndpoint when command.IsIn && !command.IsIsochronous:
-				lock (gate)
-				{
-					inputWaiting.Enqueue((command.Sequence, complete));
-				}
+				polls.Submit(command.Sequence, complete);
 				requests.InPoll(InEndpoint);
 				break;
 			case OutEndpoint when !command.IsIn && !command.IsIsochronous:
@@ -275,30 +275,13 @@ public sealed class VirtualDualShock4 : IVirtualPad
 		}
 	}
 
-	public bool Unlink(uint sequence)
-	{
-		lock (gate)
-		{
-			int before = inputWaiting.Count;
-			Queue<(uint, Action<SubmitResult>)> kept = new(inputWaiting.Where(w => w.Sequence != sequence));
-			inputWaiting.Clear();
-			foreach ((uint, Action<SubmitResult>) w in kept)
-			{
-				inputWaiting.Enqueue(w);
-			}
-			if (inputWaiting.Count < before)
-			{
-				return true;
-			}
-		}
-		return iso.Unlink(sequence);
-	}
+	public bool Unlink(uint sequence) => polls.Unlink(sequence) || iso.Unlink(sequence);
 
 	public void Released()
 	{
+		polls.Reset();
 		lock (gate)
 		{
-			inputWaiting.Clear();
 			alternateSettings.Clear();
 			configuration = 0;
 		}
@@ -309,9 +292,9 @@ public sealed class VirtualDualShock4 : IVirtualPad
 
 	public void Dispose()
 	{
+		polls.Dispose();
 		lock (gate)
 		{
-			inputWaiting.Clear();
 			configuration = 0;
 		}
 		requests.End("disposed");
@@ -361,6 +344,11 @@ public sealed class VirtualDualShock4 : IVirtualPad
 					lock (gate)
 					{
 						alternateSettings[index] = (byte)value;
+					}
+					if (index == SpeakerInterface)
+					{
+						// The game's audio stream opens or closes: nothing to catch up on.
+						iso.Pause(AudioOutEndpoint, UsbIpCodes.DirOut);
 					}
 					return SubmitResult.Ok();
 				case 1:

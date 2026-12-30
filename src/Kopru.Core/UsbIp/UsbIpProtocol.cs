@@ -110,10 +110,18 @@ public static class UsbIpWire
 		return header;
 	}
 
-	// Reads one URB command (after the import): a submit with its OUT data and iso descriptors, or an unlink.
-	public static async Task<object> ReadCommandAsync(Stream stream, CancellationToken cancel)
+	private static byte[] ReadExactly(Stream stream, int count)
 	{
-		byte[] h = await ReadExactlyAsync(stream, UsbIpCodes.HeaderSize, cancel);
+		byte[] buffer = new byte[count];
+		stream.ReadExactly(buffer);
+		return buffer;
+	}
+
+	// Reads one URB command (after the import): a submit with its OUT data and iso descriptors, or an unlink. Blocks the
+	// calling thread until it is there (UsbIpServer reads on a thread of its own).
+	public static object ReadCommand(Stream stream)
+	{
+		byte[] h = ReadExactly(stream, UsbIpCodes.HeaderSize);
 		uint command = U32(h, 0);
 		uint sequence = U32(h, 4);
 		uint devId = U32(h, 8);
@@ -129,11 +137,11 @@ public static class UsbIpWire
 		}
 		int length = (int)U32(h, 24);
 		int packetCount = (int)U32(h, 32);
-		byte[] data = direction == UsbIpCodes.DirOut && length > 0 ? await ReadExactlyAsync(stream, length, cancel) : [];
+		byte[] data = direction == UsbIpCodes.DirOut && length > 0 ? ReadExactly(stream, length) : [];
 		IsoPacket[] packets = [];
 		if (packetCount > 0 && packetCount != -1)
 		{
-			byte[] iso = await ReadExactlyAsync(stream, packetCount * UsbIpCodes.IsoDescriptorSize, cancel);
+			byte[] iso = ReadExactly(stream, packetCount * UsbIpCodes.IsoDescriptorSize);
 			packets = new IsoPacket[packetCount];
 			for (int i = 0; i < packetCount; i++)
 			{
