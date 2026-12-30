@@ -6,7 +6,7 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 
 ## English
 
-### 0.2.10 — 2026-12-28
+### 0.2.10 — 2026-12-30
 
 - **Your own ø shortcuts.** In Settings > Shortcuts you can now pick the button for each ø shortcut, or choose None to turn one off. Open The App and Hold To Turn Off work on their own, even with Controller Shortcuts off. If you had Controller Shortcuts off before, both start as off after the update, so nothing changes until you turn them on (#38, built by @Gagnofish, thank you!).
 - **One press stays one press.** In some games, such as God of War, one press could count as two when the Bluetooth signal came a little late. The app now repeats the last button state for a moment (discussion #44, thanks to @53omersait for the testing).
@@ -16,6 +16,7 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 - **Keep On While Charging.** With this new setting on, the controller no longer turns off after the idle time while it is charging or plugged in. It is in the Power card on the Controller page, off by default (#54, built by @hakanasora, thank you!).
 - **Fewer doubled controls when a game is already open.** An open game could pick up the real controller next to the virtual one, which could double the stick speed or make the gyro jump. The app now hides your controllers sooner. With Start With Windows on, it hides the ones it knows even before they connect. If it still happens, turn the controller off and on once (built by @hakanasora, thank you!).
 - **Old messages go away by themselves.** "Controller turned off." and the disconnect warning on the Overview disappear once the controller is connected again (also by @hakanasora).
+- **Mouse Mode: a tap no longer drops what you are dragging.** If you held a button such as Cross to drag something and tapped the touchpad, the drag ended. Now it goes on until you let go of the button (fixed by @Gagnofish, thank you!).
 - Brazilian Portuguese: "Report rate" keeps its English name, as the translator asked.
 
 ### 0.2.9 — 2026-12-23
@@ -196,7 +197,7 @@ Downloads and full notes for each version are on the [Releases](https://github.c
 
 Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/Midzer00/ds5-untethered/releases) sayfasında.
 
-### 0.2.10 — 28.12.2026
+### 0.2.10 — 30.12.2026
 
 - **ø tuşu için kendi kısayollarınız.** Artık Ayarlar > Kısayollar bölümünde her ø kısayolu için bir tuş seçebilirsiniz. Bir kısayolu kapatmak için Yok'u seçin. Uygulamayı Aç ve Basılı Tutarak Kapat, Kumanda Kısayolları kapalıyken de çalışır. Kumanda Kısayolları'nı daha önce kapattıysanız bu iki ayar güncellemeden sonra kapalı gelir, siz açana kadar hiçbir şey değişmez (#38, geliştiren @Gagnofish'e teşekkürler!).
 - **Tek basış, tek komut.** God of War gibi bazı oyunlarda Bluetooth sinyali biraz gecikince tek basış iki kez sayılabiliyordu. Uygulama artık tuşun son durumunu kısa bir süre tekrar gönderiyor (#44 numaralı tartışma, testler için @53omersait'e teşekkürler).
@@ -206,6 +207,7 @@ Her sürümün indirme dosyaları ve tam notları [Releases](https://github.com/
 - **Şarjda Açık Kalsın.** Bu yeni ayar açıkken kumanda, şarj olurken veya kabloya takılıyken boşta kalma süresi dolsa bile kapanmaz. Kumanda sayfasındaki Güç kartında yer alır ve varsayılan olarak kapalıdır (#54, geliştiren @hakanasora'ya teşekkürler!).
 - **Oyun açıkken çift algılama sorunu azaldı.** Açık bir oyun gerçek kumandayı sanal kumandayla birlikte algılayabiliyordu. Bu durumda analog çubuklar iki kat hızlı tepki verebiliyor veya gyro kontrolü aniden sıçrayabiliyordu. Uygulama artık kumandalarınızı daha erken gizliyor. Windows ile Başlat ayarı açıksa daha önce tanıdığı kumandaları bağlanmadan önce bile gizliyor. Sorun devam ederse kumandayı bir kez kapatıp açın (geliştiren @hakanasora'ya teşekkürler!).
 - **Eski mesajlar kendiliğinden kayboluyor.** Kumanda yeniden bağlandığında “Kumanda kapatıldı.” mesajı ve Genel Bakış'taki bağlantı kesilme uyarısı kayboluyor (bu değişikliği de @hakanasora yaptı).
+- **Fare Modu'nda dokunmak artık sürüklemeyi kesmiyor.** X tuşu gibi bir tuşu basılı tutarak bir şeyi sürüklerken dokunmatik yüzeye dokunursanız sürükleme sona eriyordu. Artık tuşu bırakana kadar sürüklemeye devam edebilirsiniz (düzelten @Gagnofish'e teşekkürler!).
 - Brezilya Portekizcesinde "Report rate", çevirmenin isteği üzerine İngilizce kaldı.
 
 ### 0.2.9 — 23.12.2026
