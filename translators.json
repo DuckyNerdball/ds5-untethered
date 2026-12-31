@@ -1,0 +1,103 @@
+{
+  "generated": "2026-12-31T12:32:04Z",
+  "languages": {
+    "ja": [
+      {
+        "login": "Midzer00",
+        "commits": 2,
+        "first": "2026-12-21",
+        "last": "2026-12-30"
+      },
+      {
+        "login": "Gagnofish",
+        "commits": 1,
+        "first": "2026-12-25",
+        "last": "2026-12-25"
+      },
+      {
+        "login": "umaidango",
+        "commits": 1,
+        "first": "2026-11-29",
+        "last": "2026-11-29"
+      }
+    ],
+    "pt-BR": [
+      {
+        "login": "Midzer00",
+        "commits": 5,
+        "first": "2026-12-23",
+        "last": "2026-12-30"
+      },
+      {
+        "login": "hakanasora",
+        "commits": 1,
+        "first": "2026-12-28",
+        "last": "2026-12-28"
+      },
+      {
+        "login": "Gagnofish",
+        "commits": 1,
+        "first": "2026-12-25",
+        "last": "2026-12-25"
+      },
+      {
+        "login": "tmateus7",
+        "commits": 1,
+        "first": "2026-12-22",
+        "last": "2026-12-22"
+      }
+    ],
+    "ru": [
+      {
+        "login": "Midzer00",
+        "commits": 6,
+        "first": "2026-11-28",
+        "last": "2026-12-30"
+      },
+      {
+        "login": "hakanasora",
+        "commits": 1,
+        "first": "2026-12-28",
+        "last": "2026-12-28"
+      },
+      {
+        "login": "Gagnofish",
+        "commits": 1,
+        "first": "2026-12-25",
+        "last": "2026-12-25"
+      },
+      {
+        "login": "cat5e-inv",
+        "commits": 1,
+        "first": "2026-11-28",
+        "last": "2026-11-28"
+      }
+    ],
+    "zh-Hans": [
+      {
+        "login": "Midzer00",
+        "commits": 5,
+        "first": "2026-12-10",
+        "last": "2026-12-30"
+      },
+      {
+        "login": "hakanasora",
+        "commits": 1,
+        "first": "2026-12-28",
+        "last": "2026-12-28"
+      },
+      {
+        "login": "Gagnofish",
+        "commits": 1,
+        "first": "2026-12-25",
+        "last": "2026-12-25"
+      },
+      {
+        "login": "chongchonghaoman",
+        "commits": 1,
+        "first": "2026-12-02",
+        "last": "2026-12-02"
+      }
+    ]
+  }
+}
